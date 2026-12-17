@@ -135,6 +135,10 @@ replace terminology, occurrence or construction validation. Each command admits
 one bundle and reuses it for recovery, transformation and delivery; runtime
 functions receive explicit options rather than parser argument objects.
 
+State-changing commands take an exclusive, nonblocking workspace lock. POSIX
+uses a file lock and Windows locks a byte in the same `.runtime.lock` file.
+Both reject an overlapping run and release the lock when the command exits.
+
 Before input processing or delivery, the selected mapping lock must match the
 release key/date, transaction key/OID/date, and exact compiled model and CDA
 digests. The same admission function serves runtime and mapping checks. The

@@ -275,6 +275,11 @@ the environment variable supplying the DSN or connection string. Install the
 optional [ODBC dependency and driver](../../README.md#requirements), and adapt
 SQL to that database's dialect. Keep credentials outside JSON.
 
+On Windows, install an ODBC driver that matches your Python architecture.
+Install `tzdata` in the same Python environment so the site timezone can be
+resolved. From the application checkout in PowerShell, run
+`python -m pip install '.[odbc]' tzdata`.
+
 Enable `require_snapshot_advance` only when the case write timestamp or
 replication watermark advances after every successful replication. Otherwise
 leave it disabled and monitor replication separately.

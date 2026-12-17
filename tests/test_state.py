@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import sqlite3
 import json
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from decor2hl7 import state
 
@@ -105,6 +109,41 @@ class StateTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "already active"):
                     with state.workspace_lock(directory):
                         pass
+
+    def test_windows_lock_uses_the_same_byte_for_acquisition_and_release(self) -> None:
+        acquire, release = 2, 0
+        held_by: int | None = None
+
+        def lock_byte(fd: int, mode: int, length: int) -> None:
+            nonlocal held_by
+            self.assertEqual(os.lseek(fd, 0, os.SEEK_CUR), 0)
+            self.assertEqual(length, 1)
+            if mode == acquire:
+                if held_by is not None:
+                    raise OSError("file range is locked")
+                held_by = fd
+            else:
+                self.assertEqual(mode, release)
+                self.assertEqual(held_by, fd)
+                held_by = None
+
+        windows_api = SimpleNamespace(
+            locking=lock_byte, LK_NBLCK=acquire, LK_UNLCK=release
+        )
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            state, "sys", SimpleNamespace(platform="win32")
+        ), patch.dict(sys.modules, {"msvcrt": windows_api}):
+            directory = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "work failed"):
+                with state.workspace_lock(directory):
+                    with self.assertRaisesRegex(RuntimeError, "already active"):
+                        with state.workspace_lock(directory):
+                            self.fail("overlapping command acquired the lock")
+                    raise ValueError("work failed")
+            self.assertIsNone(held_by)
+            with state.workspace_lock(directory):
+                self.assertIsNotNone(held_by)
+            self.assertIsNone(held_by)
 
     def test_snapshot_watermarks_are_scoped_and_ignore_incomplete_and_legacy_runs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
