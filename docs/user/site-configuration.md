@@ -28,6 +28,16 @@ workflow adds the source snapshot and site configuration:
 Read field names from `model/` and mapping decisions from `mapping/`. Record
 local filenames, columns, codes, and joins in `site/`.
 
+Store deployment-specific SQL and input mappings in a private repository or
+an access-controlled configuration directory. Keep credentials, populated
+deployment settings, and clinical snapshots outside source control.
+
+If you already have a site bundle, pass the directory containing `site.json`,
+`csv-mapping.json`, `codes-mapping.json`, and any extraction SQL as
+`--site-config`. Use `extract-source` to create the first CSV snapshot from
+the configured database. The commands in the practice exercise generate a
+bundle for a new CSV layout.
+
 ## Populate the practice workspace
 
 Use the reviewed `/data/decor2hl7-test` setup from
