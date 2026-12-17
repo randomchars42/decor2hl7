@@ -14,7 +14,8 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-from typing import Any, Iterator, Mapping, TextIO
+import sys
+from typing import Any, Iterator, Mapping
 
 from .hashing import json_digest
 
@@ -370,25 +371,30 @@ def workspace_lock(state_dir: Path) -> Iterator[None]:
     """Prevent overlapping state-changing runtime commands."""
     state_dir.mkdir(parents=True, exist_ok=True)
     lock_path = state_dir / ".runtime.lock"
-    handle: TextIO = lock_path.open("a+", encoding="utf-8")
-    try:
+    with lock_path.open("a+", encoding="utf-8") as handle:
         try:
-            import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except (ImportError, BlockingIOError, OSError) as error:
-            handle.close()
+            if sys.platform == "win32":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (ImportError, OSError) as error:
             raise RuntimeError(
                 f"another runtime command is already active (lock: {lock_path})"
             ) from error
-        handle.seek(0)
-        handle.truncate()
-        handle.write(f"pid={os.getpid()} acquired={_now()}\n")
-        handle.flush()
-        yield
-    finally:
-        if not handle.closed:
-            try:
-                import fcntl
+        try:
+            handle.seek(0)
+            handle.truncate()
+            handle.write(f"pid={os.getpid()} acquired={_now()}\n")
+            handle.flush()
+            yield
+        finally:
+            if sys.platform == "win32":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-            finally:
-                handle.close()
