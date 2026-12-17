@@ -1714,6 +1714,8 @@ def build_assignments(
             payload, constants = _distribute_branch_values(
                 branch_values, next(iter(depths))
             )
+            if not _present(payload):
+                continue
             if structure.get("coalesce_existing_discriminator"):
                 discriminator = structure.get("discriminator", {})
                 discriminator_name = str(

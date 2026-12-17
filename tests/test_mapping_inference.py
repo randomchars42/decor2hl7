@@ -2001,11 +2001,12 @@ class MappingInferenceTests(unittest.TestCase):
                 },
                 "structures": {rule_name: rule},
             }
+            agent_code = {
+                "code": "ANTIBIOTIC", "codeSystem": "9.8.7",
+                "displayName": "Antibiotic",
+            }
             record = {"key": "P1", "values": {
-                agent: {
-                    "code": "ANTIBIOTIC", "codeSystem": "9.8.7",
-                    "displayName": "Antibiotic",
-                },
+                agent: agent_code,
                 antibiotic: True,
                 contrast: False,
             }, "instances": {}}
@@ -2021,6 +2022,13 @@ class MappingInferenceTests(unittest.TestCase):
             self.assertEqual(
                 validate_structures(model, cda_model, cda_mapping), []
             )
+            agent_only, problems = build_assignments(
+                {"key": "P1", "values": {agent: agent_code}},
+                model, cda_model, cda_mapping, {},
+            )
+            self.assertEqual(problems, [])
+            self.assertEqual(agent_only[discriminator_target]["code"], "ANTIBIOTIC")
+            self.assertNotIn(negation_target, agent_only)
 
             # An initial actionable boolean candidate hides report context.
             # Shared-target rejection must still recover its group context
