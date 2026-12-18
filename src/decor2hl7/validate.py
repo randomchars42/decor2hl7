@@ -26,6 +26,7 @@ from .bindings import (
     validate_target_defaults,
 )
 from .data import field_required_in_scope, mapping_locator
+from .source import ODBC_LOGIN_FIELDS, odbc_config_error
 from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
@@ -119,6 +120,8 @@ def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) ->
             "adapter", "dsn_env", "database", "written_at_column", "window_days",
             "queries", "require_snapshot_advance",
         }
+        if adapter == "odbc":
+            allowed_source_keys.update(ODBC_LOGIN_FIELDS)
         unknown = sorted(str(key) for key in source_cfg if key not in allowed_source_keys)
         if unknown:
             errors.append("site: unsupported source option(s): " + ", ".join(unknown))
@@ -130,10 +133,13 @@ def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) ->
                 or not str(source_cfg.get("database")).strip()
             ):
                 errors.append(Translator().text("ui.sqlite_database_required"))
-            required = ("dsn_env", "written_at_column") if adapter == "odbc" else ("written_at_column",)
-            for key in required:
-                if not isinstance(source_cfg.get(key), str) or not str(source_cfg.get(key)).strip():
-                    errors.append(f"site: source.{key} must be a non-empty string")
+            if adapter == "odbc":
+                odbc_error = odbc_config_error(source_cfg, Translator())
+                if odbc_error:
+                    errors.append(odbc_error)
+            written_at_column = source_cfg.get("written_at_column")
+            if not isinstance(written_at_column, str) or not written_at_column.strip():
+                errors.append("site: source.written_at_column must be a non-empty string")
             days = source_cfg.get("window_days", 90)
             if isinstance(days, bool) or not isinstance(days, int) or days < 1:
                 errors.append("site: source.window_days must be a positive integer")

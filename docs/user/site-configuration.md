@@ -270,12 +270,21 @@ The database must exist. Relative database paths resolve beside `site.json`;
 SQL paths resolve from the transaction directory. SQLite reads all queries in
 one read transaction and expects ISO text timestamps in a consistent timezone.
 
-For ODBC, set `source.adapter` to `odbc` and `source.dsn_env` to the name of
-the environment variable supplying the DSN or connection string. Install the
-optional [ODBC dependency and driver](../../README.md#requirements), and adapt
-SQL to that database's dialect. Keep credentials outside JSON.
+For ODBC, install the optional [ODBC dependency and driver](../../README.md#requirements)
+and adapt SQL to that database's dialect. Set `source.adapter` to `odbc` and
+choose one way to supply the connection settings:
 
-On Windows, install an ODBC driver that matches your Python architecture.
+- Set `source.dsn_env` to the name of the environment variable supplying the
+  ODBC DSN or connection string.
+- For a SQL Server login stored locally, set `source.dsn` to the name of the
+  ODBC data source and fill in `source.username` and `source.password` in the
+  deployed `site.json`. Remove `source.dsn_env` and keep the existing query
+  and extraction settings. The password is plaintext in this file. Keep the
+  populated file outside source control in an access-controlled directory.
+
+On Windows, install an ODBC driver that matches your Python architecture. For
+a local SQL Server login, create an ODBC data source that selects SQL Server
+authentication and is visible to the account running `decor2hl7`.
 Install `tzdata` in the same Python environment so the site timezone can be
 resolved. From the application checkout in PowerShell, run
 `python -m pip install '.[odbc]' tzdata`.
