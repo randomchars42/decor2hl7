@@ -24,7 +24,9 @@ from .i18n import Translator
 
 
 MANIFEST = ".decor2hl7-snapshot.json"
-ODBC_LOGIN_FIELDS = ("dsn", "username", "password")
+ODBC_SERVER_FIELDS = ("server", "driver")
+ODBC_LOGIN_FIELDS = ("dsn", "username", "password", *ODBC_SERVER_FIELDS)
+DEFAULT_SQL_SERVER_DRIVER = "ODBC Driver 18 for SQL Server"
 
 
 def _source_config(site: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -102,12 +104,23 @@ def _uses_odbc_login(config: Mapping[str, Any]) -> bool:
     return any(field in config for field in ODBC_LOGIN_FIELDS)
 
 
+def _uses_odbc_server(config: Mapping[str, Any]) -> bool:
+    return any(field in config for field in ODBC_SERVER_FIELDS)
+
+
 def odbc_config_error(config: Mapping[str, Any], translator: Translator) -> str | None:
     fields: tuple[str, ...] = ("dsn_env",)
     if _uses_odbc_login(config):
         if config.get("dsn_env") is not None:
             return translator.text("ui.odbc_login_conflicts_with_env")
-        fields = ODBC_LOGIN_FIELDS
+        if _uses_odbc_server(config):
+            if config.get("dsn") is not None:
+                return translator.text("ui.odbc_server_conflicts_with_dsn")
+            fields = ("server", "database", "username", "password")
+            if "driver" in config:
+                fields += ("driver",)
+        else:
+            fields = ("dsn", "username", "password")
     for field in fields:
         value = config.get(field)
         if (
@@ -132,6 +145,8 @@ def _source_identity(
     if config["adapter"] == "sqlite":
         path = Path(str(config["database"])).expanduser()
         location = str((path if path.is_absolute() else config_dir / path).resolve())
+    elif _uses_odbc_server(config):
+        location = {field: config[field] for field in ("server", "database", "username")}
     elif _uses_odbc_login(config):
         location = {"dsn": config["dsn"], "username": config["username"]}
     else:
@@ -244,8 +259,16 @@ def _connect(
         raise ValueError(translator.text("ui.odbc_dependency_missing")) from error
     uses_login = _uses_odbc_login(config)
     if uses_login:
+        if _uses_odbc_server(config):
+            driver = config.get("driver", DEFAULT_SQL_SERVER_DRIVER)
+            target = (
+                f"DRIVER={_odbc_value(driver)};SERVER={_odbc_value(config['server'])};"
+                f"DATABASE={_odbc_value(config['database'])};"
+            )
+        else:
+            target = f"DSN={_odbc_value(config['dsn'])};"
         connection_string = (
-            f"DSN={_odbc_value(config['dsn'])};Trusted_Connection=No;"
+            f"{target}Trusted_Connection=No;"
             f"UID={_odbc_value(config['username'])};PWD={_odbc_value(config['password'])};"
         )
     else:

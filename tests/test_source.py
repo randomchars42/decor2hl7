@@ -131,6 +131,59 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn(config["password"], str(error.exception))
         self.assertTrue(error.exception.__suppress_context__)
 
+    def test_odbc_server_login_requires_a_database_and_excludes_named_connections(self) -> None:
+        site = _site()
+        config = site["source"]
+        config.update(server="sql.example.org", username="test user", password="test password")
+        self.assertIn("source.dsn_env cannot be combined", validate.check_site(site)[0])
+        del config["dsn_env"]
+        self.assertIn("source.database", validate.check_site(site)[0])
+        config["database"] = "test database"
+        self.assertEqual(validate.check_site(site), [])
+        config["dsn"] = "Test DSN"
+        self.assertIn("source.dsn cannot be combined", validate.check_site(site)[0])
+        del config["dsn"]
+        config["driver"] = ""
+        self.assertIn("source.driver", validate.check_site(site)[0])
+
+    def test_odbc_server_login_uses_the_configured_or_default_driver(self) -> None:
+        site = _site()
+        config = site["source"]
+        del config["dsn_env"]
+        config.update(
+            server="tcp:sql.example.org,1433", database="test;database}",
+            username="test user", password="test password",
+        )
+        driver = Mock()
+        connection_settings = (
+            "SERVER={tcp:sql.example.org,1433};DATABASE={test;database}}};"
+            "Trusted_Connection=No;UID={test user};PWD={test password};"
+        )
+        with patch.dict(sys.modules, {"pyodbc": driver}):
+            source.check_connection(site, Path("."))
+            driver.connect.assert_called_once_with(
+                "DRIVER={ODBC Driver 18 for SQL Server};" + connection_settings
+            )
+            driver.reset_mock()
+            config["driver"] = "ODBC Driver 17 for SQL Server"
+            source.check_connection(site, Path("."))
+            driver.connect.assert_called_once_with(
+                "DRIVER={ODBC Driver 17 for SQL Server};" + connection_settings
+            )
+
+    def test_odbc_server_source_identity_tracks_destination_and_excludes_password(self) -> None:
+        config = {
+            "adapter": "odbc", "server": "sql.example.org", "database": "reporting",
+            "username": "test user", "password": "test password",
+        }
+        before = source._source_identity(config, Path("."), {}, {})
+        config["password"] = "rotated password"
+        self.assertEqual(before, source._source_identity(config, Path("."), {}, {}))
+        for field in ("server", "database"):
+            with self.subTest(field=field):
+                changed = dict(config, **{field: "different"})
+                self.assertNotEqual(before, source._source_identity(changed, Path("."), {}, {}))
+
     def test_odbc_local_login_password_is_excluded_from_snapshot_metadata(self) -> None:
         site = _site()
         config = site["source"]
