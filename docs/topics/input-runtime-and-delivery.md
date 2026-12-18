@@ -47,8 +47,12 @@ file per declared `input.sources` entry. Every query receives exactly one positi
 lower-bound date. The case source must return its configured join column and
 `source.written_at_column`; each other query must return its global or
 source-specific join column plus configured occurrence/primary columns. An ODBC
-DSN or connection string is read only from the environment variable named by
-`source.dsn_env`. Credentials never enter a snapshot or sidecar.
+connection can use the DSN or connection string from the environment variable
+named by `source.dsn_env`. For a SQL Server login, it can instead use the named
+data source `source.dsn` and both `source.username` and `source.password` from
+the deployed `site.json`. The two connection modes are mutually exclusive. The
+local login password is excluded from fingerprints and generated artifacts,
+and driver errors from that login are reported without raw connection diagnostics.
 
 `extract-source` executes all queries through one connection and publishes one
 new directory by a same-filesystem rename. The target must not already exist.
@@ -222,9 +226,10 @@ replayable source snapshot but emits, delivers, and commits no document.
 requiring the case query's maximum write timestamp to exceed the last completed
 run for that source stream. The stream covers the transaction OID and effective
 date, adapter, resolved SQLite filename or configured ODBC connection identity,
-input relationships, write-timestamp column, and SQL content hashes. Connection
-identity is stored only as part of an opaque digest, never as a connection
-string. Changing database, queries, or transaction starts an independent
+input relationships, write-timestamp column, and SQL content hashes. For a SQL
+Server login from `site.json`, the DSN and username contribute to the source
+digest, so a password rotation keeps the existing baseline. Changing database,
+queries, or transaction starts an independent
 baseline; changing only the rescan window does not. Only run entries carrying
 that exact stream identity can establish its baseline.
 

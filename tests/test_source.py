@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from decor2hl7 import source, validate
 
@@ -97,6 +97,65 @@ class SourceTests(unittest.TestCase):
         self.assertTrue(any("missing 'cases'" in error for error in errors))
         self.assertTrue(any("unknown input source" in error for error in errors))
         self.assertTrue(any("non-negative integer" in error for error in errors))
+
+    def test_odbc_local_login_requires_all_fields_and_excludes_dsn_env(self) -> None:
+        site = _site()
+        config = site["source"]
+        config.update(dsn="Test DSN", username="test user", password="test password")
+        self.assertIn("source.dsn_env cannot be combined", validate.check_site(site)[0])
+        del config["dsn_env"]
+        self.assertEqual(validate.check_site(site), [])
+        for field in ("dsn", "username", "password"):
+            with self.subTest(field=field):
+                value = config.pop(field)
+                self.assertIn(f"source.{field}", validate.check_site(site)[0])
+                config[field] = value
+        config["password"] = "test\0password"
+        self.assertIn("source.password", validate.check_site(site)[0])
+
+    def test_odbc_local_login_quotes_values_and_hides_driver_error_details(self) -> None:
+        site = _site()
+        config = site["source"]
+        del config["dsn_env"]
+        config.update(dsn="Test DSN", username="test;user", password=" p;ä}ss ")
+        driver = Mock()
+        with patch.dict(sys.modules, {"pyodbc": driver}):
+            source.check_connection(site, Path("."))
+            driver.connect.assert_called_once_with(
+                "DSN={Test DSN};Trusted_Connection=No;UID={test;user};PWD={ p;ä}}ss };"
+            )
+            driver.connect.return_value.close.assert_called_once_with()
+            driver.connect.side_effect = RuntimeError(config["password"])
+            with self.assertRaisesRegex(ValueError, "Check the ODBC data source") as error:
+                source.check_connection(site, Path("."))
+        self.assertNotIn(config["password"], str(error.exception))
+        self.assertTrue(error.exception.__suppress_context__)
+
+    def test_odbc_local_login_password_is_excluded_from_snapshot_metadata(self) -> None:
+        site = _site()
+        config = site["source"]
+        del config["dsn_env"]
+        config.update(dsn="Test DSN", username="test user", password="test password")
+        connection = _Connection({
+            "CASES": (["case_id", "written_at"], [("A", "2026-09-23")]),
+            "DIAGNOSES": (["case_id", "rank"], []),
+        })
+        driver = Mock()
+        driver.connect.return_value = connection
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(sys.modules, {"pyodbc": driver}):
+            root = Path(tmp)
+            (root / "sql").mkdir()
+            (root / "sql/cases.sql").write_text("CASES", encoding="utf-8")
+            (root / "sql/diagnoses.sql").write_text("DIAGNOSES", encoding="utf-8")
+            first = source.extract(site, root, root / "first")
+            config["password"] = "rotated password"
+            second = source.extract(site, root, root / "second")
+            self.assertNotIn(config["password"], (root / "second" / source.MANIFEST).read_text())
+            config["username"] = "different user"
+            third = source.extract(site, root, root / "third")
+        self.assertEqual(first["source_identity_sha256"], second["source_identity_sha256"])
+        self.assertEqual(first["configuration_sha256"], second["configuration_sha256"])
+        self.assertNotEqual(second["source_identity_sha256"], third["source_identity_sha256"])
 
     def test_odbc_extraction_publishes_replayable_sorted_snapshot(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

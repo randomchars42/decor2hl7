@@ -24,6 +24,7 @@ from .i18n import Translator
 
 
 MANIFEST = ".decor2hl7-snapshot.json"
+ODBC_LOGIN_FIELDS = ("dsn", "username", "password")
 
 
 def _source_config(site: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -97,14 +98,42 @@ def _query_path(site_dir: Path, name: str, configured: Any) -> Path:
     return path.resolve() if path.is_absolute() else (site_dir / path).resolve()
 
 
+def _uses_odbc_login(config: Mapping[str, Any]) -> bool:
+    return any(field in config for field in ODBC_LOGIN_FIELDS)
+
+
+def odbc_config_error(config: Mapping[str, Any], translator: Translator) -> str | None:
+    fields: tuple[str, ...] = ("dsn_env",)
+    if _uses_odbc_login(config):
+        if config.get("dsn_env") is not None:
+            return translator.text("ui.odbc_login_conflicts_with_env")
+        fields = ODBC_LOGIN_FIELDS
+    for field in fields:
+        value = config.get(field)
+        if (
+            not isinstance(value, str) or not value or "\0" in value
+            or (field != "password" and not value.strip())
+        ):
+            return translator.text("ui.odbc_setting_requires_text", field=field)
+    return None
+
+
+def _odbc_value(value: str) -> str:
+    # ODBC braced values escape a literal closing brace by doubling it.
+    return "{" + value.replace("}", "}}") + "}"
+
+
 def _source_identity(
     config: Mapping[str, Any], config_dir: Path,
     input_config: Mapping[str, Any], queries: Mapping[str, str],
 ) -> str:
     """Hash source identity without recording connection strings in evidence."""
+    location: str | dict[str, Any]
     if config["adapter"] == "sqlite":
         path = Path(str(config["database"])).expanduser()
         location = str((path if path.is_absolute() else config_dir / path).resolve())
+    elif _uses_odbc_login(config):
+        location = {"dsn": config["dsn"], "username": config["username"]}
     else:
         location = os.environ.get(str(config.get("dsn_env") or ""), "")
     identity = {
@@ -206,19 +235,32 @@ def _connect(
             if connection is not None:
                 connection.close()
             raise ValueError(translator.text("cli.sqlite_open_failed", path=path, error=error)) from error
+    config_error = odbc_config_error(config, translator)
+    if config_error:
+        raise ValueError(config_error)
     try:
         import pyodbc  # type: ignore[import-not-found]
     except ImportError as error:
         raise ValueError(translator.text("ui.odbc_dependency_missing")) from error
-    env_name = str(config.get("dsn_env") or "")
-    connection_string = os.environ.get(env_name) if env_name else None
-    if not connection_string:
-        raise ValueError(
-            f"environment variable {env_name!r} is not set to an ODBC DSN or connection string"
+    uses_login = _uses_odbc_login(config)
+    if uses_login:
+        connection_string = (
+            f"DSN={_odbc_value(config['dsn'])};Trusted_Connection=No;"
+            f"UID={_odbc_value(config['username'])};PWD={_odbc_value(config['password'])};"
         )
+    else:
+        env_name = str(config["dsn_env"])
+        connection_string = os.environ.get(env_name, "")
+        if not connection_string:
+            raise ValueError(
+                f"environment variable {env_name!r} is not set to an ODBC DSN or connection string"
+            )
     try:
         return pyodbc.connect(connection_string)
     except Exception as error:
+        if uses_login:
+            # Driver error text can contain connection attributes.
+            raise ValueError(translator.text("ui.odbc_login_failed")) from None
         raise ValueError(f"could not connect to the source database: {error}") from error
 
 
@@ -379,7 +421,10 @@ def extract(
                 config, config_dir or site_dir, input_config, query_digests,
             ),
             "configuration_sha256": hashlib.sha256(json.dumps(
-                {"source": dict(config), "input": dict(input_config)},
+                {
+                    "source": {key: value for key, value in config.items() if key != "password"},
+                    "input": dict(input_config),
+                },
                 ensure_ascii=False, sort_keys=True, separators=(",", ":"),
             ).encode("utf-8")).hexdigest(),
         }
