@@ -496,7 +496,7 @@ class ConstructionTests(unittest.TestCase):
                 model, compiled, mapping, {},
             )
 
-    def test_mapping_owned_defaults_complete_each_active_occurrence(self) -> None:
+    def test_defaults_complete_each_active_occurrence(self) -> None:
         def target(location: str, datatype: str, minimum: int = 1) -> dict[str, object]:
             return {
                 "kind": "element", "datatype": datatype, "min": minimum, "max": 1,
@@ -553,7 +553,7 @@ class ConstructionTests(unittest.TestCase):
             "document": [{
                 "kind": "element", "name": "hl7:ClinicalDocument", "min": 1,
                 "max": 1, "mandatory": True, "attributes": [], "codes": [],
-                "fixed": {}, "targets": [], "children": [{
+                "fixed": {"classCode": "DOCCLIN"}, "targets": [], "children": [{
                     "kind": "element", "name": "hl7:observation", "min": 0,
                     "max": None, "mandatory": False, "attributes": [{
                         "kind": "attribute", "name": "moodCode", "datatype": "cs",
@@ -608,7 +608,7 @@ class ConstructionTests(unittest.TestCase):
             "diagnoses.note": {"type": "text", "repeat_chain": ["diagnoses"]},
             "diagnoses.mood": {"type": "text", "repeat_chain": ["diagnoses"]},
         }}
-        mapping = {
+        mapping: dict[str, Any] = {
             "version": 5,
             "fields": {
                 "diagnoses.value": "Diagnosis.value",
@@ -697,6 +697,35 @@ class ConstructionTests(unittest.TestCase):
         self.assertIn("## Decisions", report)
         self.assertIn("`diagnoses.note`", report)
         self.assertIn("explicit `null` entry in `cda-mapping.json`", report)
+
+        # A site's scalar value applies to each active repeat when a
+        # required target is delegated to activation-scoped configuration.
+        site_fallbacks = {
+            "Diagnosis.moodCode": "EVN",
+            "Diagnosis.statusCode": "active",
+            "Unused.statusCode": "active",
+        }
+        site_mapping = {
+            **mapping,
+            "fields": {**mapping["fields"], "diagnoses.mood": None},
+            "target_defaults": {
+                name: default for name, default in mapping["target_defaults"].items()
+                if name not in site_fallbacks
+            },
+        }
+        site = {"cda": {"fallback_if_active": site_fallbacks}}
+        payload, problems = cda.emit(record, model, compiled, site_mapping, site)
+        self.assertEqual(problems, [])
+        observations = list(ET.fromstring(payload))
+        self.assertEqual([node.get("moodCode") for node in observations], ["EVN", "EVN"])
+        self.assertEqual([node[3].get("code") for node in observations], ["active", "active"])
+
+        payload, problems = cda.emit(
+            {"key": "P1", "values": {}, "instances": {}},
+            model, compiled, site_mapping, site,
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(list(ET.fromstring(payload)), [])
 
     def test_target_default_validation_rejects_unsafe_scalar_values(self) -> None:
         def target(kind: str, logical_types: list[str]) -> dict[str, object]:
