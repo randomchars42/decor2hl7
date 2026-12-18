@@ -180,6 +180,12 @@ validation checks the contract; an actual site must provide a binding-valid
 value through the declared channel. Coverage therefore writes `○◆`: there is
 no dataset-field source (`○`), while construction ownership is explicit (`◆`).
 
+A scalar in site `fallback_if_active` applies to every already active
+occurrence of its target. A list retains its configured occurrence positions.
+This lets a deployment provide the same approved mood and status to each
+repeated medication when the feed uses one lifecycle policy. Field mappings
+retain their source occurrence positions.
+
 `field_reviews` records an intentional null selection. It requires an existing
 field, status `intentionally_unmapped`, a non-empty reason, and an actual null
 mapping. It documents review and does not construct output.

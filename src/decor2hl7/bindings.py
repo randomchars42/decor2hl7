@@ -27,6 +27,7 @@ from .transforms import (
 )
 
 FALLBACK_IF_ACTIVE_MARKER = "__fallback_if_active__"
+_EACH_ACTIVE_OCCURRENCE_MARKER = "__each_active_occurrence__"
 SITE_REQUIREMENT_CHANNELS = frozenset({"values", "fallback_if_active"})
 
 
@@ -38,9 +39,14 @@ _CODED_ORIGINAL_TEXT_AUTHORIZATION = _CodedOriginalTextAuthorization()
 _CODED_ORIGINAL_TEXT_MARKER = "__decor2hl7_coded_original_text__"
 
 
-def fallback_if_active_value(value: Any) -> dict[str, Any]:
-    """Mark a source fallback that must not activate an optional CDA branch."""
-    return {FALLBACK_IF_ACTIVE_MARKER: value}
+def fallback_if_active_value(
+    value: Any, *, each_active_occurrence: bool = False,
+) -> dict[str, Any]:
+    """Mark a fallback that must not activate an optional CDA branch."""
+    fallback = {FALLBACK_IF_ACTIVE_MARKER: value}
+    if each_active_occurrence and not isinstance(value, list):
+        fallback[_EACH_ACTIVE_OCCURRENCE_MARKER] = True
+    return fallback
 
 
 def is_fallback_if_active(value: Any) -> bool:
@@ -50,11 +56,14 @@ def is_fallback_if_active(value: Any) -> bool:
     )
 
 
-def unwrap_fallback_if_active(value: Any) -> Any:
-    return (
-        value.get(FALLBACK_IF_ACTIVE_MARKER)
-        if is_fallback_if_active(value) else value
-    )
+def assigned_value_at(value: Any, occurrence: tuple[int, ...]) -> Any:
+    """Resolve a value for an occurrence already selected by the renderer."""
+    if is_fallback_if_active(value):
+        configured = value[FALLBACK_IF_ACTIVE_MARKER]
+        if value.get(_EACH_ACTIVE_OCCURRENCE_MARKER) is True:
+            return configured
+        value = configured
+    return _value_at_occurrence(value, occurrence)
 
 
 def authorizes_coded_original_text(value: Any) -> bool:

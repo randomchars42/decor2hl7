@@ -17,6 +17,7 @@ from typing import Any, Mapping
 
 from ..assertions import validate_contexts
 from ..bindings import (
+    assigned_value_at,
     authorizes_coded_original_text,
     build_assignments,
     fallback_if_active_value,
@@ -25,7 +26,6 @@ from ..bindings import (
     required_unmapped_null_flavor,
     resolve_required_unmapped_null_flavor,
     target_default_values,
-    unwrap_fallback_if_active,
 )
 from ..cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
@@ -164,7 +164,7 @@ def _has_direct_fallback_assignment(
     return any(
         name in assignments
         and is_fallback_if_active(assignments[name])
-        and _at(unwrap_fallback_if_active(assignments[name]), occurrence)
+        and assigned_value_at(assignments[name], occurrence)
         is not None
         for name in names
     )
@@ -988,9 +988,6 @@ def _value_for_attribute(attr: Mapping[str, Any], assignments: Mapping[str, Any]
     return None, None
 
 
-def _at(value: Any, occurrence: tuple[int, ...]) -> Any:
-    return _nested_at(value, occurrence)
-
 def _has_required_content(node: Mapping[str, Any]) -> bool:
     if str(node.get("conformance") or "").upper() == "NP":
         return False
@@ -1287,7 +1284,7 @@ def _render_attributes(
         value = None if attr.get("conditional_fixed") else fixed_value
         assigned, target_name = _value_for_attribute(attr, assignments)
         if target_name is not None:
-            value = _at(unwrap_fallback_if_active(assigned), occurrence)
+            value = assigned_value_at(assigned, occurrence)
         if value is None:
             for target in attr.get("targets", []):
                 if str(target) in target_defaults:
@@ -1473,9 +1470,7 @@ def _render_node_once(
         ):
             assigned = _generated_identifier(assigned, str(target_name), occurrence)
         else:
-            assigned = _at(
-                unwrap_fallback_if_active(assigned), occurrence
-            )
+            assigned = assigned_value_at(assigned, occurrence)
     if isinstance(assigned, Mapping) and assigned.get("__presence__") is True:
         # Presence-mode assignments activate an optional, fully constrained
         # structural statement.  Its fixed descendants carry the CDA payload;
@@ -1709,7 +1704,9 @@ def emit(
         ):
             assignments.setdefault(
                 name,
-                fallback_if_active_value(_format_site(value, variables)),
+                fallback_if_active_value(
+                    _format_site(value, variables), each_active_occurrence=True,
+                ),
             )
         else:
             problems.append(
