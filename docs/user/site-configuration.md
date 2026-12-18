@@ -276,16 +276,21 @@ choose one way to supply the connection settings:
 
 - Set `source.dsn_env` to the name of the environment variable supplying the
   ODBC DSN or connection string.
-- For a SQL Server login stored locally, set `source.dsn` to the name of the
-  ODBC data source and fill in `source.username` and `source.password` in the
-  deployed `site.json`. Remove `source.dsn_env` and keep the existing query
-  and extraction settings. The password is plaintext in this file. Keep the
-  populated file outside source control in an access-controlled directory.
+- For a direct SQL Server connection, set `source.server`, `source.database`,
+  `source.username`, and `source.password` in the deployed `site.json`. The
+  server can include a TCP port, for example `tcp:sql.example.org,1433`. Set
+  `source.driver` to the exact installed driver name if it differs from the
+  default `ODBC Driver 18 for SQL Server`. This option needs only the ODBC
+  driver on Windows.
+- To use a registered ODBC data source with a local SQL Server login, set
+  `source.dsn`, `source.username`, and `source.password`.
 
-On Windows, install an ODBC driver that matches your Python architecture. For
-a local SQL Server login, create an ODBC data source that selects SQL Server
-authentication and is visible to the account running `decor2hl7`.
-Install `tzdata` in the same Python environment so the site timezone can be
+When switching modes, remove the old connection settings and keep the query
+and extraction settings. A password in `site.json` is plaintext. Keep the
+populated file outside source control in an access-controlled directory.
+
+On Windows, install an ODBC driver that matches your Python architecture and
+install `tzdata` in the same Python environment so the site timezone can be
 resolved. From the application checkout in PowerShell, run
 `python -m pip install '.[odbc]' tzdata`.
 
