@@ -33,6 +33,21 @@ GCS_SUM = "scores.glasgow_coma_scale_gcs.gcs_summe"
 
 
 class AuthoredScenarioTests(unittest.TestCase):
+    def test_reviewed_2026_1_3_mapping_preserves_encounter_id_positions(self) -> None:
+        overlay_path = (
+            Path(__file__).parents[1] / "docs/recovery"
+            / "2026.1.3-notaufnahmeregister--60-reviewed-cda-overrides.json"
+        )
+        fields = json.loads(overlay_path.read_text(encoding="utf-8"))["field_overrides"]
+        self.assertEqual(
+            fields["administrative_aufnahmeinformationen.episodennummer"],
+            "CDAEncompassingEncounter.id_1",
+        )
+        self.assertEqual(
+            fields["administrative_aufnahmeinformationen.fallnummer"],
+            "CDAEncompassingEncounter.id_2",
+        )
+
     def test_reference_scenarios_are_packaged_for_each_exact_release(self) -> None:
         for release in ("2026.1.2", "2026.1.3"):
             path = packaged_scenario(release, "notaufnahmeregister--60", "valid-reference-cases")
