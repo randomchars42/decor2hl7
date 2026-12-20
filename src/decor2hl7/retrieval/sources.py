@@ -8,6 +8,8 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any, Mapping
 
+from ..workspace import load_json
+
 
 SOURCE_MODES = {"alias", "builtin", "waiver"}
 # Only a reviewed supplement that claims `complete` may satisfy a required
@@ -51,11 +53,7 @@ class SourceHints(dict[str, dict[str, str]]):
 def _read(path: Path | None) -> dict[str, Any]:
     if path is None or not path.is_file():
         return {}
-    with path.open(encoding="utf-8") as handle:
-        value = json.load(handle)
-    if not isinstance(value, dict):
-        raise ValueError(f"{path} must contain a JSON object")
-    return value
+    return load_json(path)
 
 
 def _artifact_key(value: str, *, label: str) -> tuple[str, str, str]:

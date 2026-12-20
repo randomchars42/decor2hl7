@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from codecs import BOM_UTF8
 from pathlib import Path
 
 from decor2hl7 import validate, workspace
@@ -37,14 +38,17 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = init_workspace(root, prefix="main-", language="en-US")
+            self.assertTrue(path.read_bytes().startswith(BOM_UTF8))
             settings = load_json(path)
             settings["prefix"] = "custom-"
             settings["custom"] = {"kept": True}
             settings.pop("network")
             settings["output"] = {}
             workspace.write_json(path, settings)
+            self.assertFalse(path.read_bytes().startswith(BOM_UTF8))
 
             self.assertEqual(init_workspace(root, prefix="ignored-"), path)
+            self.assertTrue(path.read_bytes().startswith(BOM_UTF8))
             reloaded = load_json(path)
             self.assertEqual(reloaded["prefix"], "custom-")
             self.assertEqual(reloaded["custom"], {"kept": True})

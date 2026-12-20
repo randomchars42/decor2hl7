@@ -392,6 +392,8 @@ class CliTests(unittest.TestCase):
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
             self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
             config = site_dir / "csv-mapping.json"
+            for path in (config, site_dir / "codes-mapping.json", site_dir.parent / "site.json"):
+                self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path.name)
             config.write_text('{"user":true}')
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
             self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)

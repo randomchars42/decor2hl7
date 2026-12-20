@@ -8,9 +8,10 @@ is inferred from names alone.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Iterable, Mapping, TypedDict
+
+from ..workspace import load_json
 
 
 class CdaExtension(TypedDict, total=False):
@@ -191,10 +192,7 @@ def load_extensions(
     """
     if path is None or not path.is_file():
         return []
-    with path.open(encoding="utf-8") as handle:
-        document = json.load(handle)
-    if not isinstance(document, Mapping):
-        raise ValueError(f"{path} must contain a JSON object")
+    document = load_json(path)
     if document.get("format") != 1:
         raise ValueError(f"{path} must declare CDA extension format 1")
     attachments = document.get("attachments", [])

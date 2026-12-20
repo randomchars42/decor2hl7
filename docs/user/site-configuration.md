@@ -38,6 +38,10 @@ If you already have a site bundle, pass the directory containing `site.json`,
 the configured database. The commands in the practice exercise generate a
 bundle for a new CSV layout.
 
+In Windows Notepad, use **UTF-8 with BOM** when saving local JSON configuration
+or extraction SQL. The marker lets Notepad recognize UTF-8 when it reopens the
+file. `decor2hl7` also reads UTF-8 files saved without the marker.
+
 ## Populate the practice workspace
 
 Use the reviewed `/data/decor2hl7-test` setup from

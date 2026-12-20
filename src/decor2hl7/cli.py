@@ -605,7 +605,7 @@ def _merge_code_mapping_defaults(source: Path, destination: Path) -> int:
             current_values[raw] = canonical
             added += 1
     if added:
-        write_json(destination, current)
+        write_json(destination, current, bom=True)
     return added
 
 
@@ -858,7 +858,8 @@ def cmd_init_site_config(args: argparse.Namespace) -> int:
             proposal_dir / f"{name}.proposed.json",
             "run `decor2hl7 propose-input --input PATH` first",
         )
-        if copy_if_missing(source, destination):
+        if not destination.exists():
+            write_json(destination, load_json(source), bom=True)
             _say((_msg('ui.created')) + str(destination))
         elif name == "codes-mapping":
             added = _merge_code_mapping_defaults(source, destination)
@@ -874,7 +875,7 @@ def cmd_init_site_config(args: argparse.Namespace) -> int:
         )
     if not site.exists():
         csv_proposal = load_json(proposal_dir / "csv-mapping.proposed.json")
-        write_json(site, _site_scaffold(root, release, transaction, csv_proposal))
+        write_json(site, _site_scaffold(root, release, transaction, csv_proposal), bom=True)
         _say(f"{_msg('ui.created')}{site}")
     else:
         _say(f"{_msg('ui.kept')}{site}")

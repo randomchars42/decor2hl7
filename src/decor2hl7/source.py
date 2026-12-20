@@ -375,7 +375,7 @@ def extract(
             path = _query_path(site_dir, source_name, queries[source_name])
             if not path.is_file():
                 raise ValueError(f"source query file does not exist: {path}")
-            sql = path.read_text(encoding="utf-8")
+            sql = path.read_text(encoding="utf-8-sig")
             query_digests[source_name] = hashlib.sha256(sql.encode("utf-8")).hexdigest()
             columns, rows = _execute(connection, sql, lower_bound)
             source_join = _join_column(source_spec, join_column)

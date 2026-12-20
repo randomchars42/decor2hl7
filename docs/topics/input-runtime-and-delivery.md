@@ -15,6 +15,11 @@ filenames, joins, cardinality, occurrence keys, timezone, local identifiers,
 and deployment policy. `csv-mapping.json` maps columns into the target-neutral
 model; `codes-mapping.json` normalizes local representations.
 
+Local JSON configuration and extraction SQL accept UTF-8 with an optional
+byte order mark (BOM). `init` and `init-site-config` write a UTF-8 BOM in the
+workspace settings and newly created site JSON files. The query hashes are
+computed from the decoded SQL, so adding a BOM keeps the source baseline.
+
 `propose-input` may inspect filenames, headers, and observed codes, but it does
 not infer joins, cardinality, or occurrence identity. `build` and
 `check-cda-mapping` never read site CSV input.

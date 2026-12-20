@@ -29,18 +29,18 @@ TOP_LEVEL = ("spec", "model", "config", "mapping", "site", "test", "out", "state
 
 
 def load_json(path: Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8") as handle:
+    with path.open(encoding="utf-8-sig") as handle:
         value = json.load(handle)
     if not isinstance(value, dict):
         raise ValueError(f"{path} must contain a JSON object")
     return value
 
 
-def write_json(path: Path, value: Any) -> None:
+def write_json(path: Path, value: Any, *, bom: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8-sig" if bom else "utf-8") as handle:
             json.dump(value, handle, indent=2, ensure_ascii=False, sort_keys=False)
             handle.write("\n")
             handle.flush()
@@ -120,7 +120,7 @@ def init_workspace(
             "transaction": None,
             "input": {"directory": None},
         }
-    write_json(path, current)
+    write_json(path, current, bom=True)
     return path
 
 
@@ -130,7 +130,7 @@ def set_release(root: Path, release: Mapping[str, Any]) -> None:
     # A transaction is selected *within* a release. Never silently carry it to
     # another release even if the transaction OID happens to exist there too.
     current["transaction"] = None
-    write_json(settings_path(root), current)
+    write_json(settings_path(root), current, bom=True)
 
 
 def set_transaction(root: Path, transaction: Mapping[str, Any]) -> None:
@@ -138,7 +138,7 @@ def set_transaction(root: Path, transaction: Mapping[str, Any]) -> None:
     if not current.get("release"):
         raise ValueError("no release selected; run `decor2hl7 list-versions` and `decor2hl7 set-version <KEY>`")
     current["transaction"] = dict(transaction)
-    write_json(settings_path(root), current)
+    write_json(settings_path(root), current, bom=True)
 
 
 def selected_release(root: Path) -> dict[str, Any]:
