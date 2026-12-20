@@ -322,7 +322,7 @@ class ReferenceClosureTests(unittest.TestCase):
 
     @staticmethod
     def _load(path: Path) -> dict[str, Any]:
-        with path.open(encoding="utf-8") as handle:
+        with path.open(encoding="utf-8-sig") as handle:
             return cast(dict[str, Any], json.load(handle))
 
     def test_build_degradation_stays_inside_reviewed_boundary(self) -> None:

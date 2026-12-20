@@ -335,7 +335,7 @@ class SQLiteSourceTests(unittest.TestCase):
             )
             sorted([float("nan"), Decimal("NaN"), float("inf"), None], key=source._sort_value)
 
-    def test_source_identity_resolves_database_paths_and_tracks_queries_not_windows(self) -> None:
+    def test_source_identity_tracks_queries_but_ignores_bom_and_window(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             site = self.prepare(root)
@@ -343,10 +343,13 @@ class SQLiteSourceTests(unittest.TestCase):
             site["source"]["database"] = str((root / site["source"]["database"]).resolve())
             site["source"]["window_days"] = 365
             site["source"]["require_snapshot_advance"] = False
-            second = source.extract(site, root, root / "second", since=dt.date(2026, 1, 1))
-            self.assertEqual(first["source_identity_sha256"], second["source_identity_sha256"])
             query = root / "sql/cases.sql"
-            query.write_text(query.read_text() + " -- changed query")
+            sql = query.read_text(encoding="utf-8")
+            query.write_text(sql, encoding="utf-8-sig")
+            second = source.extract(site, root, root / "second", since=dt.date(2026, 1, 1))
+            self.assertEqual(first["query_sha256"], second["query_sha256"])
+            self.assertEqual(first["source_identity_sha256"], second["source_identity_sha256"])
+            query.write_text(sql + " -- changed query", encoding="utf-8-sig")
             third = source.extract(site, root, root / "third", since=dt.date(2026, 1, 1))
             self.assertNotEqual(first["source_identity_sha256"], third["source_identity_sha256"])
 
