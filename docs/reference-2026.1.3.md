@@ -44,6 +44,13 @@ evidence. No lossy deployment transport crosswalk is supplied.
 
 ## Occurrences and completion
 
+The selected transaction and encompassingEncounter template associate the
+required ED episode identifier (`Episodennummer`) with the first
+`encompassingEncounter/id`. The optional hospital billing case identifier
+(`Fallnummer`) occupies the second `id`. The reviewed mapping preserves those
+positions when both are supplied and emits only the episode identifier when the
+billing identifier is absent.
+
 CEDIS code, wording, provisional concern onset and active concern status remain
 in the Chief Complaint section. Their exact physical targets are qualified by
 `Chiefcomplaintreasonforvisit.entry::`. The additional History of Present Illness
