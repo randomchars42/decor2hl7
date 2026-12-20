@@ -122,7 +122,7 @@ string literals retains its original meaning. The original
 expressions are also emitted as Schematron.
 
 `check` and `check-cda-mapping` run setup-time source verification from
-`cda/parity.py`. They compare explicit source constraints with the compiled
+`specification/compile/parity.py`. They compare explicit source constraints with the compiled
 model and report declared endpoint parity for the selected physical document
 closure. Fixed structural attributes and reviewed branch replacements are
 classified separately; an unexpected missing endpoint is an error. Runtime

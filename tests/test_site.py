@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from decor2hl7.compile import site
+from decor2hl7.site import proposals as site
+from decor2hl7.specification.compile.code_mapping import write_code_mapping
 from decor2hl7.workspace import load_json
 
 
@@ -82,7 +83,7 @@ class SiteProposalTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            result = site.write_code_mapping(root, model)
+            result = write_code_mapping(root, model)
             stored = load_json(root / "codes-mapping.proposed.json")
             self.assertEqual(result, stored)
             self.assertEqual(stored["fields"]["transport"]["1"], "KTW")

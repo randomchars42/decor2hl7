@@ -1,7 +1,8 @@
 # Operate document generation
 
 Process an approved source snapshot, inspect the generated documents, then
-deliver them.
+deliver them. Run the operation commands through `decor2hl7` or the equivalent
+`decor2hl7-runtime` entry point.
 
 ## Workspace for runtime
 
@@ -41,7 +42,7 @@ specification workspace and create a new runtime environment:
 decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
   --output /tmp/decor2hl7-integration
 cd /tmp/decor2hl7-integration/workspace
-decor2hl7 check
+decor2hl7 check-deployment
 decor2hl7 extract-source --output /data/decor2hl7-test-input --since 2026-06-01
 ```
 
@@ -66,9 +67,14 @@ Check configuration first, then the actual input. Resolve identity,
 configuration, or input errors before preparing delivery.
 
 ```bash
-decor2hl7 check
+decor2hl7 check-deployment
 decor2hl7 check-input --input /data/decor2hl7-test-input
 ```
+
+`check-deployment` works from the compiled models, portable mapping and site
+bundle. `check-input` is also available through `decor2hl7-site`. Use the full
+`decor2hl7 check` when the fetched ART-DECOR cache is available and you also
+want to verify the source artifacts and compiled-to-source parity.
 
 For a configured database source, first create a snapshot with
 `extract-source --output /data/snapshots/review-1` and use that path as

@@ -2,7 +2,7 @@
 import json
 from typing import Any
 
-from decor2hl7.compile.mapping import cda_mapping_audit
+from decor2hl7.specification.mapping.analysis import cda_mapping_audit
 
 model = {
     "meta": {},

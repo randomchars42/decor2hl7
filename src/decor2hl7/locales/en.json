@@ -3,6 +3,7 @@
   "cli.build_degraded_help": "return nonzero when a degraded artifact is consulted by this build (build-diagnostics.json `build_degraded`)",
   "cli.build_help": "compile ART-DECOR models and CDA mapping proposal",
   "cli.cda_mapping_help": "cda-mapping.json (or its directory); overrides the selected workspace bundle",
+  "cli.check_deployment_help": "check the deployed models, mapping and site configuration",
   "cli.check_help": "check downloads, compiled models and configuration",
   "cli.check_input_help": "validate the external CSV input snapshot without emitting CDA",
   "cli.check_mapping_help": "validate a shareable CDA mapping without site input",

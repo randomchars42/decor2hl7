@@ -38,9 +38,21 @@ class ImportTests(unittest.TestCase):
             "import sys; "
             "from decor2hl7 import validate; "
             "assert validate.__name__ == 'decor2hl7.validate'; "
-            "assert 'decor2hl7.retrieval.xml' not in sys.modules"
+            "assert 'decor2hl7.specification.retrieval.xml' not in sys.modules"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_stage_entry_points_do_not_import_other_workflow_packages(self) -> None:
+        stages = ("specification", "site", "runtime")
+        for stage in stages:
+            with self.subTest(stage=stage):
+                forbidden = {f"decor2hl7.{other}" for other in stages if other != stage}
+                result = self._run_isolated(
+                    "import sys; "
+                    f"import decor2hl7.{stage}.cli; "
+                    f"assert not ({forbidden!r} & sys.modules.keys())"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

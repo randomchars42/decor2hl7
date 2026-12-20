@@ -10,8 +10,8 @@ import tempfile
 import unittest
 
 from decor2hl7.cli import main
-from decor2hl7 import source, state
-from decor2hl7.testing import synthetic_site
+from decor2hl7.runtime import source, state
+from decor2hl7.specification.mapping.fixtures import synthetic_site
 from decor2hl7.workspace import init_workspace, set_release, set_transaction, write_json
 from decor2hl7.sqlite_fixture import create_source
 

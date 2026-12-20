@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from decor2hl7 import state
+from decor2hl7.runtime import state
 
 
 class StateTests(unittest.TestCase):

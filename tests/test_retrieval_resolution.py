@@ -9,19 +9,19 @@ from typing import Any
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from decor2hl7.cda.compile import collect_templates, select_template
-from decor2hl7.retrieval.artifacts import closure_records
-from decor2hl7.retrieval.fetch import _fetch_want, fetch_spec
-from decor2hl7.retrieval.references import (
+from decor2hl7.specification.compile.cda import collect_templates, select_template
+from decor2hl7.specification.retrieval.artifacts import closure_records
+from decor2hl7.specification.retrieval.fetch import _fetch_want, fetch_spec
+from decor2hl7.specification.retrieval.references import (
     hard_references,
     original_references,
     soft_references,
 )
-from decor2hl7.retrieval.resolution import (
+from decor2hl7.specification.retrieval.resolution import (
     candidate_projects as _candidate_projects,
     load_artifact_owners as _load_artifact_owners,
 )
-from decor2hl7.retrieval.api import REQUIRED_PATHS
+from decor2hl7.specification.retrieval.api import REQUIRED_PATHS
 
 
 RELEASE = {"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}
@@ -341,7 +341,7 @@ class RetrievalResolutionTests(unittest.TestCase):
                     b'effectiveDate="2020-01-01T00:00:00"><concept code="N"/></codeSystem></return>'
                 )
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 path = _fetch_want(
                     release_dir, manifest, want,
                     owners={}, repositories=["main-", "pmp-", "ad1bbr-"],
@@ -387,7 +387,7 @@ class RetrievalResolutionTests(unittest.TestCase):
                     )
                 raise AssertionError("known OID owner must not redirect to BBR")
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 path = _fetch_want(
                     release_dir, manifest, want,
                     owners={"1.2.3": "main-"},
@@ -431,7 +431,7 @@ class RetrievalResolutionTests(unittest.TestCase):
                     raise AssertionError("weak evidence must not recurse")
                 raise AssertionError(url)
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 result = fetch_spec(
                     release_dir, tx_dir, prefix="main-",
                     release=RELEASE, transaction={**TRANSACTION, "id": "t", "key": "tx"},
@@ -476,7 +476,7 @@ class RetrievalResolutionTests(unittest.TestCase):
                     return b'<return><concept id="sibling-common" effectiveDate="2015"/></return>'
                 raise AssertionError(url)
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 result = fetch_spec(
                     release_dir, tx_dir, prefix="main-",
                     release=RELEASE,

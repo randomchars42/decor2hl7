@@ -7,17 +7,17 @@ from pathlib import Path
 from typing import Any
 
 from decor2hl7 import data
-from decor2hl7.compile import mapping as mapping_compiler
-from decor2hl7.compile import site as site_compiler
-from decor2hl7.compile.transaction import compile_model
-from decor2hl7.compile.structural import value_set_members
-from decor2hl7.cda.compile import compile_cda
-from decor2hl7.retrieval.references import (
+from decor2hl7.specification.mapping import analysis as mapping_compiler
+from decor2hl7.code_mapping import code_mapping_defaults
+from decor2hl7.specification.compile.transaction import compile_model
+from decor2hl7.specification.mapping.structural import value_set_members
+from decor2hl7.specification.compile.cda import compile_cda
+from decor2hl7.specification.retrieval.references import (
     display_references,
     hard_references,
     soft_references,
 )
-from decor2hl7.retrieval.api import artifact_representations
+from decor2hl7.specification.retrieval.api import artifact_representations
 from decor2hl7.domain import accepted_values
 from decor2hl7.transforms import apply_transform
 
@@ -332,7 +332,7 @@ class DatasetCompilationTests(unittest.TestCase):
                 [(row["code"], row["scope"]) for row in field["codes"]],
                 [("B", "original-concept")],
             )
-            defaults = site_compiler.code_mapping_defaults(model)["fields"]["status"]
+            defaults = code_mapping_defaults(model)["fields"]["status"]
             self.assertEqual(defaults["A"], "Alpha")
             self.assertNotIn("Logical only", defaults)
             self.assertNotIn("values", field)
@@ -407,7 +407,7 @@ class DatasetCompilationTests(unittest.TestCase):
                     "admitted_canonical_values": [],
                 }],
             )
-            defaults = site_compiler.code_mapping_defaults(model)["fields"]["status"]
+            defaults = code_mapping_defaults(model)["fields"]["status"]
             self.assertEqual(defaults["Lokaler Wert"], "Formal A")
             self.assertEqual(defaults["Lokales Synonym"], "Formal A")
             self.assertEqual(defaults["Andere"], "Other (qualifier value)")

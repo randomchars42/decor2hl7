@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from decor2hl7.compile.site import csv_mapping_proposal
+from decor2hl7.site.proposals import csv_mapping_proposal
 
 
 class CleanupInvariantTests(unittest.TestCase):

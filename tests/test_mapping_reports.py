@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from decor2hl7 import validate
-from decor2hl7.compile import mapping as mapping_compiler
-from decor2hl7.compile.transaction import compile_model
-from decor2hl7.compile.artifacts import write_build_diagnostics
-from decor2hl7.compile.reports import (
+from decor2hl7.specification.mapping import analysis as mapping_compiler
+from decor2hl7.specification.compile.transaction import compile_model
+from decor2hl7.specification.compile.artifacts import write_build_diagnostics
+from decor2hl7.specification.mapping.reports import (
     _gap_trace,
     _leaf,
     coverage_headline_counts,

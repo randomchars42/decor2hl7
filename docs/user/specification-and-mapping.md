@@ -135,7 +135,7 @@ For workspace isolation and instructions for authoring your own cases, follow
 the [specification and mapping test setup](testing.md#1-test-the-specification-and-mapping).
 It explains `scenario.json`, source CSVs, coverage, and expected fields/templates.
 
-Use the packaged [valid reference cases](../../src/decor2hl7/scenarios/2026.1.2/notaufnahmeregister--60/valid-reference-cases/README.md)
+Use the packaged [valid reference cases](../../src/decor2hl7/specification/scenarios/2026.1.2/notaufnahmeregister--60/valid-reference-cases/README.md)
 prepared during setup. The fixture contains `input/` CSVs, a `config/` site
 bundle, and `expected.json` below
 `test/2026.1.2/notaufnahmeregister--60/`. The test writes `out/results.md`,

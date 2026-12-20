@@ -1,1 +1,1 @@
-"""CDA compilation, validation, and rendering."""
+"""Compiled CDA types, validation and rendering."""

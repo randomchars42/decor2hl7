@@ -92,6 +92,18 @@ Preserve reviewed mapping and site configuration before removing a workspace.
 
 ## Command overview
 
+The `decor2hl7` command exposes the complete workflow. The same installation
+also provides three optional entry points with stage-specific help.
+
+| Stage | Entry point | Example |
+| --- | --- | --- |
+| Specification and mapping | `decor2hl7-spec` | `decor2hl7-spec check-cda-mapping` |
+| Site input configuration | `decor2hl7-site` | `decor2hl7-site propose-input --input /data/clinical-export` |
+| Runtime operation | `decor2hl7-runtime` | `decor2hl7-runtime check-deployment` |
+
+Use the same global options and command arguments with either entry point.
+The full `check` and `setup-integration-test` are combined CLI commands.
+
 ```bash
 #
 # Stage 1: specification and mapping setup, once per version / transaction
@@ -144,12 +156,16 @@ decor2hl7 setup-integration-test --output /tmp/decor2hl7-integration
 # Stage 3: runtime operation
 #
 
-decor2hl7 check
+decor2hl7 check-deployment
 decor2hl7 extract-source --output /data/snapshots/review-1
 decor2hl7 transform --input /data/clinical-export
 decor2hl7 send
 decor2hl7 status
 ```
+
+`check-deployment` checks the compiled and reviewed artifacts and any configured
+source connection. Use `decor2hl7 check` where the fetched ART-DECOR cache is
+available to also verify release integrity and compiled-to-source parity.
 
 Use `decor2hl7 run --input /data/clinical-export --send` only after the separate
 validation and delivery steps are understood for the deployment.

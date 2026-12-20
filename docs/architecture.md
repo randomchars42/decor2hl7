@@ -2,8 +2,9 @@
 
 ## Main boundary
 
-ART-DECOR complexity ends at generated models. Runtime does not parse fetched
-XML or load setup-time validation packages.
+ART-DECOR acquisition and parsing end at generated models. The transformation
+pipeline uses compiled rules and assertions. The separate `validate-cda`
+command executes XSD and Schematron with the pinned validation assets.
 
 ```text
 selection
@@ -35,74 +36,50 @@ not a second copy of those semantic rules.
 
 ```text
 src/decor2hl7/
-├── cli.py                  command parsing and specification/setup commands
-├── runtime.py              execution, pending delivery and run orchestration
-├── contracts.py            checked stable data shapes and named runtime bundle
-├── runtime_config.py       selected runtime files and configuration paths
-├── bundle.py               shared exact mapping-lock admission
-├── pending.py              typed, validated pending document metadata
-├── ui.py                   terminal output
-├── hashing.py              stable JSON and file digests
-├── occurrences.py          shared sparse occurrence lookup and packing
-├── workspace.py            selection and workspace paths
-├── i18n.py                 locale loading, validation, and protected terminology
-├── locales/                packaged stable-ID English and German catalogs
-├── text.py                 target-neutral matching normalization
-├── value_format.py         normalized quantity/range presentation structure
-├── xmlnames.py             namespace constants without source-parser coupling
-├── retrieval/              ART-DECOR acquisition and closure
-│   ├── api.py              supported operations and URL construction
-│   ├── client.py           scoped HTTP behavior
-│   ├── catalog.py          release/transaction discovery
-│   ├── references.py       typed dependencies and roles
-│   ├── resolution.py       owner/project resolution order
-│   ├── artifacts.py        identity and artifact-form contracts
-│   ├── expansion.py        frozen terminology expansions
-│   ├── sources.py          reviewed external source catalog
-│   ├── fetch.py            cache admission, root acquisition and explicit crawl stages
-│   └── xml.py              XML helpers and narrow repairs
-├── compile/                model and mapping compilation
-│   ├── artifacts.py        validated compiler inputs and degradation
-│   ├── transaction.py      target-neutral dataset model
-│   ├── structural.py       generated occurrence rules
-│   ├── schematron.py       bounded supporting evidence
-│   ├── mapping.py          candidate discovery and proposal admission
-│   ├── mapping_decisions.py shared evidence and qualification labels
-│   ├── mapping_audit.py    checked serialization of final decisions
-│   ├── mapping_reports.py  presentation of completed decisions
-│   ├── site.py             site CSV and input-code proposals
-│   └── reports.py          readable generated products
-├── cda/                    CDA target implementation
-│   ├── art_decor.py        owner-grammar classification
-│   ├── core.py             CDA/RIM XSD graph
-│   ├── datatypes.py        scalar representation policy
-│   ├── model.py            typed physical target IR
-│   ├── extensions.py       reviewed exact overlays
-│   ├── compile.py          effective CDA compilation
-│   ├── terminology.py      target binding enforcement
-│   ├── semantics.py        CDA value compatibility
-│   ├── parity.py           published/compiled endpoint comparison
-│   ├── tree.py             shared compiled-tree indexing and locations
-│   ├── narrative.py        checked section-narrative rules and presentation IR
-│   └── render.py           representation-driven XML output
-├── domain.py               target-neutral dataset value domains
-├── csv_input.py            strict streaming and materialized CSV tables
-├── data.py                 input ingestion and occurrence normalization
-├── source.py               bounded ODBC/SQLite extraction and snapshot publication
-├── bindings.py             mappings, structures, and construction values
-├── transforms.py           declarative scalar transforms
-├── cooccurrence.py         datatype-shape admissibility
-├── assertions.py           ART-DECOR assertion evaluation
-├── validate.py             model/config/record validation
-├── conformance.py          package and CDA validation gates
-├── scenario.py             authored source admission and preparation
-├── scenarios/              packaged, exactly versioned authored test definitions
-├── testing.py              fixture generation and end-to-end mapping tests
-├── sqlite_fixture.py       synthetic SQLite source and extraction-query builder
-├── integration_testing.py  independent integration workspace assembly
-├── state.py                SQLite lineage, delivery history, runs, and locking
-└── transport.py            bounded delivery adapters
+├── cli.py                    combined CLI, full check and integration setup
+├── cli_support.py            common parser, locale and exit handling
+├── specification/           selection, acquisition, compilation and mapping review
+│   ├── cli.py                decor2hl7-spec
+│   ├── selection.py          release and transaction commands and fetch orchestration
+│   ├── retrieval/            acquisition, cache and exact dependency closure
+│   ├── build.py              build orchestration and compiled-to-source parity
+│   ├── compile/              dataset, CDA and mapping-evidence inputs
+│   ├── conformance.py        extract pinned packages and generate validators
+│   ├── mapping/              proposal, audit, portable mapping and fixture commands
+│   └── scenarios/            exactly versioned authored fixture inputs
+├── site/                    deployment-specific setup and input verification
+│   ├── cli.py                decor2hl7-site
+│   ├── proposals.py          CSV inspection and local code suggestions
+│   └── commands.py           site initialization and input checks
+├── runtime/                 deployment preflight, execution and operation
+│   ├── cli.py                decor2hl7-runtime
+│   ├── preflight.py          compiled bundle, site and configured source checks
+│   ├── source.py             bounded ODBC/SQLite extraction and snapshot publication
+│   ├── execution.py          run orchestration and delivery recovery
+│   ├── pending.py            checked pending document metadata
+│   ├── state.py              SQLite lineage, runs and locking
+│   └── transport.py          bounded delivery adapters
+├── cda/                     compiled target types, binding rules and rendering
+│   └── conformance.py        execution of pinned XSD and compiled Schematron
+├── contracts.py              checked artifact and normalized record shapes
+├── artifact_config.py        model, mapping and site paths and bundle loading
+├── bundle.py                 shared exact mapping-lock admission
+├── code_mapping.py           model-derived input aliases and guide rendering
+├── source_config.py          ODBC configuration contract
+├── transport_config.py       delivery configuration contract
+├── data.py, csv_input.py     target-neutral ingestion and CSV parsing
+├── validate.py               compiled configuration and record validation
+├── workspace.py              selection and workspace paths
+├── i18n.py, locales/         packaged English and German message catalogs
+└── integration_testing.py    cross-stage synthetic workspace assembly
 ```
+
+Each stage defines its commands once. The combined CLI composes the three
+registries and adds `check` and `setup-integration-test`. All entry points ship
+in one distribution and share global options, diagnostics and localization.
+The runtime command `check-deployment` uses compiled artifacts and optionally
+checks the configured database connection. The combined `check` also verifies
+the fetched release manifest and compiled-to-source parity.
 
 ## Setup-time data flow
 
@@ -134,7 +111,7 @@ See [`topics/retrieval-and-artifacts.md`](topics/retrieval-and-artifacts.md).
 
 ### Dataset boundary
 
-`compile/transaction.py` produces groups, fields, occurrence chains, datatypes,
+`specification/compile/transaction.py` produces groups, fields, occurrence chains, datatypes,
 logical/formal terminology, accepted input values, and provenance without CDA
 knowledge. Future targets reuse this output.
 
@@ -142,7 +119,7 @@ See [`topics/dataset-and-terminology.md`](topics/dataset-and-terminology.md).
 
 ### CDA boundary
 
-`cda/compile.py` combines exact templates, reviewed overlays, the pinned
+`specification/compile/cda.py` combines exact templates, reviewed overlays, the pinned
 CDA/RIM graph, datatype representations, assertions, and supporting Schematron
 evidence. `cda.json:targets` is the physical registry. Logical mapping
 datapoints are added only after occurrence-aware mapping analysis.
@@ -155,15 +132,15 @@ See
 
 ### Mapping boundary
 
-`compile/mapping.py` combines the target-neutral model, physical CDA model, and
+`specification/mapping/analysis.py` combines the target-neutral model, physical CDA model, and
 bounded evidence graph. Candidate discovery and admission produce the final
-decision state before `mapping_audit.py` serializes it and `mapping_reports.py`
+decision state before `mapping/audit.py` serializes it and `mapping/review_report.py`
 renders it. The audit and reports use shared coverage/qualification labels;
 presentation never changes the proposal. It emits a rich audit and concise proposal. Reviewed
 mapping remains outside generated `model/`, is protected by an identity lock,
 and may differ from the proposal.
 
-`compile/site.py` separately owns suggestions based on site-local CSV headers
+`site/proposals.py` separately owns suggestions based on site-local CSV headers
 and observed input values. This keeps the portable dataset-to-CDA mapping
 workflow independent of site data.
 
@@ -201,7 +178,7 @@ See
 
 ## Checked data contracts
 
-CLI argument objects stop at `cli.py`; runtime entry points take explicit paths,
+CLI argument objects stop at the command handlers; runtime entry points take explicit paths,
 dates and execution options. One admitted runtime bundle is reused by rendering,
 recovery and delivery within the run.
 
@@ -243,8 +220,11 @@ pipeline.
 Output localization is a presentation boundary. The selected output language
 is threaded into Markdown renderers and CLI presentation; semantic JSON,
 mapping locks, runtime fingerprints, and CDA narrative language do not depend
-on it. Setup-time source verification and endpoint parity live under `cda/`
-rather than runtime-oriented `validate.py`.
+on it. Source verification and endpoint parity live under `specification/`.
+Site and runtime use the checked compiled contracts and shared validators.
+Mapping verification calls the shared ingestion and CDA operations directly.
+The combined CLI and the integration-test assembler compose stages when a
+command needs more than one.
 
 ## Intentional boundaries
 

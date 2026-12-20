@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from decor2hl7.scenario import packaged_scenario, prepare_scenario_input
+from decor2hl7.specification.scenario import packaged_scenario, prepare_scenario_input
 
 
 TRIAGE_ROOT = "ersteinschatzung.parameter_der_ersteinschatzung"
@@ -57,11 +57,7 @@ class AuthoredScenarioTests(unittest.TestCase):
                 self.assertTrue((path / "input" / spec["file"]).is_file())
 
     def test_valid_reference_cases_preserve_clinical_branch_invariants(self) -> None:
-        scenario = (
-            Path(__file__).parents[1]
-            / "src/decor2hl7/scenarios/2026.1.2/notaufnahmeregister--60"
-            / "valid-reference-cases"
-        )
+        scenario = packaged_scenario("2026.1.2", "notaufnahmeregister--60", "valid-reference-cases")
         manifest = json.loads((scenario / "scenario.json").read_text())
         with (scenario / "input/cases.csv").open(
             encoding="utf-8-sig", newline=""
@@ -122,11 +118,7 @@ class AuthoredScenarioTests(unittest.TestCase):
             self.assertEqual(json.dumps(site, sort_keys=True), original)
 
     def test_authored_scenario_carries_explicit_site_cda_values(self) -> None:
-        scenario = (
-            Path(__file__).parents[1]
-            / "src/decor2hl7/scenarios/2026.1.2/notaufnahmeregister--60"
-            / "valid-reference-cases"
-        )
+        scenario = packaged_scenario("2026.1.2", "notaufnahmeregister--60", "valid-reference-cases")
         manifest = json.loads((scenario / "scenario.json").read_text())
         release = {"key": manifest["release"]}
         transaction = manifest["transaction"]

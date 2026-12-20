@@ -10,14 +10,14 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
-from decor2hl7.retrieval.api import REQUIRED_PATHS
-from decor2hl7.retrieval.fetch import (
+from decor2hl7.specification.retrieval.api import REQUIRED_PATHS
+from decor2hl7.specification.retrieval.fetch import (
     _fetch_want, _materialize_external, fetch_spec,
 )
-from decor2hl7.retrieval.artifacts import (
+from decor2hl7.specification.retrieval.artifacts import (
     artifact_integrity_problems, closure_records,
 )
-from decor2hl7.retrieval.sources import load_source_hints
+from decor2hl7.specification.retrieval.sources import load_source_hints
 
 
 API_CONTRACT = json.dumps({
@@ -158,7 +158,7 @@ class ExternalSourceTests(unittest.TestCase):
                 calls.append(url)
                 return expansion if "/$expand" in url else definition
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 _fetch_want(
                     release_dir, manifest,
                     {"kind": "valueset", "id": "1.2.3", "effective_date": ""},
@@ -190,7 +190,7 @@ class ExternalSourceTests(unittest.TestCase):
             def fake_get(url: str, **_: object) -> bytes:
                 return expansion if "/$expand" in url else definition
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 _fetch_want(
                     release_dir, manifest,
                     {"kind": "valueset", "id": "1.2.3", "effective_date": ""},
@@ -209,7 +209,7 @@ class ExternalSourceTests(unittest.TestCase):
             # reuse it without repeatedly calling the server; the explicit
             # retry mode remains the mechanism for refreshing it.
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("settled expansion retried"),
             ) as mocked_get:
                 reused = _fetch_want(
@@ -234,7 +234,7 @@ class ExternalSourceTests(unittest.TestCase):
                     raise HTTPError(url, 404, "missing", Message(), None)
                 return payload
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 _fetch_want(
                     Path(tmp), manifest,
                     {"kind": "template", "id": "1.2.3", "effective_date": ""},
@@ -266,7 +266,7 @@ class ExternalSourceTests(unittest.TestCase):
                 "effective_date": "2026-01-01",
             }
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("mismatched orphan should need HTTP"),
             ) as mocked:
                 path = _fetch_want(

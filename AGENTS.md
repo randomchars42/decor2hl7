@@ -75,6 +75,7 @@ durable fixes in this repository.
 - Keep the normalized dataset and site-input pipeline target-neutral. CDA is the
   first target, not the common architecture.
 - Prefer procedural, typed, small, unit-testable functions and one coherent CLI.
+  The combined and stage-specific entry points use the same command definitions.
   Do not introduce a class hierarchy without a recorded reason.
 - Preserve exact artifact identity, effective dates, provenance, occurrence
   identity, and crawl-degraded versus build-degraded distinctions.

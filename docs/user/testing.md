@@ -47,7 +47,7 @@ Begin in the [test workspace](#prepare-a-test-workspace) prepared above.
 
 ### Prepare authored cases
 
-To use the complete [reference scenario](../../src/decor2hl7/scenarios/2026.1.2/notaufnahmeregister--60/valid-reference-cases/README.md)
+To use the complete [reference scenario](../../src/decor2hl7/specification/scenarios/2026.1.2/notaufnahmeregister--60/valid-reference-cases/README.md)
 without changing its cases, prepare it by its packaged name:
 
 ```bash

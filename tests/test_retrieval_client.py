@@ -9,7 +9,7 @@ from email.message import Message
 from typing import Any
 from unittest.mock import patch
 
-from decor2hl7.retrieval import client
+from decor2hl7.specification.retrieval import client
 
 
 class _Response:
@@ -137,7 +137,7 @@ class RetrievalClientTests(unittest.TestCase):
     def test_opener_scopes_ipv4_handlers_to_the_requested_client(self) -> None:
         sentinel = urllib.request.OpenerDirector()
         with patch(
-            "decor2hl7.retrieval.client.urllib.request.build_opener",
+            "decor2hl7.specification.retrieval.client.urllib.request.build_opener",
             return_value=sentinel,
         ) as build_opener:
             self.assertIs(client.opener(ipv4=False), sentinel)
@@ -160,10 +160,10 @@ class RetrievalClientTests(unittest.TestCase):
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.2", 443)),
         ]
         with patch(
-            "decor2hl7.retrieval.client.socket.getaddrinfo",
+            "decor2hl7.specification.retrieval.client.socket.getaddrinfo",
             return_value=addresses,
         ), patch(
-            "decor2hl7.retrieval.client.socket.socket",
+            "decor2hl7.specification.retrieval.client.socket.socket",
             side_effect=[first, second],
         ):
             connected = client._connect_ipv4(

@@ -8,7 +8,7 @@ from typing import Any, Mapping
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import xml.etree.ElementTree as ET
 
-from .contracts import NormalizedRecord
+from .contracts import NormalizedRecord, RuntimeBundle
 from .domain import accepted_values, admitted_logical_values
 from .i18n import Translator, message as _msg
 
@@ -26,7 +26,7 @@ from .bindings import (
     validate_target_defaults,
 )
 from .data import field_required_in_scope, mapping_locator
-from .source import ODBC_LOGIN_FIELDS, odbc_config_error
+from .source_config import ODBC_LOGIN_FIELDS, odbc_config_error
 from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
@@ -48,7 +48,7 @@ from .cda.terminology import (
 def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) -> list[str]:
     errors: list[str] = []
     if "transport" in site:
-        from .transport import configuration_error
+        from .transport_config import configuration_error
         error = configuration_error(site, require_destination=False)
         if error:
             errors.append(error)
@@ -673,6 +673,16 @@ def check_config(
         f"cda-mapping: {problem}"
         for problem in required_construction_gaps(cda, cda_mapping, site)
     )
+    return errors
+
+
+def check_compiled_configuration(bundle: RuntimeBundle) -> list[str]:
+    """Check the configuration admitted by the shared runtime bundle loader."""
+    errors = verify_compiled_cda(bundle.cda)
+    errors.extend(check_config(
+        bundle.model, bundle.cda, bundle.csv_mapping, bundle.cda_mapping,
+        bundle.codes_mapping, bundle.site,
+    ))
     return errors
 
 
