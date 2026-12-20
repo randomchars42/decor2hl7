@@ -11,7 +11,9 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
-from decor2hl7 import state
+from decor2hl7.runtime import state
+from decor2hl7.runtime.cli import main as runtime_main
+from decor2hl7.site.cli import main as site_main
 from decor2hl7.bundle import mapping_lock
 from decor2hl7.workspace import selected_release, selected_transaction
 from decor2hl7.cli import main
@@ -81,11 +83,41 @@ class RuntimeRecoveryTests(unittest.TestCase):
             status = main(["--root", str(root), "run-source", "--since", "2026-01-01", *(["--send"] if send else [])])
         return status, output.getvalue()
 
+    def test_deployment_and_site_checks_use_compiled_artifacts_without_source_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.prepare(root)
+            (root / "spec").rmdir()
+            options = ["--root", str(root)]
+            combined, scoped = StringIO(), StringIO()
+            with redirect_stdout(combined), redirect_stderr(combined):
+                self.assertEqual(main([*options, "check-deployment"]), 0, combined.getvalue())
+            with redirect_stdout(scoped), redirect_stderr(scoped):
+                self.assertEqual(runtime_main([*options, "check-deployment"]), 0, scoped.getvalue())
+            self.assertEqual(combined.getvalue(), scoped.getvalue())
+
+            snapshot = root / "snapshot"
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(runtime_main([
+                    *options, "extract-source", "--output", str(snapshot), "--since", "2026-01-01",
+                ]), 0)
+                self.assertEqual(site_main([*options, "check-input", "--input", str(snapshot)]), 0)
+                self.assertEqual(runtime_main([*options, "transform", "--input", str(snapshot)]), 0)
+                self.assertNotEqual(main([*options, "check"]), 0)
+
+            lock_path = transaction_mapping_dir(root) / "mapping-lock.json"
+            write_json(lock_path, {**load_json(lock_path), "model_sha256": "mismatched"})
+            error = StringIO()
+            with redirect_stderr(error), patch("decor2hl7.runtime.source.check_connection") as connect:
+                self.assertEqual(runtime_main([*options, "check-deployment"]), 2)
+                connect.assert_not_called()
+            self.assertIn("model_sha256", error.getvalue())
+
     def test_retry_after_publication_preserves_bytes_and_commits_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.prepare(root)
-            with patch("decor2hl7.state.record_delivery", side_effect=RuntimeError("interrupted after publication")):
+            with patch("decor2hl7.runtime.state.record_delivery", side_effect=RuntimeError("interrupted after publication")):
                 status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
             document = next(transaction_out_dir(root).glob("*.xml"))
@@ -124,7 +156,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             site_path = self.prepare(root)
-            with patch("decor2hl7.state.record_delivery", side_effect=RuntimeError("interrupted")):
+            with patch("decor2hl7.runtime.state.record_delivery", side_effect=RuntimeError("interrupted")):
                 self.assertEqual(self.run_source(root)[0], 2)
             with sqlite3.connect(site_path.parent / "source.sqlite") as connection:
                 connection.execute("UPDATE cases SET note = 'Corrected note'")
@@ -152,7 +184,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(main(["--root", str(root), "status"]), 0)
             self.assertEqual(json.loads(output.getvalue())["pending_documents"], 0)
             output = StringIO()
-            with redirect_stdout(output), redirect_stderr(output), patch("decor2hl7.transport.send") as send:
+            with redirect_stdout(output), redirect_stderr(output), patch("decor2hl7.runtime.transport.send") as send:
                 self.assertEqual(main(["--root", str(root), "send"]), 0)
             send.assert_not_called()
             self.assertEqual(json.loads(output.getvalue()), {"sent": 0, "failed": 0})
@@ -173,7 +205,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertIn("state_key", output.getvalue())
 
     def test_source_and_rendering_use_the_same_admitted_site(self) -> None:
-        from decor2hl7.runtime_config import load_runtime_bundle
+        from decor2hl7.artifact_config import load_runtime_bundle
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -189,7 +221,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 write_json(site_path, site)
                 return load_runtime_bundle(root)
 
-            with patch("decor2hl7.runtime.load_runtime_bundle", side_effect=admit_updated_site):
+            with patch("decor2hl7.runtime.execution.load_runtime_bundle", side_effect=admit_updated_site):
                 status, output = self.run_source(root)
             self.assertEqual(status, 0, output)
             document = next(transaction_out_dir(root).glob("*.xml"))
@@ -235,7 +267,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(status, 0, output)
 
     def test_mapping_lock_is_admitted_before_extraction_and_handover(self) -> None:
-        from decor2hl7.runtime import _send_paths
+        from decor2hl7.runtime.execution import _send_paths
         for key, invalid in (("model_sha256", "wrong"), ("cda_sha256", "wrong"), ("transaction", {"id": "wrong"}), ("release", {"key": "wrong"}), ("version", 99)):
             with self.subTest(key=key), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -244,17 +276,17 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 lock = load_json(lock_path)
                 lock[key] = invalid
                 write_json(lock_path, lock)
-                with patch("decor2hl7.source.extract") as extract:
+                with patch("decor2hl7.runtime.source.extract") as extract:
                     status, output = self.run_source(root)
                 self.assertEqual(status, 2, output)
                 self.assertIn("mapping-lock.json", output)
                 extract.assert_not_called()
-                with patch("decor2hl7.transport.send") as send, self.assertRaisesRegex(ValueError, "mapping-lock.json"):
+                with patch("decor2hl7.runtime.transport.send") as send, self.assertRaisesRegex(ValueError, "mapping-lock.json"):
                     _send_paths(root, [])
                 send.assert_not_called()
 
     def test_send_rejects_a_stale_artifact_before_transport_io(self) -> None:
-        from decor2hl7.runtime import _send_paths
+        from decor2hl7.runtime.execution import _send_paths
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.prepare(root)
@@ -262,7 +294,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             document = next(transaction_out_dir(root).glob("*.xml"))
             info = load_json(document.with_suffix(".json"))
             state.record_delivery(root / "state", key=info["state_key"], digest="different", document_version=1, file="other.xml", spec_version="example-release", document_id=info["document_id"], set_id=info["set_id"])
-            with patch("decor2hl7.transport.send") as send, redirect_stderr(StringIO()):
+            with patch("decor2hl7.runtime.transport.send") as send, redirect_stderr(StringIO()):
                 self.assertEqual(_send_paths(root, [document]), (0, 1))
             send.assert_not_called()
 
@@ -302,14 +334,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
             site = load_json(path)
             site["transport"]["typo"] = True
             write_json(path, site)
-            with patch("decor2hl7.source.extract") as extract:
+            with patch("decor2hl7.runtime.source.extract") as extract:
                 status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
             self.assertIn("unsupported transport", output)
             extract.assert_not_called()
 
     def test_all_committed_revision_artifacts_survive_corrections_and_absence(self) -> None:
-        from decor2hl7.runtime import _prune_absent_pending
+        from decor2hl7.runtime.execution import _prune_absent_pending
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             site = self.prepare(root)

@@ -52,7 +52,7 @@ mapping/<release>/<transaction>/
 Static references must resolve to their requested revision. A dynamic reference
 may be resolved once and is then frozen.
 
-Primary code: `retrieval/catalog.py`, `workspace.py`, `cli.py`.
+Primary code: `specification/retrieval/catalog.py`, `workspace.py`, `specification/selection.py`.
 
 ## 2. Fetch the closure
 
@@ -90,7 +90,7 @@ Current retrieval rules:
 
 ## 3. Assemble compiler inputs
 
-`compile/artifacts.py:compiler_inputs()` verifies the closure rather than
+`specification/compile/artifacts.py:compiler_inputs()` verifies the closure rather than
 rediscovering it. It resolves manifest records, checks files, checksums, forms,
 and exact identities, requires the selected transaction pair, admits only
 complete terminology expansions, normalizes reviewed overlays, and carries
@@ -125,7 +125,7 @@ Current composition rules:
 
 ## 5. Compile `model.json`
 
-`compile/transaction.py:compile_model()` combines the selected transaction pair,
+`specification/compile/transaction.py:compile_model()` combines the selected transaction pair,
 exact resources, terminology, formal origins, and current stored descendants.
 It produces target-neutral groups and fields with:
 
@@ -150,7 +150,7 @@ Current dataset rules:
 
 ## 6. Compile physical `cda.json`
 
-`cda/compile.py:compile_cda()` selects exact reachable templates, applies
+`specification/compile/cda.py:compile_cda()` selects exact reachable templates, applies
 reviewed exact overlays, expands executable include/contains constraints, and
 overlays them on the pinned CDA/RIM and datatype graph.
 
@@ -176,7 +176,7 @@ DECOR publication transform. It verifies the resulting validator before use.
 The source-project audit remains report-only; exact output validation is a
 separate fail-closed gate.
 
-`compile/schematron.py` attaches a conservative subset of generated constraints
+`specification/compile/schematron.py` attaches a conservative subset of generated constraints
 to uniquely identified physical targets. Supported evidence includes
 cardinality, fixed values, bindings, required attributes, concrete types, and
 narrow datatype co-occurrence clauses. Unsupported expressions remain visible
@@ -187,7 +187,7 @@ semantic bridge.
 
 ## 8. Generate mapping evidence and proposal
 
-`compile/mapping.py` combines `model.json`, annotated physical `cda.json`, and
+`specification/mapping/analysis.py` combines `model.json`, annotated physical `cda.json`, and
 the bounded mapping-evidence XML graph.
 
 Groups are placed before fields so structural context and provisional
@@ -257,17 +257,17 @@ in [`reference-transaction.md`](reference-transaction.md).
 
 ## Code map
 
-| Stage                               | Primary implementation                                              |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| selection                           | `workspace.py`, `retrieval/catalog.py`, `cli.py`                    |
-| reference extraction and resolution | `retrieval/references.py`, `retrieval/resolution.py`                |
-| recursive fetch and cache           | `retrieval/fetch.py`, `retrieval/artifacts.py`                      |
-| compiler input validation           | `compile/artifacts.py`                                              |
-| dataset and terminology             | `compile/transaction.py`, `domain.py`                               |
-| CDA structure and values            | `cda/core.py`, `cda/datatypes.py`, `cda/compile.py`                 |
-| conformance evidence                | `conformance.py`, `compile/schematron.py`                           |
-| mapping and reports                 | `compile/mapping.py`, `compile/structural.py`, `compile/reports.py` |
-| site input proposals                | `compile/site.py`                                                   |
+| Stage | Primary implementation |
+| --- | --- |
+| selection | `specification/selection.py`, `specification/retrieval/catalog.py` |
+| reference extraction and resolution | `references.py` and `resolution.py` in `specification/retrieval/` |
+| recursive fetch and cache | `fetch.py` and `artifacts.py` in `specification/retrieval/` |
+| compiler input validation | `specification/compile/artifacts.py` |
+| dataset and terminology | `specification/compile/transaction.py`, `domain.py` |
+| CDA structure and values | `specification/compile/cda.py`, `cda/core.py`, `cda/datatypes.py` |
+| conformance evidence | `specification/conformance.py`, `specification/compile/schematron.py` |
+| mapping and reports | `analysis.py`, `structural.py` and `reports.py` in `specification/mapping/` |
+| site input proposals | `site/proposals.py` |
 
 Site input, runtime construction, state, and delivery are documented in
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md).

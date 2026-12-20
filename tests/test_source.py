@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import Mock, patch
 
-from decor2hl7 import source, validate
+from decor2hl7.runtime import source
+from decor2hl7 import validate
 
 
 class _Cursor:
@@ -432,7 +433,7 @@ class SQLiteSourceTests(unittest.TestCase):
                         writer.execute("UPDATE diagnoses SET code='changed' WHERE case_id='A' AND rank=1")
                 return result
 
-            with patch("decor2hl7.source._execute", side_effect=update_after_cases):
+            with patch("decor2hl7.runtime.source._execute", side_effect=update_after_cases):
                 source.extract(site, root, root / "output", since=dt.date(2026, 1, 1))
             with (root / "output/diagnoses.csv").open(encoding="utf-8") as handle:
                 rows = list(csv.DictReader(handle, delimiter=";"))

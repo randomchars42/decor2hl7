@@ -1,0 +1,40 @@
+"""Site configuration entry point."""
+
+from __future__ import annotations
+
+import argparse
+from typing import Sequence
+
+from ..cli_support import Command, add_configuration_overrides, run_cli
+from ..i18n import Translator
+from .commands import cmd_check_input, cmd_init_site_config, cmd_propose_input
+
+
+def _propose_input_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    help_text = translator.text
+    parser.add_argument("--input", help=help_text("cli.input_help"))
+    parser.add_argument(
+        "--join-column", default="patient_id", help=help_text("cli.join_column_help")
+    )
+    add_configuration_overrides(parser, translator, cda=False)
+
+
+def _init_site_config_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    add_configuration_overrides(parser, translator, cda=False)
+
+
+def _check_input_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    help_text = translator.text
+    parser.add_argument("--input", help=help_text("cli.input_help"))
+    add_configuration_overrides(parser, translator)
+
+
+COMMANDS = (
+    Command("propose-input", "cli.propose_input_help", cmd_propose_input, _propose_input_options),
+    Command("init-site-config", "cli.init_site_help", cmd_init_site_config, _init_site_config_options),
+    Command("check-input", "cli.check_input_help", cmd_check_input, _check_input_options),
+)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    return run_cli("decor2hl7-site", COMMANDS, argv)

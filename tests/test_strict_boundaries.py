@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 from decor2hl7.csv_input import read_csv_table
 from decor2hl7 import assertions, data, validate
 from decor2hl7.hashing import sha256_file
-from decor2hl7.retrieval.artifacts import artifact_integrity_problems
+from decor2hl7.specification.retrieval.artifacts import artifact_integrity_problems
 from decor2hl7.transforms import mapping_rules, validate_transform
 
 

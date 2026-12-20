@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from decor2hl7 import transport
+from decor2hl7.runtime import transport
 
 
 class _Response:
@@ -64,7 +64,7 @@ class TransportTests(unittest.TestCase):
             }}
 
             with patch(
-                "decor2hl7.transport.urllib.request.urlopen",
+                "decor2hl7.runtime.transport.urllib.request.urlopen",
                 return_value=_Response(),
             ) as urlopen:
                 result = transport.send(document, site)
@@ -97,7 +97,7 @@ class TransportTests(unittest.TestCase):
                 "url": "http://receiver.example/cda", "timeout": 60, "headers": {},
             }}
             with patch(
-                "decor2hl7.transport.urllib.request.urlopen",
+                "decor2hl7.runtime.transport.urllib.request.urlopen",
                 return_value=_Response(),
             ):
                 self.assertEqual(transport.send(document, site), (True, "HTTP 202"))
@@ -109,14 +109,14 @@ class TransportTests(unittest.TestCase):
             site = {"transport": {"url": "https://receiver.example/cda"}}
 
             with patch(
-                "decor2hl7.transport.urllib.request.urlopen",
+                "decor2hl7.runtime.transport.urllib.request.urlopen",
                 return_value=_Response(503),
             ):
                 self.assertEqual(
                     transport.send(document, site), (False, "HTTP 503")
                 )
             with patch(
-                "decor2hl7.transport.urllib.request.urlopen",
+                "decor2hl7.runtime.transport.urllib.request.urlopen",
                 side_effect=OSError("connection refused"),
             ):
                 self.assertEqual(
@@ -142,7 +142,7 @@ class TransportTests(unittest.TestCase):
 
     def test_unknown_adapter_is_rejected_before_io(self) -> None:
         missing = Path("does-not-exist.xml")
-        with patch("decor2hl7.transport.urllib.request.urlopen") as urlopen:
+        with patch("decor2hl7.runtime.transport.urllib.request.urlopen") as urlopen:
             ok, message = transport.send(
                 missing, {"transport": {"adapter": "receiver-v1"}}
             )
@@ -152,7 +152,7 @@ class TransportTests(unittest.TestCase):
 
     def test_adapter_rejects_options_outside_its_contract(self) -> None:
         missing = Path("does-not-exist.xml")
-        with patch("decor2hl7.transport.urllib.request.urlopen") as urlopen:
+        with patch("decor2hl7.runtime.transport.urllib.request.urlopen") as urlopen:
             ok, message = transport.send(missing, {"transport": {
                 "adapter": "http-post",
                 "url": "https://receiver.example/cda",
@@ -179,7 +179,7 @@ class TransportTests(unittest.TestCase):
         ]
         for config, expected in cases:
             with self.subTest(config=config):
-                with patch("decor2hl7.transport.urllib.request.urlopen") as urlopen:
+                with patch("decor2hl7.runtime.transport.urllib.request.urlopen") as urlopen:
                     ok, message = transport.send(
                         Path("does-not-exist.xml"), {"transport": config}
                     )

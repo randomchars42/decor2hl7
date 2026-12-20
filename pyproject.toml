@@ -17,6 +17,9 @@ odbc = ["pyodbc>=5.0,<6"]
 
 [project.scripts]
 decor2hl7 = "decor2hl7.cli:main"
+decor2hl7-spec = "decor2hl7.specification.cli:main"
+decor2hl7-site = "decor2hl7.site.cli:main"
+decor2hl7-runtime = "decor2hl7.runtime.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -26,12 +29,12 @@ include = ["decor2hl7*"]
 decor2hl7 = [
   "py.typed",
   "locales/*.json",
-  "retrieval/*.json",
-  "retrieval/external/*.xml",
+  "specification/retrieval/*.json",
+  "specification/retrieval/external/*.xml",
   "validation/*.java",
-  "scenarios/*/*/*/*.json",
-  "scenarios/*/*/*/*.md",
-  "scenarios/*/*/*/input/*.csv",
+  "specification/scenarios/*/*/*/*.json",
+  "specification/scenarios/*/*/*/*.md",
+  "specification/scenarios/*/*/*/input/*.csv",
 ]
 
 [tool.mypy]

@@ -15,16 +15,16 @@ from decor2hl7.cda.datatypes import (
     datatype_definition,
     expand_datatype,
 )
-from decor2hl7.cda.compile import compile_cda
+from decor2hl7.specification.compile.cda import compile_cda
 from decor2hl7.cda.core import index_definitions
-from decor2hl7.cda.parity import verify_compiled_against_artdecor
-from decor2hl7.compile.mapping import cda_mapping_audit
+from decor2hl7.specification.compile.parity import verify_compiled_against_artdecor
+from decor2hl7.specification.mapping.analysis import cda_mapping_audit
 from decor2hl7.bindings import (
     non_null_requirement_problems,
     validate_target_defaults,
 )
-from decor2hl7.compile.structural import value_set_members
-from decor2hl7.compile.reports import render_cda_mapping_markdown
+from decor2hl7.specification.mapping.structural import value_set_members
+from decor2hl7.specification.mapping.reports import render_cda_mapping_markdown
 
 
 HL7 = "urn:hl7-org:v3"

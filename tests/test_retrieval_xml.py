@@ -5,7 +5,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from decor2hl7.retrieval import xml
+from decor2hl7.specification.retrieval import xml
 
 
 class RetrievalXmlTests(unittest.TestCase):

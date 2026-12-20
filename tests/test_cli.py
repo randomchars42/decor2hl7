@@ -9,11 +9,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from decor2hl7.runtime import _prune_absent_pending, _prune_stale_pending
-from decor2hl7.cli import (
-    _merge_mapping_configuration_notes,
-    main,
-)
+from decor2hl7.runtime.execution import _prune_absent_pending, _prune_stale_pending
+from decor2hl7.cli import main
+from decor2hl7.specification.mapping.commands import _merge_mapping_configuration_notes
 from decor2hl7.workspace import (
     load_json, release_site_dir, set_release, set_transaction,
     transaction_mapping_dir, transaction_model_dir, transaction_out_dir,
@@ -42,7 +40,7 @@ class CliTests(unittest.TestCase):
                 "degradation_warnings": ["dependency unavailable: valueset:1.2.3"],
             }}
             with patch(
-                "decor2hl7.retrieval.fetch.fetch_spec", return_value=result
+                "decor2hl7.specification.retrieval.fetch.fetch_spec", return_value=result
             ):
                 self.assertEqual(main(["--root", str(root), "fetch"]), 0)
                 self.assertEqual(main([
@@ -73,7 +71,7 @@ class CliTests(unittest.TestCase):
                 "reachable_templates": 0, "targets": 0, "datapoints": 0,
             }}
             with (
-                patch("decor2hl7.cli._compiler_inputs", return_value={
+                patch("decor2hl7.specification.build._compiler_inputs", return_value={
                     "transaction_source": root, "transaction_analysis": root,
                     "model_resources": [], "terminology_resources": [],
                     "templates": [], "mapping_evidence": [], "cda_extensions": [],
@@ -81,26 +79,26 @@ class CliTests(unittest.TestCase):
                     "evidence_artifacts": [],
                 }),
                 patch(
-                    "decor2hl7.compile.transaction.write_transaction_model",
+                    "decor2hl7.specification.compile.transaction.write_transaction_model",
                     return_value=model,
                 ),
                 patch(
-                    "decor2hl7.compile.site.write_code_mapping",
+                    "decor2hl7.specification.compile.code_mapping.write_code_mapping",
                     return_value={"fields": {}},
                 ),
                 patch(
-                    "decor2hl7.cda.compile.write_cda_model", return_value=cda_model
+                    "decor2hl7.specification.compile.cda.write_cda_model", return_value=cda_model
                 ),
                 patch(
-                    "decor2hl7.compile.mapping.write_cda_mapping",
+                    "decor2hl7.specification.mapping.analysis.write_cda_mapping",
                     return_value={"fields": {}},
                 ),
                 patch(
-                    "decor2hl7.conformance.build_conformance_artifacts",
+                    "decor2hl7.specification.conformance.build_conformance_artifacts",
                     return_value={"status": "passed", "summary": {}},
                 ),
                 patch(
-                    "decor2hl7.compile.artifacts.write_build_diagnostics",
+                    "decor2hl7.specification.compile.artifacts.write_build_diagnostics",
                     return_value=diagnostics,
                 ) as write_diagnostics,
             ):
@@ -186,7 +184,7 @@ class CliTests(unittest.TestCase):
                 "warnings": unavailable[0]["reasons"],
             }
             stderr = StringIO()
-            with patch("decor2hl7.cli._compiler_inputs", return_value=inputs), redirect_stderr(stderr):
+            with patch("decor2hl7.specification.build._compiler_inputs", return_value=inputs), redirect_stderr(stderr):
                 self.assertEqual(main(["--root", str(root), "build"]), 0)
             model_dir = transaction_model_dir(root)
             diagnostics = load_json(model_dir / "build-diagnostics.json")
@@ -205,12 +203,12 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.assertEqual(main(["--root", str(root), "init"]), 0)
-            with patch("decor2hl7.retrieval.catalog.releases", return_value=RELEASES):
+            with patch("decor2hl7.specification.retrieval.catalog.releases", return_value=RELEASES):
                 self.assertEqual(main(["--root", str(root), "set-version", "release-v1"]), 0)
             settings = load_json(root / "decor2hl7.json")
             self.assertEqual(settings["release"]["key"], "release-v1")
             self.assertIsNone(settings["transaction"])
-            with patch("decor2hl7.retrieval.catalog.transactions", return_value=TRANSACTIONS):
+            with patch("decor2hl7.specification.retrieval.catalog.transactions", return_value=TRANSACTIONS):
                 self.assertEqual(main(["--root", str(root), "set-transaction", "example--1"]), 0)
             settings = load_json(root / "decor2hl7.json")
             self.assertEqual(settings["transaction"]["key"], "example--1")
@@ -223,16 +221,16 @@ class CliTests(unittest.TestCase):
             root = Path(tmp)
             self.assertEqual(main(["--root", str(root), "init"]), 0)
             out = StringIO()
-            with patch("decor2hl7.retrieval.catalog.releases", return_value=RELEASES), redirect_stdout(out):
+            with patch("decor2hl7.specification.retrieval.catalog.releases", return_value=RELEASES), redirect_stdout(out):
                 self.assertEqual(main(["--root", str(root), "list-versions"]), 0)
             lines = out.getvalue().splitlines()
             self.assertTrue(lines[0].startswith("KEY"))
             self.assertTrue(lines[1].startswith("release-v1"))
 
-            with patch("decor2hl7.retrieval.catalog.releases", return_value=RELEASES):
+            with patch("decor2hl7.specification.retrieval.catalog.releases", return_value=RELEASES):
                 self.assertEqual(main(["--root", str(root), "set-version", "release-v1"]), 0)
             out = StringIO()
-            with patch("decor2hl7.retrieval.catalog.transactions", return_value=TRANSACTIONS), redirect_stdout(out):
+            with patch("decor2hl7.specification.retrieval.catalog.transactions", return_value=TRANSACTIONS), redirect_stdout(out):
                 self.assertEqual(main(["--root", str(root), "list-transactions"]), 0)
             lines = out.getvalue().splitlines()
             self.assertTrue(lines[0].startswith("KEY"))
@@ -240,7 +238,7 @@ class CliTests(unittest.TestCase):
 
     def test_keyboard_interrupt_exits_130_without_traceback(self) -> None:
         err = StringIO()
-        with patch("decor2hl7.cli.cmd_init", side_effect=KeyboardInterrupt), redirect_stderr(err):
+        with patch("decor2hl7.specification.selection.init_workspace", side_effect=KeyboardInterrupt), redirect_stderr(err):
             self.assertEqual(main(["init"]), 130)
         self.assertEqual(err.getvalue().strip(), "aborted by user")
 
@@ -507,7 +505,7 @@ class CliTests(unittest.TestCase):
             )
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
             with patch(
-                "decor2hl7.cli._verify_compiled_sources", return_value=([], None)
+                "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
             ):
                 self.assertEqual(main(["--root", str(root), "check-cda-mapping"]), 0)
             self.assertEqual(main(["--root", str(root), "setup-test"]), 0)
@@ -634,7 +632,7 @@ class CliTests(unittest.TestCase):
 
             output = StringIO()
             with redirect_stdout(output), patch(
-                "decor2hl7.cli._verify_compiled_sources", return_value=([], None)
+                "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
             ):
                 result = main(["--root", str(root), "check-cda-mapping"])
 
@@ -648,7 +646,7 @@ class CliTests(unittest.TestCase):
             self.assertIn("CDA mapping: OK", output.getvalue())
 
     def test_authored_scenario_identity_is_pinned_to_the_selected_spec(self) -> None:
-        from decor2hl7.testing import setup_fixture
+        from decor2hl7.specification.mapping.fixtures import setup_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -693,7 +691,7 @@ class CliTests(unittest.TestCase):
             )
 
     def test_authored_scenario_copies_explicit_repeat_sources(self) -> None:
-        from decor2hl7.testing import setup_fixture
+        from decor2hl7.specification.mapping.fixtures import setup_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -761,7 +759,7 @@ class CliTests(unittest.TestCase):
             }])
 
     def test_force_refuses_to_delete_unmarked_input_directories(self) -> None:
-        from decor2hl7.testing import setup_fixture
+        from decor2hl7.specification.mapping.fixtures import setup_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "not-a-fixture"
@@ -775,7 +773,7 @@ class CliTests(unittest.TestCase):
             self.assertTrue((fixture / "input").is_dir())
 
     def test_synthetic_repeat_fixture_exercises_small_code_domain(self) -> None:
-        from decor2hl7.testing import setup_fixture
+        from decor2hl7.specification.mapping.fixtures import setup_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "fixture"
@@ -828,7 +826,7 @@ class CliTests(unittest.TestCase):
 
 
     def test_absent_pending_output_is_pruned_but_sent_artifact_is_kept(self) -> None:
-        from decor2hl7 import state
+        from decor2hl7.runtime import state
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             out = root / "out"

@@ -8,12 +8,12 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from decor2hl7.cda.extensions import load_extensions
-from decor2hl7.retrieval.catalog import parse_releases, parse_transactions, transactions
-from decor2hl7.retrieval.references import display_references, hard_references
-from decor2hl7.retrieval import api as retrieval_api
-from decor2hl7.retrieval.api import REQUIRED_PATHS, artifact_representations
-from decor2hl7.retrieval.sources import apply_source_hint, load_source_hints
+from decor2hl7.specification.compile.extensions import load_extensions
+from decor2hl7.specification.retrieval.catalog import parse_releases, parse_transactions, transactions
+from decor2hl7.specification.retrieval.references import display_references, hard_references
+from decor2hl7.specification.retrieval import api as retrieval_api
+from decor2hl7.specification.retrieval.api import REQUIRED_PATHS, artifact_representations
+from decor2hl7.specification.retrieval.sources import apply_source_hint, load_source_hints
 from decor2hl7.workspace import transaction_key
 
 
@@ -137,7 +137,7 @@ class RetrievalApiTests(unittest.TestCase):
         def fake_get(url: str, **_: object) -> bytes:
             calls.append(url)
             return b'<return><transaction id="1.2.3" effectiveDate="2026-01-01T00:00:00" versionLabel="2026"><name>Example</name></transaction></return>'
-        with patch("decor2hl7.retrieval.catalog.get", side_effect=fake_get):
+        with patch("decor2hl7.specification.retrieval.catalog.get", side_effect=fake_get):
             rows = transactions("main-", "2024-01-02T03:04:05", ipv4=True)
         self.assertEqual(rows[0]["id"], "1.2.3")
         self.assertEqual(len(calls), 1)

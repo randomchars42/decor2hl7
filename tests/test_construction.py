@@ -8,11 +8,11 @@ from typing import Any, Mapping
 
 from decor2hl7 import data, validate
 from decor2hl7.bindings import build_assignments, target_default_values
-from decor2hl7.compile import mapping as mapping_compiler
-from decor2hl7.cda.compile import compile_cda
+from decor2hl7.specification.mapping import analysis as mapping_compiler
+from decor2hl7.specification.compile.cda import compile_cda
 from decor2hl7.cda import render as cda
 from decor2hl7.cda.datatypes import value_representation
-from decor2hl7.compile.reports import (
+from decor2hl7.specification.mapping.reports import (
     coverage_headline_counts,
     render_accepted_cda_mappings_markdown,
     render_cda_mapping_markdown,

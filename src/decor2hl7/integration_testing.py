@@ -9,15 +9,15 @@ import tempfile
 from typing import Any
 
 from .bundle import admit_mapping
-from .compile.artifacts import compiler_inputs
+from .specification.compile.artifacts import compiler_inputs
 from .contracts import cda_model, dataset_model, target_mapping
 from .hashing import json_digest, sha256_file
 from .i18n import message as _msg
-from .retrieval.fetch import verify_manifest
-from .runtime_config import cda_mapping_path, require_path
-from .scenario import packaged_scenario
+from .specification.retrieval.fetch import verify_manifest
+from .artifact_config import cda_mapping_path, require_path
+from .specification.scenario import packaged_scenario
 from .sqlite_fixture import create_source
-from .testing import setup_fixture
+from .specification.mapping.fixtures import setup_fixture
 from . import validate
 from .workspace import (
     load_json, load_settings, release_site_dir, release_spec_dir,

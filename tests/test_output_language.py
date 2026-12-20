@@ -8,20 +8,20 @@ from pathlib import Path
 from typing import Any
 
 from decor2hl7.cli import main, parser
-from decor2hl7.compile.artifacts import write_build_diagnostics
-from decor2hl7.compile.mapping import cda_mapping_audit
-from decor2hl7.compile.mapping_reports import reason_for
+from decor2hl7.specification.compile.artifacts import write_build_diagnostics
+from decor2hl7.specification.mapping.analysis import cda_mapping_audit
+from decor2hl7.specification.mapping.review_report import reason_for
 from decor2hl7.i18n import OUTPUT_LANGUAGE
-from decor2hl7.compile.reports import (
+from decor2hl7.specification.mapping.reports import (
     render_accepted_cda_mappings_markdown,
     render_cda_mapping_extended_trees_markdown,
     render_cda_mapping_markdown,
     render_cda_mapping_trees_markdown,
     write_readable_cda,
 )
-from decor2hl7.compile.site import csv_mapping_proposal
-from decor2hl7.conformance import write_conformance_report
-from decor2hl7.testing import run_fixture
+from decor2hl7.site.proposals import csv_mapping_proposal
+from decor2hl7.cda.conformance import write_conformance_report
+from decor2hl7.specification.mapping.fixtures import run_fixture
 from decor2hl7.workspace import load_json, write_json
 
 

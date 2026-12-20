@@ -18,8 +18,8 @@ source data
 ART-DECOR is a setup-time concern. Runtime consumes compiled stable models and
 reviewed configuration; it does not access ART-DECOR XML or services.
 
-The implementation is procedural, typed, unit-testable, and exposed through one
-CLI. Clinical and structural semantics are explicit rules, never silent
+The implementation is procedural, typed and unit-testable. The combined CLI
+and the three stage entry points use the same commands. Clinical and structural semantics are explicit rules, never silent
 inference from names, positions, or coincidental source content.
 
 ## Canonical knowledge

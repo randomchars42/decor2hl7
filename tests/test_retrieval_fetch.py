@@ -11,19 +11,19 @@ from typing import Any
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from decor2hl7.compile.artifacts import (
+from decor2hl7.specification.compile.artifacts import (
     compiler_inputs,
     selected_closure_template_revisions,
     selected_closure_templates,
     write_build_diagnostics,
 )
-from decor2hl7.cda.compile import compile_cda
-from decor2hl7.retrieval.artifacts import (
+from decor2hl7.specification.compile.cda import compile_cda
+from decor2hl7.specification.retrieval.artifacts import (
     artifact_problems,
     artifact_record,
     closure_records,
 )
-from decor2hl7.retrieval.fetch import (
+from decor2hl7.specification.retrieval.fetch import (
     RequestBudget, RequestBudgetExceeded,
     _evidence_references,
     _fetch_want,
@@ -33,7 +33,7 @@ from decor2hl7.retrieval.fetch import (
     _satisfied,
     fetch_spec,
 )
-from decor2hl7.retrieval.api import REQUIRED_PATHS
+from decor2hl7.specification.retrieval.api import REQUIRED_PATHS
 from decor2hl7.workspace import load_json
 
 
@@ -88,7 +88,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 raise AssertionError(url)
 
             progress: list[str] = []
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 result = fetch_spec(
                     release_dir, tx_dir, prefix="main-",
                     release=RELEASE, transaction={**TRANSACTION, "id": "t"},
@@ -106,7 +106,7 @@ class RetrievalFetchTests(unittest.TestCase):
             self.assertTrue(any(line.startswith("fetch: complete:") for line in progress))
 
             before = len(calls)
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=AssertionError("cache miss")):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=AssertionError("cache miss")):
                 fetch_spec(
                     release_dir, tx_dir, prefix="main-",
                     release=RELEASE, transaction={**TRANSACTION, "id": "t"},
@@ -138,7 +138,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 raise AssertionError(url)
 
             progress: list[str] = []
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 result = fetch_spec(
                     release_dir, tx_dir, prefix="main-",
                     release=RELEASE, transaction={**TRANSACTION, "id": "t", "key": "tx"},
@@ -191,7 +191,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 **TRANSACTION,
                 "id": "t", "effective_date": "2026-03-25", "key": "tx",
             }
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 result = fetch_spec(
                     release_dir, tx_dir, prefix="main-", release=RELEASE,
                     transaction=transaction, max_requests=30,
@@ -236,7 +236,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 raise AssertionError(url)
 
             progress: list[str] = []
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 result = fetch_spec(
                     release_dir, tx_dir, prefix="main-",
                     release=RELEASE, transaction={**TRANSACTION, "id": "t", "key": "tx"},
@@ -269,7 +269,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 raise AssertionError(url)
 
             progress: list[str] = []
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 with self.assertRaises(KeyboardInterrupt):
                     fetch_spec(
                         release_dir, tx_dir, prefix="main-",
@@ -291,7 +291,7 @@ class RetrievalFetchTests(unittest.TestCase):
             # the unavailable server. Uncached dependencies remain explicit
             # degraded inputs and can be retried by a later online fetch.
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("offline fetch attempted HTTP"),
             ) as mocked:
                 result = fetch_spec(
@@ -317,7 +317,7 @@ class RetrievalFetchTests(unittest.TestCase):
             def missing(_url: str, **_: object) -> bytes:
                 from urllib.error import HTTPError
                 raise HTTPError(_url, 404, "missing", Message(), None)
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=missing):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=missing):
                 with self.assertRaises(RequestBudgetExceeded):
                     _fetch_want(
                         Path(tmp), manifest, want, owners={}, repositories=["first-", "second-"],
@@ -348,7 +348,7 @@ class RetrievalFetchTests(unittest.TestCase):
             want = {"kind": "template", "id": "1.2.3", "effective_date": "2025-05-01", "project": "main-"}
             progress: list[str] = []
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 return_value=target.read_bytes(),
             ) as mocked:
                 path = _fetch_want(
@@ -404,7 +404,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 "kind": "template", "id": "detail",
                 "effective_date": "2025", "project": "profile-",
             }
-            with patch("decor2hl7.retrieval.fetch.get") as mocked:
+            with patch("decor2hl7.specification.retrieval.fetch.get") as mocked:
                 path = _fetch_want(
                     release_dir, manifest, want, owners={},
                     repositories=["profile-"], language="de-DE", ipv4=True,
@@ -454,7 +454,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 "kind": "codesystem", "id": "2.16.840.1.113883.6.96",
                 "effective_date": "", "project": "hl7de-",
             }
-            with patch("decor2hl7.retrieval.fetch.get") as mocked:
+            with patch("decor2hl7.specification.retrieval.fetch.get") as mocked:
                 _fetch_want(
                     release_dir, manifest, want, owners={},
                     repositories=["hl7de-"], language="de-DE", ipv4=True,
@@ -513,7 +513,7 @@ class RetrievalFetchTests(unittest.TestCase):
             }}
             want = {"kind": "template", "id": "1.2.3", "effective_date": "2025-05-01", "project": "main-"}
             downloaded = b'<return><template id="1.2.3" effectiveDate="2025-05-01" name="Fresh"/></return>'
-            with patch("decor2hl7.retrieval.fetch.get", return_value=downloaded) as mocked:
+            with patch("decor2hl7.specification.retrieval.fetch.get", return_value=downloaded) as mocked:
                 path = _fetch_want(
                     release_dir, manifest, want, owners={}, repositories=["main-"],
                     language="de-DE", ipv4=True, retry_missing=False,
@@ -531,7 +531,7 @@ class RetrievalFetchTests(unittest.TestCase):
             def fake_get(url: str, **_: object) -> bytes:
                 calls.append(url)
                 return b'<return><template id="1.2.3" effectiveDate="2025-05-01T00:00:00" name="T"><element name="hl7:observation"/></template></return>'
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 path = _fetch_want(release_dir, manifest, want, owners={}, repositories=["main-"], language="de-DE", ipv4=True, retry_missing=False)
             entry = manifest["resources"]["template:1.2.3"]
             self.assertEqual(entry["requested_effective_date"], "dynamic")
@@ -539,7 +539,7 @@ class RetrievalFetchTests(unittest.TestCase):
             assert path is not None
             path.unlink()
             calls.clear()
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 _fetch_want(release_dir, manifest, want, owners={}, repositories=["main-"], language="de-DE", ipv4=True, retry_missing=False)
             self.assertTrue(any("/2025-05-01T00%3A00%3A00/" in url for url in calls))
 
@@ -780,7 +780,7 @@ class RetrievalFetchTests(unittest.TestCase):
                 from urllib.error import HTTPError
                 raise HTTPError(url, 404, "missing", Message(), None)
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=missing):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=missing):
                 self.assertIsNone(_fetch_want(
                     release_dir, manifest, want, owners={"1.2.3": "pmp-"}, repositories=["pmp-", "hl7de-"],
                     language="de-DE", ipv4=True, retry_missing=False, progress=progress.append,
@@ -800,7 +800,7 @@ class RetrievalFetchTests(unittest.TestCase):
             def missing(url: str, **_: object) -> bytes:
                 from urllib.error import HTTPError
                 raise HTTPError(url, 404, "missing", Message(), None)
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=missing) as mocked:
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=missing) as mocked:
                 self.assertIsNone(_fetch_want(
                     release_dir, manifest, want, owners={"1.2.3": "main-"}, repositories=["main-", "pmp-"],
                     language="de-DE", ipv4=True, retry_missing=False, save_manifest=save,
@@ -808,7 +808,7 @@ class RetrievalFetchTests(unittest.TestCase):
             self.assertEqual(mocked.call_count, 2)
             self.assertTrue(persisted)
             self.assertTrue(manifest["resources"]["dataset:1.2.3.4@2020-01-01"]["settled"])
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=AssertionError("known missing must not retry")):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=AssertionError("known missing must not retry")):
                 self.assertIsNone(_fetch_want(
                     release_dir, manifest, want, owners={"1.2.3": "main-"}, repositories=["main-", "pmp-"],
                     language="de-DE", ipv4=True, retry_missing=False,

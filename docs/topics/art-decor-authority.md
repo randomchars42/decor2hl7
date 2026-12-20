@@ -96,8 +96,9 @@ provenance uses distinct names such as `reviewed-extension` and
 ## Verification
 
 The executable rules are concentrated in
-`compile/transaction.py`, `cda/art_decor.py`, `cda/compile.py`,
-`retrieval/references.py`, and `compile/mapping.py`. Regression tests verify
+`specification/compile/transaction.py`, `specification/compile/art_decor.py`,
+`specification/compile/cda.py`, `specification/retrieval/references.py`, and
+`specification/mapping/analysis.py`. Regression tests verify
 formal-origin resolution, relationship exclusion, prototype diagnostics,
 reviewed overlays, example handling, and exact revision behavior.
 

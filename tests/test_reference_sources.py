@@ -10,14 +10,14 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
-from decor2hl7.retrieval.api import REQUIRED_PATHS
-from decor2hl7.retrieval.fetch import (
+from decor2hl7.specification.retrieval.api import REQUIRED_PATHS
+from decor2hl7.specification.retrieval.fetch import (
     _fetch_want, _materialize_external, fetch_spec,
 )
-from decor2hl7.retrieval.artifacts import (
+from decor2hl7.specification.retrieval.artifacts import (
     artifact_integrity_problems, closure_records,
 )
-from decor2hl7.retrieval.sources import load_source_hints
+from decor2hl7.specification.retrieval.sources import load_source_hints
 
 
 API_CONTRACT = json.dumps({
@@ -60,7 +60,7 @@ class ReferenceSourceTests(unittest.TestCase):
                 calls.append(url)
                 return payload
 
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 path = _fetch_want(
                     release_dir, manifest,
                     {"kind": "template", "id": published, "effective_date": ""},
@@ -117,7 +117,7 @@ class ReferenceSourceTests(unittest.TestCase):
                     },
                 }
             }}
-            with patch("decor2hl7.retrieval.fetch.get") as mocked_get:
+            with patch("decor2hl7.specification.retrieval.fetch.get") as mocked_get:
                 result = _fetch_want(
                     release_dir, manifest,
                     {"kind": "template", "id": published, "effective_date": ""},
@@ -155,7 +155,7 @@ class ReferenceSourceTests(unittest.TestCase):
                 "role": "expansion-support",
             }
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("builtin attempted HTTP"),
             ) as mocked:
                 path = _fetch_want(
@@ -192,7 +192,7 @@ class ReferenceSourceTests(unittest.TestCase):
 
             reconstructed: dict[str, object] = {"resources": {}}
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("reconstruction attempted HTTP"),
             ) as mocked:
                 reused = _fetch_want(
@@ -216,7 +216,7 @@ class ReferenceSourceTests(unittest.TestCase):
                 "role": "structure",
             }
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("waiver attempted HTTP"),
             ) as mocked:
                 path = _fetch_want(
@@ -267,7 +267,7 @@ class ReferenceSourceTests(unittest.TestCase):
                 "key": "tx", "id": "t", "effective_date": "2026-01-01",
                 "name": "Test transaction",
             }
-            with patch("decor2hl7.retrieval.fetch.get", side_effect=fake_get):
+            with patch("decor2hl7.specification.retrieval.fetch.get", side_effect=fake_get):
                 fetch_spec(
                     release_dir, tx_dir, prefix="main-", release=release,
                     transaction=transaction, max_requests=20,
@@ -277,7 +277,7 @@ class ReferenceSourceTests(unittest.TestCase):
             (release_dir / "manifest.json").unlink()
 
             with patch(
-                "decor2hl7.retrieval.fetch.get",
+                "decor2hl7.specification.retrieval.fetch.get",
                 side_effect=AssertionError("existing spec file was downloaded again"),
             ) as mocked:
                 result = fetch_spec(

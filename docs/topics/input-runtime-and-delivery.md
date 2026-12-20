@@ -139,6 +139,13 @@ values.
 
 ## Runtime
 
+`check-deployment` uses the compiled models, portable mapping and site bundle.
+It checks a configured ODBC or SQLite source by checking the query files and
+opening a connection. Run it as `decor2hl7 check-deployment` or
+`decor2hl7-runtime check-deployment` in deployed workspaces. The full
+`decor2hl7 check` includes the release cache and compiled-to-source parity and
+is available where those source artifacts are present.
+
 Loading the runtime bundle checks the stable shapes of its models, mappings
 and site configuration. The returned bundle has named products; malformed
 nested executable data fails before ingestion. These structural checks do not

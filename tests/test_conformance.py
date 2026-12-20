@@ -13,29 +13,22 @@ from typing import Any
 from unittest.mock import patch
 
 from decor2hl7.cda.core import CORE_FILES, CORE_REVISION, core_paths
-from decor2hl7.compile.schematron import (
+from decor2hl7.specification.compile.schematron import (
     attach_constraints, read_constraints, read_datatype_cooccurrences,
     split_xpath,
 )
-from decor2hl7.conformance import (
-    _complete_schematron_namespaces,
-    _generation_message_scope,
-    _normalize_generated_see_uris,
-    _profile_extension_projection,
-    _repair_generated_stylesheet,
-    _safe_member,
-    _extract_cda,
-    _extract_decor,
-    assemble_decor_closure,
-    compile_schematron,
-    decor_core_dir,
-    sha256_file,
-    validate_cda_documents,
-    validate_xsd,
-    validation_package_problems,
+from decor2hl7.cda.conformance import (
+    _profile_extension_projection, _safe_member, decor_core_dir,
+    validate_cda_documents, validate_xsd, validation_package_problems,
     write_conformance_report,
 )
-from decor2hl7.retrieval.fetch import _fetch_direct
+from decor2hl7.hashing import sha256_file
+from decor2hl7.specification.conformance import (
+    _complete_schematron_namespaces, _extract_cda, _extract_decor,
+    _generation_message_scope, _normalize_generated_see_uris,
+    _repair_generated_stylesheet, assemble_decor_closure, compile_schematron,
+)
+from decor2hl7.specification.retrieval.fetch import _fetch_direct
 
 
 class ConformanceTests(unittest.TestCase):
@@ -61,7 +54,7 @@ class ConformanceTests(unittest.TestCase):
                 output.write_bytes(b"<stylesheet/>")
                 return ""
 
-            with patch("decor2hl7.conformance._run_xslt", side_effect=compile_stage):
+            with patch("decor2hl7.specification.conformance._run_xslt", side_effect=compile_stage):
                 compiled = compile_schematron(release, core / "DECOR.sch", validator)
             self.assertEqual(compiled["sha256"], sha256_file(validator))
 
@@ -689,7 +682,7 @@ class ConformanceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             release_dir = Path(temporary)
             manifest: dict[str, object] = {"resources": {}}
-            with patch("decor2hl7.retrieval.fetch.get", return_value=b"wrong"):
+            with patch("decor2hl7.specification.retrieval.fetch.get", return_value=b"wrong"):
                 result = _fetch_direct(
                     release_dir,
                     manifest,
@@ -718,7 +711,7 @@ class ConformanceTests(unittest.TestCase):
                     "validation-package:test": {"status": "unavailable"},
                 },
             }
-            with patch("decor2hl7.retrieval.fetch.get") as get:
+            with patch("decor2hl7.specification.retrieval.fetch.get") as get:
                 result = _fetch_direct(
                     release_dir,
                     manifest,
@@ -758,10 +751,10 @@ class ConformanceTests(unittest.TestCase):
             document = root / "document.xml"
             document.write_text("<ClinicalDocument/>", encoding="utf-8")
             with (
-                patch("decor2hl7.conformance.validation_packages_available", return_value=True),
-                patch("decor2hl7.conformance.cda_schema_path", return_value=root / "cda.xsd"),
-                patch("decor2hl7.conformance.validate_xsd", return_value=[]),
-                patch("decor2hl7.conformance.validate_schematron", return_value=[]) as schematron,
+                patch("decor2hl7.cda.conformance.validation_packages_available", return_value=True),
+                patch("decor2hl7.cda.conformance.cda_schema_path", return_value=root / "cda.xsd"),
+                patch("decor2hl7.cda.conformance.validate_xsd", return_value=[]),
+                patch("decor2hl7.cda.conformance.validate_schematron", return_value=[]) as schematron,
             ):
                 result = validate_cda_documents(
                     release_dir, model_dir, [document], root / "report"

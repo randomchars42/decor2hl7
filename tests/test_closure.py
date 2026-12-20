@@ -15,11 +15,11 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
 
-from decor2hl7.cda.parity import declared_endpoint_parity
-from decor2hl7.compile import mapping as mapping_compiler
-from decor2hl7.compile.artifacts import compiler_inputs, selected_closure_templates
-from decor2hl7.compile.mapping import mapping_field_delta
-from decor2hl7.compile.schematron import read_datatype_cooccurrences
+from decor2hl7.specification.compile.parity import declared_endpoint_parity
+from decor2hl7.specification.mapping import analysis as mapping_compiler
+from decor2hl7.specification.compile.artifacts import compiler_inputs, selected_closure_templates
+from decor2hl7.specification.mapping.analysis import mapping_field_delta
+from decor2hl7.specification.compile.schematron import read_datatype_cooccurrences
 from decor2hl7.cooccurrence import unavoidable_targets_problems
 from decor2hl7.hashing import json_digest
 from decor2hl7.transforms import cda_target_name, mapping_rules
@@ -88,7 +88,7 @@ class ReferenceClosureTests(unittest.TestCase):
 
     def test_native_sqlite_runs_reference_cases_and_replacement_lineage(self) -> None:
         from decor2hl7.cli import main
-        from decor2hl7 import state
+        from decor2hl7.runtime import state
         from decor2hl7.integration_testing import setup_integration_test
         from decor2hl7.workspace import load_json, release_site_dir, transaction_out_dir
 
