@@ -161,10 +161,10 @@ INPUT/
   -> data.ingest
   -> target-neutral normalized records
   -> validate records and configuration
-  -> bindings build occurrence-aware assignments
+  -> state fingerprints relevant semantics and selects the next version
+  -> bindings execute a once-per-run prepared binding plan
   -> cda.render consumes compiled representations
   -> assertions evaluate the complete tree
-  -> state fingerprints relevant semantics and selects the next version
   -> transport optionally publishes or sends the document
   -> SQLite commits delivery state and CDA lineage
 ```
@@ -225,6 +225,54 @@ Site and runtime use the checked compiled contracts and shared validators.
 Mapping verification calls the shared ingestion and CDA operations directly.
 The combined CLI and the integration-test assembler compose stages when a
 command needs more than one.
+
+## Deployment compilation boundary
+
+The runtime must be independent of the specification and site packages. The
+existing distribution is sufficient; separate distributions, a new XML
+template language, a pluggable renderer, or a duplicate constraint schema are
+not goals. ElementTree remains the single XML construction mechanism. The
+target-neutral dataset remains independent of the CDA template.
+
+The first boundary is in memory: `bindings.compile_bindings()` prepares the
+admitted model and mapping once per transforming run; `execute_bindings()` uses
+that plan for record-specific transforms and assignments. The renderer consumes
+the resolved target defaults and required-value policy from the same plan.
+Single-record callers use the same executor. The artifact and runtime-state
+formats, fingerprint inputs, and CLI remain unchanged.
+
+Further separation proceeds incrementally (Phase 1 is the in-memory binding
+preparation above):
+
+2. Prepare static CDA traversal, target ancestry, repeat dependencies, fixed
+   values, content roles and datatype-companion relationships using the
+   existing compiled tree. Preserve physical occurrence identities and the
+   current ElementTree rendering implementation.
+3. Prepare static narrative ownership, source labels and target relationships;
+   keep the actual narrative and occurrence selection data-dependent.
+4. Add an explicit site-owned deployment compilation command. Validate the
+   exact reviewed mapping and site policy, then persist an executable template
+   derived from the existing CDA model, together with the target-neutral model,
+   input/code mappings, SQL, site policy, and any needed validation assets.
+   Pin identities and checksums; do not copy credentials into shareable generated
+   artifacts. Do not duplicate dataset or CDA validation constraints in a
+   separate schema. The serialized format and CLI are not yet finalized.
+5. Switch runtime to checked deployment artifacts, not editable mapping-review
+   files or acquisition sources. Keep full configuration/mapping checks in
+   setup and retain runtime integrity, per-record validation, lineage,
+   extraction, quarantine, and delivery checks. Preserve semantic fingerprints
+   and existing pending/delivery state across representation changes.
+6. Exercise the executor through its runtime CLI from specification and site
+   integration verification, using isolated workspaces and no production
+   transport/state. Migrate the existing direct mapping-fixture execution at
+   that boundary; keep unit tests direct. Remove superseded preparation paths
+   only after both reference profiles and regression suites demonstrate parity.
+   Do not maintain two production renderers.
+
+Tests for the import boundary must continue to prevent runtime imports of the
+other two workflow packages. Shared contracts and genuine semantic checks may
+remain common; test-only cross-stage dependencies should use the CLI rather
+than importing the other stage's implementation.
 
 ## Intentional boundaries
 

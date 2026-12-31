@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from .occurrences import present as _present, value_at as _value_at_occurrence
 
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 from .data import field_value
@@ -1558,38 +1559,85 @@ def _compose_coded_value(
     })
 
 
-def build_assignments(
-    record: Mapping[str, Any],
+@dataclass(frozen=True)
+class FieldRule:
+    """One already-resolved scalar assignment; no record data."""
+
+    name: str
+    target: Mapping[str, Any]
+    transform: Mapping[str, Any] | None
+    mode: str
+    active_if: str
+    repeat_positions: list[int] | None
+    target_depth: int
+    problem: str | None = None
+
+
+@dataclass(frozen=True)
+class FieldBinding:
+    path: str
+    field: Mapping[str, Any]
+    rules: tuple[FieldRule, ...]
+
+
+@dataclass(frozen=True)
+class StructureSource:
+    path: str
+    field: Mapping[str, Any]
+    transform: Mapping[str, Any] | None
+
+
+@dataclass(frozen=True)
+class StructureBinding:
+    kind: str
+    rule_id: str
+    rule: Mapping[str, Any]
+    target_name: str
+    sources: tuple[StructureSource, ...]
+    branch_constants: tuple[Mapping[str, Any], ...] = ()
+    repeat_depth: int = 0
+
+
+@dataclass(frozen=True)
+class BindingPlan:
+    """In-memory preparation of an admitted mapping, reused for all records.
+
+    Model and mapping references are read-only for the lifetime of the plan.
+    This is not a serialized artifact or a second mapping format.
+    """
+
+    fields: tuple[FieldBinding, ...]
+    structures: tuple[StructureBinding, ...]
+    targets: Mapping[str, Any]
+    target_defaults: Mapping[str, Any]
+    required_null_flavor: str
+
+
+def compile_bindings(
     model: Mapping[str, Any],
     cda: Mapping[str, Any],
     mapping: Mapping[str, Any],
-    site: Mapping[str, Any],
-) -> tuple[dict[str, Any], list[str]]:
+) -> BindingPlan:
+    """Resolve static assignment targets, repeat alignment and defaults."""
     targets = cda.get("targets", {})
-    assignments: dict[str, Any] = {}
-    fallback_assignments: list[tuple[str, Any]] = []
-    active_fallback_assignments: list[tuple[str, Any]] = []
-    conditional_assignments: list[tuple[str, Any, str]] = []
-    problems: list[str] = []
-    structures = structure_rules(mapping)
+    fields = model.get("fields", {})
+    field_bindings: list[FieldBinding] = []
     for path, selected in mapping.get("fields", {}).items():
         if selected is None:
             continue
-        field = model.get("fields", {}).get(path, {})
-        value = field_value(record, path, field)
-        if not _present(value):
-            continue
+        field = fields.get(path, {})
+        rules: list[FieldRule] = []
         for rule in mapping_rules(selected):
-            # A field may have both a structure-owned narrative rule and an
-            # independent conditional coded rule. Skip only the former here.
+            # Some fields have both a structure-owned rule and an independent
+            # conditional scalar rule. Skip only the structure-owned rule.
             if rule.get("structure"):
                 continue
             logical_name = str(rule["target"])
             name = physical_target_name(cda, rule)
             target = targets.get(name)
-            presence = rule.get("mode") == "presence"
+            mode = str(rule.get("mode") or "")
             valid_presence_target = bool(
-                presence and target and target.get("renderable")
+                mode == "presence" and target and target.get("renderable")
                 and target.get("has_children") and not target.get("prohibited")
                 and presence_target_complete(cda, target)
             )
@@ -1598,53 +1646,140 @@ def build_assignments(
                 or (not target.get("writable") and not valid_presence_target)
                 or target.get("prohibited")
             ):
-                problems.append(
+                # Keep the existing record-level diagnostic for unadmitted
+                # direct callers; production runs validate configuration first.
+                rules.append(FieldRule(
+                    name, {}, None, mode, "", None, 0,
                     f"unknown, prohibited or non-renderable CDA target {name!r} "
-                    f"for {path} via logical datapoint {logical_name!r}"
-                )
+                    f"for {path} via logical datapoint {logical_name!r}",
+                ))
                 continue
             if len(target.get("locations", [])) != 1:
                 raise ValueError(
                     f"CDA target {name!r} for {path} has {len(target.get('locations', []))} "
                     "physical locations; resolve the ambiguity before rendering"
                 )
-            if presence:
-                if bool(value):
-                    _assign(assignments, name, {"__presence__": True})
-                continue
-            transformed = apply_transform(value, rule.get("transform"))
-            prepared = _prepare_identifier(name, target, transformed, site)
-            prepared = align_for_each_value(
-                prepared, field, target, cda, mapping
-            )
-            if rule.get("mode") == "fallback":
-                fallback_assignments.append((name, prepared))
-            elif rule.get("mode") == "fallback_if_active":
-                active_fallback_assignments.append((name, prepared))
-            elif rule.get("mode") == "if_active":
-                conditional_assignments.append((
-                    name, prepared, str(rule.get("active_if") or ""),
-                ))
-            else:
-                _assign(assignments, name, prepared)
+            rules.append(FieldRule(
+                name=name,
+                target=target,
+                transform=rule.get("transform"),
+                mode=mode,
+                active_if=str(rule.get("active_if") or ""),
+                repeat_positions=(
+                    for_each_target_positions(field, target, cda, mapping)
+                    if mode != "presence" else None
+                ),
+                target_depth=len(target.get("repeat_ancestors", [])),
+            ))
+        if rules:
+            field_bindings.append(FieldBinding(path, field, tuple(rules)))
 
-    for structure in structures:
+    def source_binding(spec: Mapping[str, Any]) -> StructureSource:
+        path = str(spec.get("source") or "")
+        return StructureSource(path, fields.get(path, {}), spec.get("transform"))
+
+    structures: list[StructureBinding] = []
+    for structure in structure_rules(mapping):
         kind = str(structure.get("type") or "")
         rule_id = str(structure.get("id") or kind)
         if kind == "for_each":
             continue
+        target_name = str(structure.get("target") or "")
+        sources: tuple[StructureSource, ...] = ()
+        branch_constants: tuple[Mapping[str, Any], ...] = ()
+        repeat_depth = 0
         if kind in {"coalesce", "concatenate"}:
-            source_specs = _structure_sources(structure)
-            sources = [str(spec["source"]) for spec in source_specs]
-            target_name = str(structure.get("target") or "")
+            sources = tuple(source_binding(spec) for spec in _structure_sources(structure))
+        elif kind == "compose_coded":
+            by_role = {
+                str(spec.get("role") or ""): spec
+                for spec in _structure_sources(structure)
+            }
+            sources = tuple(
+                source_binding(by_role.get(role, {}))
+                for role in ("code", "display_name")
+            )
+        elif kind == "repeat_by_discriminator":
+            branches = [branch for branch in structure.get("branches", []) if isinstance(branch, Mapping)]
+            if not branches:
+                continue
+            target_names = {physical_target_name(cda, branch) for branch in branches}
+            if len(target_names) != 1:
+                raise ValueError(
+                    f"repeat_by_discriminator rule {rule_id!r} must use one shared CDA target"
+                )
+            target_name = next(iter(target_names))
+            sources = tuple(source_binding(branch) for branch in branches)
+            depths = {len(source.field.get("repeat_chain", [])) for source in sources}
+            if len(depths) != 1:
+                raise ValueError(
+                    f"repeat_by_discriminator rule {rule_id!r} sources have different repeat depths"
+                )
+            repeat_depth = next(iter(depths))
+            branch_constants = tuple(
+                constants if isinstance(constants, Mapping) else {}
+                for constants in (branch.get("constants", {}) for branch in branches)
+            )
+        structures.append(StructureBinding(
+            kind, rule_id, structure, target_name, sources, branch_constants, repeat_depth,
+        ))
+
+    return BindingPlan(
+        tuple(field_bindings), tuple(structures), targets,
+        target_default_values(cda, mapping), required_unmapped_null_flavor(mapping),
+    )
+
+
+def execute_bindings(
+    record: Mapping[str, Any],
+    plan: BindingPlan,
+    site: Mapping[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Apply prepared bindings to one record without resolving mapping targets."""
+    targets = plan.targets
+    assignments: dict[str, Any] = {}
+    fallback_assignments: list[tuple[str, Any]] = []
+    active_fallback_assignments: list[tuple[str, Any]] = []
+    conditional_assignments: list[tuple[str, Any, str]] = []
+    problems: list[str] = []
+    for binding in plan.fields:
+        value = field_value(record, binding.path, binding.field)
+        if not _present(value):
+            continue
+        for rule in binding.rules:
+            if rule.problem:
+                problems.append(rule.problem)
+                continue
+            name = rule.name
+            if rule.mode == "presence":
+                if bool(value):
+                    _assign(assignments, name, {"__presence__": True})
+                continue
+            transformed = apply_transform(value, rule.transform)
+            prepared = _prepare_identifier(name, rule.target, transformed, site)
+            if rule.repeat_positions:
+                prepared = _align_for_each_value(
+                    prepared, rule.repeat_positions, rule.target_depth,
+                )
+            if rule.mode == "fallback":
+                fallback_assignments.append((name, prepared))
+            elif rule.mode == "fallback_if_active":
+                active_fallback_assignments.append((name, prepared))
+            elif rule.mode == "if_active":
+                conditional_assignments.append((name, prepared, rule.active_if))
+            else:
+                _assign(assignments, name, prepared)
+
+    for binding_structure in plan.structures:
+        kind = binding_structure.kind
+        rule_id = binding_structure.rule_id
+        structure = binding_structure.rule
+        target_name = binding_structure.target_name
+        if kind in {"coalesce", "concatenate"}:
             collected_values: list[Any] = []
-            for spec in source_specs:
+            for source in binding_structure.sources:
                 transformed = apply_transform(
-                    field_value(
-                        record, str(spec["source"]),
-                        model.get("fields", {}).get(str(spec["source"]), {}),
-                    ),
-                    spec.get("transform"),
+                    field_value(record, source.path, source.field), source.transform,
                 )
                 collected_values.append(
                     None if transformed is OMIT else transformed
@@ -1665,25 +1800,14 @@ def build_assignments(
             _assign(assignments, target_name, _prepare_identifier(target_name, target, value, site))
             continue
         if kind == "compose_coded":
-            source_specs = _structure_sources(structure)
-            by_role = {
-                str(spec.get("role") or ""): spec for spec in source_specs
-            }
             role_values: dict[str, Any] = {}
-            for role in ("code", "display_name"):
-                spec = by_role.get(role, {})
-                source = str(spec.get("source") or "")
+            for role, source in zip(("code", "display_name"), binding_structure.sources):
                 transformed = apply_transform(
-                    field_value(
-                        record, source,
-                        model.get("fields", {}).get(source, {}),
-                    ),
-                    spec.get("transform"),
+                    field_value(record, source.path, source.field), source.transform,
                 )
                 role_values[role] = (
                     None if transformed is OMIT else transformed
                 )
-            target_name = str(structure.get("target") or "")
             target = targets.get(target_name, {})
             value = _compose_coded_value(
                 role_values["code"],
@@ -1697,31 +1821,16 @@ def build_assignments(
             )
             continue
         if kind == "repeat_by_discriminator":
-            branches = [branch for branch in structure.get("branches", []) if isinstance(branch, Mapping)]
-            if not branches:
-                continue
-            target_names = {physical_target_name(cda, branch) for branch in branches}
-            if len(target_names) != 1:
-                raise ValueError(
-                    f"repeat_by_discriminator rule {rule_id!r} must use one shared CDA target"
-                )
-            target_name = next(iter(target_names))
             branch_values: list[tuple[Any, Mapping[str, Any]]] = []
-            depths: set[int] = set()
-            for branch in branches:
-                path = str(branch.get("source") or "")
-                field = model.get("fields", {}).get(path, {})
-                depths.add(len(field.get("repeat_chain", [])))
-                value = field_value(record, path, field)
-                value = apply_transform(value, branch.get("transform"))
-                constants = branch.get("constants", {})
-                branch_values.append((value, constants if isinstance(constants, Mapping) else {}))
-            if len(depths) != 1:
-                raise ValueError(
-                    f"repeat_by_discriminator rule {rule_id!r} sources have different repeat depths"
+            for source, branch_constant in zip(
+                binding_structure.sources, binding_structure.branch_constants,
+            ):
+                value = apply_transform(
+                    field_value(record, source.path, source.field), source.transform,
                 )
+                branch_values.append((value, branch_constant))
             payload, constants = _distribute_branch_values(
-                branch_values, next(iter(depths))
+                branch_values, binding_structure.repeat_depth,
             )
             if not _present(payload):
                 continue
@@ -1746,7 +1855,7 @@ def build_assignments(
                             existing_payload,
                             constants[discriminator_name],
                             payload,
-                            next(iter(depths)),
+                            binding_structure.repeat_depth,
                             rule_id,
                         )
                     )
@@ -1772,6 +1881,17 @@ def build_assignments(
             _assign(assignments, name, value)
     _expand_quantity_range_assignments(assignments, targets, problems)
     return assignments, problems
+
+
+def build_assignments(
+    record: Mapping[str, Any],
+    model: Mapping[str, Any],
+    cda: Mapping[str, Any],
+    mapping: Mapping[str, Any],
+    site: Mapping[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """One-record convenience entry point using the same binding executor."""
+    return execute_bindings(record, compile_bindings(model, cda, mapping), site)
 
 
 def covered_shared_claims(mapping: Mapping[str, Any]) -> dict[str, set[str]]:

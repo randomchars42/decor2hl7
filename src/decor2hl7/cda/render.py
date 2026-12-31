@@ -19,13 +19,13 @@ from ..assertions import validate_contexts
 from ..bindings import (
     assigned_value_at,
     authorizes_coded_original_text,
-    build_assignments,
+    BindingPlan,
+    compile_bindings,
+    execute_bindings,
     fallback_if_active_value,
     is_fallback_if_active,
     non_null_requirement_problems,
-    required_unmapped_null_flavor,
     resolve_required_unmapped_null_flavor,
-    target_default_values,
 )
 from ..cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
@@ -1650,10 +1650,12 @@ def emit(
     *,
     document_version: int = 1,
     previous_document: Mapping[str, Any] | None = None,
+    binding_plan: BindingPlan | None = None,
 ) -> tuple[bytes, list[str]]:
     targets = cda.get("targets", {})
-    assignments, problems = build_assignments(record, model, cda, mapping, site)
-    target_defaults = target_default_values(cda, mapping)
+    plan = binding_plan if binding_plan is not None else compile_bindings(model, cda, mapping)
+    assignments, problems = execute_bindings(record, plan, site)
+    target_defaults = plan.target_defaults
     explicit_assignment_names = set(assignments)
 
     generation_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1792,7 +1794,7 @@ def emit(
             location[:depth] for depth in range(1, len(location) + 1)
         )
     _activate_fallback_elements(cda, assignments, active_locations)
-    null_flavor = required_unmapped_null_flavor(mapping)
+    null_flavor = plan.required_null_flavor
     roots: list[ET.Element] = []
     assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]] = []
     for index, node in enumerate(document):

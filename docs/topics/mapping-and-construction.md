@@ -124,6 +124,23 @@ The following are field-assignment modes under `fields`, not entries in
 - `presence` lets a boolean activate one optional statement only when exact
   owner evidence fixes its complete payload.
 
+## Binding preparation and execution
+
+`bindings.compile_bindings()` resolves the reviewed scalar targets, presence
+eligibility, explicit repeat alignment, structural sources, discriminator
+targets and depths, target defaults and required-value policy in memory. An
+admitted configuration is prepared once per transforming run. The prepared
+plan holds read-only configuration references and no clinical record data.
+`execute_bindings()` applies the existing transforms, sparse occurrence
+alignment, structural composition, conditional/fallback rules and quantity
+expansion independently to each record. The single-record convenience entry
+point delegates to that same executor.
+
+Preparation does not infer a new mapping, select a clinical alternative, change
+the approved transforms, or alter `cda.json` or `cda-mapping.json`. Static
+configuration checks remain required before production execution. Physical
+tree rendering and narrative preparation retain their current semantics.
+
 ## Narrative presentation
 
 Every present executable field mapping is also presented in the narrative of

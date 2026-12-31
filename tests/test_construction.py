@@ -5,9 +5,12 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Mapping
+from unittest.mock import patch
 
 from decor2hl7 import data, validate
-from decor2hl7.bindings import build_assignments, target_default_values
+from decor2hl7.bindings import (
+    build_assignments, compile_bindings, execute_bindings, target_default_values,
+)
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.cda import compile_cda
 from decor2hl7.cda import render as cda
@@ -62,6 +65,51 @@ def complete_fixture_value_targets(cda_model: Mapping[str, Any]) -> None:
 
 
 class ConstructionTests(unittest.TestCase):
+    def test_prepared_bindings_reuse_static_resolution_across_records(self) -> None:
+        model = {"fields": {
+            "group.note": {"repeat_chain": ["group"]},
+            "other": {}, "alternate": {},
+        }}
+        compiled = {"targets": {
+            "repeat": {"locations": ["0.0.0"]},
+            "note": {
+                "writable": True, "locations": ["0.0.0.0"],
+                "repeat_ancestors": ["0.0", "0.0.0"],
+            },
+            "combined": {"writable": True, "locations": ["0.1"]},
+        }, "datapoints": {"logical_note": {"cda_target": "note"}}}
+        mapping = {"fields": {"group.note": {"target": "logical_note", "cda_target": "note"}},
+                   "structures": {
+                       "repeat": {"type": "for_each", "source_group": "group",
+                                  "target_repeat": "repeat"},
+                       "combined": {"type": "coalesce", "target": "combined",
+                                    "sources": ["other", "alternate"]},
+                   }}
+        plan = compile_bindings(model, compiled, mapping)
+        first = {"instances": {"group": [
+            {"values": {"group.note": "A"}},
+            {"values": {}},
+            {"values": {"group.note": "C"}},
+        ]}, "values": {"other": "first"}}
+        second = {"instances": {"group": [
+            {"values": {"group.note": "D"}},
+        ]}, "values": {"alternate": "second"}}
+        # Execution must not re-read/re-resolve the editable mapping or
+        # defaults, and sparse repeats must not shift between records.
+        with (
+            patch("decor2hl7.bindings.physical_target_name", side_effect=AssertionError),
+            patch("decor2hl7.bindings.for_each_target_positions", side_effect=AssertionError),
+            patch("decor2hl7.bindings.structure_rules", side_effect=AssertionError),
+            patch("decor2hl7.bindings.target_default_values", side_effect=AssertionError),
+        ):
+            self.assertEqual(execute_bindings(first, plan, {}), (
+                {"note": [["A", None, "C"]], "combined": "first"}, [],
+            ))
+            self.assertEqual(execute_bindings(second, plan, {}), (
+                {"note": [["D"]], "combined": "second"}, [],
+            ))
+            self.assertEqual(execute_bindings({"values": {}}, plan, {}), ({}, []))
+
     def test_quarter_end_transform(self) -> None:
         self.assertEqual(
             apply_transform(

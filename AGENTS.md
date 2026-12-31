@@ -72,6 +72,12 @@ durable fixes in this repository.
 - Preserve the three ownership boundaries: portable target mappings belong to
   the specification workflow, CSV/code/site configuration belongs to the local
   site workflow, and runtime consumes both with compiled models.
+- Runtime must not import the specification or site workflow packages. Keep
+  setup and execution connected by checked, versioned artifacts, not by
+  setup-only code in runtime. New cross-stage integration tests initiated by
+  setup should invoke the runtime CLI in an isolated workspace; unit tests may
+  still call their subject directly. Share actual contract and semantic
+  validation code instead of duplicating it.
 - Keep the normalized dataset and site-input pipeline target-neutral. CDA is the
   first target, not the common architecture.
 - Prefer procedural, typed, small, unit-testable functions and one coherent CLI.

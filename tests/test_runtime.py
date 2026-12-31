@@ -11,6 +11,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
+from decor2hl7.bindings import compile_bindings
 from decor2hl7.runtime import state
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
@@ -112,6 +113,26 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(runtime_main([*options, "check-deployment"]), 2)
                 connect.assert_not_called()
             self.assertIn("model_sha256", error.getvalue())
+
+    def test_runtime_prepares_one_binding_plan_for_multiple_records(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site_path = self.prepare(root)
+            with sqlite3.connect(site_path.parent / "source.sqlite") as connection:
+                connection.execute(
+                    "INSERT INTO cases VALUES ('second', 'Second note', '2026-06-02T12:00:00+00:00')"
+                )
+            with patch("decor2hl7.bindings.compile_bindings", wraps=compile_bindings) as prepare:
+                status, output = self.run_source(root, send=False)
+            self.assertEqual(status, 0, output)
+            self.assertEqual(prepare.call_count, 1)
+            documents = list(transaction_out_dir(root).glob("*.xml"))
+            self.assertEqual(len(documents), 2)
+            self.assertEqual(
+                {ET.fromstring(path.read_bytes()).findtext("{urn:hl7-org:v3}text")
+                 for path in documents},
+                {"First note", "Second note"},
+            )
 
     def test_retry_after_publication_preserves_bytes_and_commits_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
