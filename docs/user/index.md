@@ -11,8 +11,8 @@ owners and different reuse scopes:
 | Workflow and user group                                           | Receives                                                                                          | Produces                                                 | Main responsibility                                                                      |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | **Specification and target mapping** — clinical mapping reviewer  | An exact ART-DECOR release and transaction                                                        | A reviewed, shareable dataset-to-target mapping          | Decide what the specification means and which mappings are clinically valid              |
-| **Site and input configuration** — site integration administrator | The compiled dataset and a reviewed mapping, plus one site's export or read-only replica          | A site-local input and optional extraction configuration | Describe queries, files, columns, joins, local codes, identifiers, and deployment values |
-| **Runtime operation** — runtime operator                          | Compiled models, reviewed mapping, site configuration, and an input snapshot or configured source | Validated output documents and delivery state            | Extract when configured, check, transform, validate, monitor, and optionally deliver     |
+| **Site and input configuration** — site integration administrator | The compiled dataset and a reviewed mapping, plus one site's export or read-only replica          | A compiled deployment and local connections | Describe queries, files, columns, joins, local codes, identifiers, and deployment values |
+| **Runtime operation** — runtime operator                          | Compiled deployment, local connections, and an input snapshot or configured source | Validated output documents and delivery state            | Extract when configured, check, transform, validate, monitor, and optionally deliver     |
 
 These are handoffs, not one shared configuration task:
 
@@ -24,8 +24,8 @@ ART-DECOR specification
 ```
 
 A portable mapping can be reviewed once and reused by several sites. Each site
-keeps its source layout and deployment policy separate. Runtime consumes both
-products but does not revise either one.
+keeps its source layout and deployment policy separate. Runtime consumes the compiled
+deployment but does not revise either reviewed input.
 
 Each guide begins with its relevant workspace folders and practice setup. Follow
 the three guides in order to reuse the same fictional records, or use the

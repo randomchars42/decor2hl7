@@ -6,34 +6,37 @@ deliver them. Run the operation commands through `decor2hl7` or the equivalent
 
 ## Workspace for runtime
 
-Runtime consumes the reviewed setup and external input. It writes documents
-and delivery history to this workspace:
+Runtime consumes the compiled deployment produced by the site workflow. It
+writes documents and delivery history to an independent operational workspace:
 
 ```text
-/data/decor2hl7-test-input/                 source snapshot, outside the workspace
-../input/source.sqlite                    synthetic source for the direct-start route
+/data/decor2hl7-test-input/                 external input snapshot
 WORKSPACE/
-├── decor2hl7.json                          selected release and transaction
-├── spec/2026.1.2/                          cached validation packages
-├── model/2026.1.2/notaufnahmeregister--60/   compiled models and validator
-├── mapping/2026.1.2/notaufnahmeregister--60/ cda-mapping.json and mapping-lock.json
-├── site/2026.1.2/
-│   ├── site.json                          input relationships, identifiers, transport
-│   └── notaufnahmeregister--60/            csv-mapping.json and codes-mapping.json
+├── deployment/                            compiled products and deployment.json
+├── site/2026.1.2/site.json                 private connections (optional)
 ├── out/2026.1.2/notaufnahmeregister--60/     XML documents and JSON sidecars
 ├── spool/                                 local test handover
 └── state/                                 SQLite history, snapshots, quarantine
 ```
 
-`out/` holds prepared and delivered revisions; `state/state.sqlite` records
-which revisions were handed over. A site override changes configuration paths,
-while output and history still belong to the selected workspace.
+The manifest selects the release and transaction. Neither the specification
+cache nor the reviewed mapping or original model is needed. Use
+`--deployment PATH` to choose another compiled deployment directory. Use
+`--site-config PATH` for local connection settings if stored elsewhere; the
+default private file is `site/<release>/site.json`. Its database connection,
+HTTP URL/headers or spool directory remain local; the compiled policy and
+adapter do not change. Output and history belong to the operational root.
+Keep the deployment immutable; compile to a new directory for SQL or policy
+changes.
 
 ## Populate the practice workspace
 
 If you followed guide 2, run `cd /data/decor2hl7-site-test/workspace` and use its
 complete `/data/decor2hl7-test-input` snapshot, then continue at step 1. Keep its
 reviewed site configuration, including the renamed columns and local spool.
+Compile those updated settings to a new directory using
+`decor2hl7-site compile-deployment --output revised-deployment`; add
+`--deployment revised-deployment` to the runtime commands below.
 
 To start directly, replace `/data/decor2hl7-reference` with your prepared
 specification workspace and create a new runtime environment:
@@ -47,8 +50,8 @@ decor2hl7 extract-source --output /data/decor2hl7-test-input --since 2026-06-01
 ```
 
 Use new output and snapshot directories, separate from the source workspace.
-Setup copies the reviewed models and mapping, generates scenario-specific site
-values and a SQLite database at `../input/source.sqlite`, and starts with fresh
+Setup copies the reviewed models and mapping, compiles the deployment,
+and generates scenario-specific site values and a SQLite database at `../input/source.sqlite`, and starts with fresh
 history. It configures local `spool/` delivery. Open `../README.md` for commands,
 `../fixture/expected.json` for expected cases, and `../integration-test.json` for
 initial identities and checksums. Setup itself sends nothing.
@@ -67,12 +70,12 @@ Check configuration first, then the actual input. Resolve identity,
 configuration, or input errors before preparing delivery.
 
 ```bash
-decor2hl7 check-deployment
-decor2hl7 check-input --input /data/decor2hl7-test-input
+decor2hl7-runtime check-deployment
 ```
 
-`check-deployment` works from the compiled models, portable mapping and site
-bundle. `check-input` is also available through `decor2hl7-site`. Use the full
+`check-deployment` checks the compiled products and configured database access.
+Input and record checks run during transformation. The setup-only
+`decor2hl7-site check-input` remains available in a reviewed setup workspace. Use the full
 `decor2hl7 check` when the fetched ART-DECOR cache is available and you also
 want to verify the source artifacts and compiled-to-source parity.
 

@@ -149,7 +149,11 @@ Mapping-test success and complete CDA conformance are separate results.
 
 ```bash
 decor2hl7 test-cda-mapping
-decor2hl7 validate-cda test/2026.1.2/notaufnahmeregister--60/out/*.xml \
+decor2hl7-site compile-deployment \
+  --site-config test/2026.1.2/notaufnahmeregister--60/config \
+  --output test/2026.1.2/notaufnahmeregister--60/deployment
+decor2hl7-runtime validate-cda --deployment test/2026.1.2/notaufnahmeregister--60/deployment \
+  test/2026.1.2/notaufnahmeregister--60/out/*.xml \
   --report test/2026.1.2/notaufnahmeregister--60/out/conformance
 ```
 

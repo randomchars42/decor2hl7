@@ -1,4 +1,12 @@
 {
+  "ui.deployment_field_bindings": "Prepared CDA field bindings:",
+  "ui.deployment_structure_bindings": "Prepared CDA structure bindings:",
+  "cli.runtime_site_config_help": "local site JSON containing connection settings only",
+  "cli.deployment_help": "compiled deployment directory (default: ROOT/deployment)",
+  "ui.deployment_missing_conformance": "compiled deployment does not contain CDA conformance validation assets",
+  "ui.deployment_adapter_mismatch": "local site {field}.adapter differs from compiled deployment; recompile to change adapters",
+  "ui.deployment_local_object": "local site {field} must be an object",
+  "ui.deployment_output_inside": "runtime output must be outside the compiled deployment: {path}",
   "ui.deployment_path_invalid": "invalid deployment file path {name}",
   "ui.deployment_symlink": "deployment file must not be a symlink: {name}",
   "ui.deployment_not_regular": "not a regular deployment file: {name}",
@@ -26,7 +34,7 @@
   "cli.build_degraded_help": "return nonzero when a degraded artifact is consulted by this build (build-diagnostics.json `build_degraded`)",
   "cli.build_help": "compile ART-DECOR models and CDA mapping proposal",
   "cli.cda_mapping_help": "cda-mapping.json (or its directory); overrides the selected workspace bundle",
-  "cli.check_deployment_help": "check the deployed models, mapping and site configuration",
+  "cli.check_deployment_help": "check compiled deployment integrity and local source connection",
   "cli.check_help": "check downloads, compiled models and configuration",
   "cli.check_input_help": "validate the external CSV input snapshot without emitting CDA",
   "cli.check_mapping_help": "validate a shareable CDA mapping without site input",
@@ -428,6 +436,6 @@
   "cli.integration_created": "Integration test prepared: {path}",
   "cli.integration_read_instructions": "Run instructions: {path}",
   "markdown.integration_receiver_note": "This test is configured for HTTP delivery. The publish command sends documents to the explicitly selected receiver. Validate the exact documents against that receiver before running it. Receiver acceptance, import/storage and correction handling are separate results.\n",
-  "markdown.integration_instructions": "# Synthetic integration test\n\n`integration-test.json` records the exact scenario, compiled model, mapping and initial file checksums. `scenario/` preserves the authored test definition. `fixture/expected.json` records the expected cases and content. `input/source.sqlite` is fictional source data; `workspace/` is an independent copy of the reviewed setup with fresh runtime state. No original site configuration or delivery history was copied.\n\nCheck the setup and generate documents:\n\n```sh\n{check}\n{prepare}\n```\n\nInspect the generated XML under `workspace/out/`. Run `decor2hl7 validate-cda` with this workspace to check its exact XSD/Schematron profile before delivery.\n\n{receiver_note}\nPublish, then repeat the same command to check that unchanged input creates no additional versions:\n\n```sh\n{publish}\n{publish}\n{status}\n```\n\nFor local spool delivery, inspect `workspace/spool/`. To exercise a correction, change one authored value in `input/source.sqlite`, keep its case/occurrence identity and source timestamp, then run the publish command again. Only the changed case should receive a new document version. This fixture disables the source freshness guard and uses an explicit synthetic lower bound; these are test settings.\n\nThe database, extraction queries, site configuration, input relationships and local code aliases are generated from the selected scenario. The specification and reviewed mapping retain their original identity. No mapping or clinical terminology is adapted to another release. Source extraction, transformation, local conformance, delivery, replay and receiver checks remain separate operations.\n",
+  "markdown.integration_instructions": "# Synthetic integration test\n\n`integration-test.json` records the exact scenario, compiled model, mapping and initial file checksums. `scenario/` preserves the authored test definition. `fixture/expected.json` records the expected cases and content. `input/source.sqlite` is fictional source data; `workspace/` is an independent copy of the reviewed setup with fresh runtime state. No original site configuration or delivery history was copied.\n\nCheck the setup and generate documents:\n\n```sh\n{check}\n{prepare}\n```\n\nInspect the generated XML under `workspace/out/`. Run `decor2hl7-runtime validate-cda` with this workspace to check its exact XSD/Schematron profile before delivery.\n\n{receiver_note}\nPublish, then repeat the same command to check that unchanged input creates no additional versions:\n\n```sh\n{publish}\n{publish}\n{status}\n```\n\nFor local spool delivery, inspect `workspace/spool/`. To exercise a correction, change one authored value in `input/source.sqlite`, keep its case/occurrence identity and source timestamp, then run the publish command again. Only the changed case should receive a new document version. This fixture disables the source freshness guard and uses an explicit synthetic lower bound; these are test settings.\n\nThe database, extraction queries, site configuration, input relationships and local code aliases are generated from the selected scenario. The specification and reviewed mapping retain their original identity. No mapping or clinical terminology is adapted to another release. Source extraction, transformation, local conformance, delivery, replay and receiver checks remain separate operations.\n",
   "cli.integration_source_changed": "the reviewed source changed during setup; retry from a stable workspace"
 }

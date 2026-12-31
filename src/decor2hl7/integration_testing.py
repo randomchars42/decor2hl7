@@ -17,6 +17,7 @@ from .specification.retrieval.fetch import verify_manifest
 from .artifact_config import cda_mapping_path, require_path
 from .specification.scenario import packaged_scenario
 from .sqlite_fixture import create_source
+from .site.deployment import compile_deployment
 from .specification.mapping.fixtures import setup_fixture
 from . import validate
 from .workspace import (
@@ -134,10 +135,12 @@ def setup_integration_test(
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
         compiler_inputs(copied_spec, transaction_spec_dir(workspace, release, transaction))
 
-        prefix = ["decor2hl7", "--root", str(output / "workspace")]
+        compile_deployment(workspace, workspace / "deployment")
+
+        prefix = ["decor2hl7-runtime", "--root", str(output / "workspace")]
         since = evidence["written_at"][:10]
         commands = {
-            "check": shlex.join([*prefix, "check"]),
+            "check": shlex.join([*prefix, "check-deployment"]),
             "prepare": shlex.join([*prefix, "run-source", "--since", since]),
             "publish": shlex.join([*prefix, "run-source", "--since", since, "--send"]),
             "status": shlex.join([*prefix, "status"]),

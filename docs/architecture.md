@@ -209,7 +209,7 @@ The intended dependency direction is:
 retrieval -> compiled target-neutral model
           -> target compiler -> target model
 model + target model -> mapping analysis
-input + reviewed configuration + compiled models -> runtime target adapter
+input + compiled deployment + local connections -> runtime target adapter
 ```
 
 Source extraction, ingestion, occurrence normalization, and stream revision
@@ -238,7 +238,7 @@ not goals. ElementTree remains the single XML construction mechanism. The
 target-neutral dataset remains independent of the CDA template.
 
 The first boundary is in memory: `bindings.compile_bindings()` prepares the
-admitted model and mapping once per transforming run; `execute_bindings()` uses
+admitted model and mapping at deployment compilation; `execute_bindings()` uses
 that plan for record-specific transforms and assignments. The renderer consumes
 the resolved target defaults and required-value policy from the same plan.
 Phase 2, `cda.render.compile_tree()`, prepares physical target locations,
@@ -273,16 +273,15 @@ running their compilers. See
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md#compile-a-deployment)
 for the file and credential boundaries.
 
-Existing runtime commands still use their admitted in-memory preparation;
-runtime-state formats, existing artifact formats and fingerprint inputs are
-unchanged.
+Phase 5 switches every runtime command to the checked deployment directory.
+The manifest supplies identity and the reviewed mapping digest. Only connection
+settings remain local; the runtime does not admit editable review files or
+compile plans. Extraction, per-record validation, rendering, quarantine,
+delivery, fingerprints and committed lineage retain their existing semantics.
+Explicit conformance validation uses the packaged validator; report output is
+kept outside the deployment.
 
-Further separation proceeds incrementally (Phases 1–4 are implemented):
-5. Switch runtime to checked deployment artifacts, not editable mapping-review
-   files or acquisition sources. Keep full configuration/mapping checks in
-   setup and retain runtime integrity, per-record validation, lineage,
-   extraction, quarantine, and delivery checks. Preserve semantic fingerprints
-   and existing pending/delivery state across representation changes.
+Remaining separation (Phases 1–5 implemented):
 6. Exercise the executor through its runtime CLI from specification and site
    integration verification, using isolated workspaces and no production
    transport/state. Migrate the existing direct mapping-fixture execution at

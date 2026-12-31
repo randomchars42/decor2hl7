@@ -107,9 +107,17 @@ the packages, XSLT and dependencies for the independent conformance gate.
 The manifest records whether that optional gate is packaged; in-process
 validation is always represented in the compiled models.
 
-Phase 4 produces and verifies the deployment contract. The existing runtime
-CLI still reads the original admitted bundle until its Phase 5 switchover.
-No existing command, fingerprint, or state format changes.
+Runtime consumes this contract directly. Put it at `ROOT/deployment` or pass
+`--deployment PATH` to each runtime command. The manifest determines the
+release and transaction independently of workspace selection. Runtime
+`--site-config PATH` reads only local database connection and receiver
+destination settings; without an override it reads `site/<release>/site.json`
+if present. A standalone connection JSON can contain only `source` and
+`transport` objects. For SQLite, relative database paths are resolved beside
+that JSON; relative spool paths are anchored at the operational root. Source
+and transport adapters and all other policy are compiled. Changing policy,
+SQL or mappings requires compiling a new deployment; changing connection
+settings does not. No fingerprint or committed state format changes.
 
 ### Optional database source stage
 
@@ -205,15 +213,15 @@ values.
 
 ## Runtime
 
-`check-deployment` uses the compiled models, portable mapping and site bundle.
+`check-deployment` verifies the compiled deployment manifest and products.
 It checks a configured ODBC or SQLite source by checking the query files and
 opening a connection. Run it as `decor2hl7 check-deployment` or
 `decor2hl7-runtime check-deployment` in deployed workspaces. The full
 `decor2hl7 check` includes the release cache and compiled-to-source parity and
 is available where those source artifacts are present.
 
-Loading the runtime bundle checks the stable shapes of its models, mappings
-and site configuration. The returned bundle has named products; malformed
+Loading the deployment checks the stable shapes of its models, mappings,
+site policy and restored plans. The returned bundle has named products; malformed
 nested executable data fails before ingestion. These structural checks do not
 replace terminology, occurrence or construction validation. Each command admits
 one bundle and reuses it for recovery, transformation and delivery; runtime
@@ -223,26 +231,24 @@ State-changing commands take an exclusive, nonblocking workspace lock. POSIX
 uses a file lock and Windows locks a byte in the same `.runtime.lock` file.
 Both reject an overlapping run and release the lock when the command exits.
 
-Before input processing or delivery, the selected mapping lock must match the
-release key/date, transaction key/OID/date, and exact compiled model and CDA
-digests. The same admission function serves runtime and mapping checks. The
-mapping hash recorded at creation is provenance; reviewed mapping edits remain
-possible without silently authorizing a different compilation. Sending commands
-also validate their complete transport contract before extraction or rendering.
+Before compilation, the mapping lock must match release and transaction identity
+and exact compiled model and CDA digests. Runtime checks the manifest and file
+checksums instead; the actual reviewed mapping digest supplied by the manifest
+continues to contribute to the document fingerprint. Sending commands also
+validate their complete transport contract before extraction or rendering.
 
 
-Before ingestion, a transforming command validates the admitted configuration
-and prepares in-memory binding, physical tree and narrative plans from its
-model, CDA model, mapping and site configuration. These contain no patient
+Before ingestion, a transforming command restores the admitted binding,
+physical tree and narrative plans from the compiled template. These contain no patient
 values: static targets, occurrence alignment, structural source rules, reviewed
 target defaults, missing-value policy, physical navigation/construction metadata
 and narrative relationships are resolved once. The existing renderer uses those
 plans to select and render actual occurrences and record-specific narrative
 contributions and references.
 Configuration errors remain systemic; patient-specific
-assignment and rendering failures remain isolated to the record. The explicit
-site compilation command persists the same plans; runtime does not consume
-them yet. There is no state migration.
+assignment and rendering failures remain isolated to the record. The site compilation command persists these plans. There is no state migration.
+Source-stream identity continues to use connection identity and SQL content;
+the snapshot configuration digest reflects the actual compiled SQL paths.
 
 The runtime sequence is:
 

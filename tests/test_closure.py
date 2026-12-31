@@ -87,7 +87,7 @@ class ReferenceClosureTests(unittest.TestCase):
             )
 
     def test_native_sqlite_runs_reference_cases_and_replacement_lineage(self) -> None:
-        from decor2hl7.cli import main
+        from decor2hl7.runtime.cli import main
         from decor2hl7.runtime import state
         from decor2hl7.integration_testing import setup_integration_test
         from decor2hl7.workspace import load_json, release_site_dir, transaction_out_dir
@@ -107,12 +107,12 @@ class ReferenceClosureTests(unittest.TestCase):
 
             def run(*arguments: str) -> None:
                 with redirect_stdout(output), redirect_stderr(output), patch.dict(sys.modules, {"pyodbc": None}):
-                    result = main(["--root", str(root), *arguments])
+                    result = main(["--root", str(root), *arguments, *(["--site-config", str(root / "connections.json")] if (root / "connections.json").exists() and arguments[0] != "validate-cda" else [])])
                 report = root / "validation.md"
                 detail = report.read_text(encoding="utf-8") if report.exists() else ""
                 self.assertEqual(result, 0, output.getvalue() + detail)
 
-            run("check")
+            run("check-deployment")
             run("run-source", "--since", "2026-01-01", "--dry-run")
             self.assertEqual(state.load_state(root / "state")["documents"], {})
             out_dir = transaction_out_dir(root, release, transaction)
@@ -122,47 +122,21 @@ class ReferenceClosureTests(unittest.TestCase):
             expected_cases = evidence["cases"]
             self.assertEqual({item["set_id"]["extension"] for item in delivered.values()}, set(expected_cases))
             self.assertTrue(all(item["document_version"] == 1 and item["status"] == "published" for item in delivered.values()))
-            # Exercise the serialized plans against the same SQLite-derived
-            # records. This is a direct contract/renderer test; Phase 5 will
-            # expose deployment consumption through the runtime CLI.
-            from decor2hl7 import data, validate
-            from decor2hl7.cda.render import emit
-            from decor2hl7.deployment import load_deployment
+            # Execute only compiled products; no selected setup workspace,
+            # review files or original SQL are required after compilation.
+            import shutil
+            connection_path = release_site_dir(root, release) / "site.json"
+            local = load_json(connection_path)
+            from decor2hl7.workspace import write_json
+            local["source"]["database"] = str(relocated / "input/source.sqlite")
+            write_json(root / "connections.json", local)
+            for name in ("model", "mapping", "spec", "site", "config"):
+                directory = root / name
+                if directory.exists():
+                    shutil.rmtree(directory)
+            (root / "decor2hl7.json").unlink()
 
-            deployment_path = relocated / "deployment"
-            run("compile-deployment", "--output", str(deployment_path))
-            snapshot = relocated / "deployment-test-snapshot"
-            run("extract-source", "--output", str(snapshot), "--since", "2026-01-01")
-            deployment = load_deployment(deployment_path)
-            self.assertTrue(deployment.manifest["conformance"])
-            records = data.ingest(
-                snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site,
-            )
-            self.assertEqual(validate.validate_records(records, deployment.model)["errors"], 0)
-            prepared = deployment.template
             ns = {"h": "urn:hl7-org:v3"}
-            baseline = {item["set_id"]["extension"]: Path(item["file"]).read_bytes()
-                        for item in delivered.values()}
-            with (
-                patch("decor2hl7.cda.render.compile_bindings", side_effect=AssertionError),
-                patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError),
-                patch("decor2hl7.cda.render.compile_narratives", side_effect=AssertionError),
-            ):
-                for record in records:
-                    payload, _ = emit(
-                        record, deployment.model, deployment.cda, {}, deployment.site,
-                        binding_plan=prepared.bindings, tree_plan=prepared.tree,
-                        narrative_plan=prepared.narratives,
-                    )
-                    expected_xml = ET.fromstring(baseline[record["key"]])
-                    actual = ET.fromstring(payload)
-                    for xpath in ("h:effectiveTime", "h:author/h:time"):
-                        before, after = expected_xml.find(xpath, ns), actual.find(xpath, ns)
-                        if before is not None and after is not None:
-                            after.set("value", before.get("value", ""))
-                    self.assertEqual(ET.tostring(actual), ET.tostring(expected_xml), record["key"])
-            self.assertEqual(len(records), len(expected_cases))
-            del deployment, prepared
             for path in out_dir.glob("*.xml"):
                 document = ET.parse(path)
                 for participant in document.findall("h:participant", ns):

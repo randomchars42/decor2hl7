@@ -33,14 +33,17 @@ def cmd_setup_integration_test(args: argparse.Namespace) -> int:
 
 def cmd_check(args: argparse.Namespace) -> int:
     from . import validate
-    from .artifact_config import load_runtime_bundle
+    from .artifact_config import load_runtime_bundle, site_paths
+    from .bindings import required_unmapped_null_flavor
+    from .cda.narrative import narrative_blocks
+    from .ui import out as _out
     from .runtime.preflight import (
-        configured_source_errors, print_build_degradation, print_bundle_summary,
+        configured_source_errors, print_build_degradation,
         report_configuration,
     )
     from .specification.build import _print_source_parity, _verify_compiled_sources
     from .specification.retrieval.fetch import verify_manifest
-    from .workspace import release_spec_dir, selected_release
+    from .workspace import release_spec_dir, selected_release, selected_transaction
 
     root = workspace_root(args)
     release = selected_release(root)
@@ -49,13 +52,26 @@ def cmd_check(args: argparse.Namespace) -> int:
     errors.extend(validate.check_compiled_configuration(bundle))
     source_errors, parity = _verify_compiled_sources(root, bundle.cda)
     errors.extend(source_errors)
+    query_dir, _, _, site_path = site_paths(root, release, selected_transaction(root), args.site_config)
     errors.extend(configured_source_errors(
-        root, release, bundle, args.site_config,
-        output_language=args.output_language,
+        bundle.site, query_dir, site_path.parent, output_language=args.output_language,
+        connection_allowed=not validate.check_site(bundle.site, bundle.cda),
     ))
-    print_bundle_summary(bundle)
+    model, cda = bundle.model, bundle.cda
+    csv_mapping, cda_mapping = bundle.csv_mapping, bundle.cda_mapping
+    _out(f"{_msg('ui.model_datapoints')} {len(model.get('fields', {}))}")
+    _out(f"CSV mapped: {sum(value is not None for value in csv_mapping.get('fields', {}).values())}")
+    _out(f"CDA mapped: {sum(value is not None for value in cda_mapping.get('fields', {}).values())}")
+    _out(f"CDA narrative-only mapped: {len(narrative_blocks(cda_mapping))}")
+    _out(f"CDA target defaults: {len(cda_mapping.get('target_defaults', {}))}")
+    try:
+        completion_flavor = required_unmapped_null_flavor(cda_mapping)
+    except ValueError:
+        completion_flavor = "invalid"
+    _out(f"{_msg('ui.required_unmapped_cda_leaves')} nullFlavor={completion_flavor}")
+    _out(f"{_msg('ui.cda_unresolved_templates')} {len(cda.get('unresolved_templates', []))}")
     _print_source_parity(parity)
-    print_build_degradation(bundle)
+    print_build_degradation(bundle.model)
     return report_configuration(errors)
 
 
