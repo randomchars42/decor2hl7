@@ -17,8 +17,7 @@ from .specification.retrieval.fetch import verify_manifest
 from .artifact_config import cda_mapping_path, require_path
 from .specification.scenario import packaged_scenario
 from .sqlite_fixture import create_source
-from .site.deployment import compile_deployment
-from .specification.mapping.fixtures import setup_fixture
+from .specification.mapping.fixtures import setup_fixture, _stage_cli
 from .specification import validation as validate
 from .workspace import (
     load_json, load_settings, release_site_dir, release_spec_dir,
@@ -135,7 +134,11 @@ def setup_integration_test(
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
         compiler_inputs(copied_spec, transaction_spec_dir(workspace, release, transaction))
 
-        compile_deployment(workspace, workspace / "deployment")
+        from .specification.template import compile_template
+        compile_template(workspace, workspace / "portable")
+        compiled = _stage_cli("site", workspace, "en", "compile-deployment", "--output", str(workspace / "deployment"))
+        if compiled.returncode:
+            raise ValueError(compiled.stderr.strip() or compiled.stdout.strip())
 
         prefix = ["decor2hl7-runtime", "--root", str(output / "workspace")]
         since = evidence["written_at"][:10]

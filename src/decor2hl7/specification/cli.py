@@ -8,6 +8,7 @@ from typing import Sequence
 from ..cli_support import Command, add_configuration_overrides, run_cli
 from ..i18n import Translator
 from .build import cmd_build
+from .template import cmd_compile_template
 from .validation_commands import cmd_validate_cda, cmd_validate_dataset, cmd_validate_transformation
 from .mapping.commands import (
     cmd_check_cda_mapping, cmd_init_cda_mapping, cmd_setup_test, cmd_test_cda_mapping,
@@ -89,6 +90,11 @@ def _init_cda_mapping_options(parser: argparse.ArgumentParser, translator: Trans
     )
 
 
+def _compile_template_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    parser.add_argument("--output", required=True, help=translator.text("cli.template_output_help"))
+    add_configuration_overrides(parser, translator, site=False)
+
+
 def _check_cda_mapping_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     add_configuration_overrides(parser, translator, site=False)
 
@@ -130,6 +136,7 @@ COMMANDS = (
     Command("build", "cli.build_help", cmd_build, _build_options),
     Command("init-cda-mapping", "cli.init_mapping_help", cmd_init_cda_mapping, _init_cda_mapping_options),
     Command("check-cda-mapping", "cli.check_mapping_help", cmd_check_cda_mapping, _check_cda_mapping_options),
+    Command("compile-template", "cli.compile_template_help", cmd_compile_template, _compile_template_options),
     Command("setup-test", "cli.setup_test_help", cmd_setup_test, _setup_test_options),
     Command("validate-dataset", "cli.validate_dataset_help", cmd_validate_dataset, _validate_transformation_options),
     Command("validate-transformation", "cli.validate_transformation_help", cmd_validate_transformation, _validate_transformation_options),

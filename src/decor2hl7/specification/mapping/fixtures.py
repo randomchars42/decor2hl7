@@ -475,10 +475,14 @@ def run_fixture(
         runtime_root = Path(tmp)
         deployment = runtime_root / "deployment"
         report = runtime_root / "transformation.json"
-        compiled = _stage_cli(
-            "site", root, output_language, "compile-deployment",
-            "--output", str(deployment), "--cda-mapping", str(mapping_path),
-            "--site-config", str(test_dir / "config"),
+        portable = runtime_root / "portable"
+        prepared = _stage_cli(
+            "specification", root, output_language, "compile-template",
+            "--output", str(portable), "--cda-mapping", str(mapping_path),
+        )
+        compiled = prepared if prepared.returncode else _stage_cli(
+            "site", runtime_root, output_language, "compile-deployment",
+            "--output", str(deployment), "--site-config", str(test_dir / "config"),
         )
         if compiled.returncode:
             errors.append(compiled.stderr.strip() or compiled.stdout.strip() or f"compile-deployment exited {compiled.returncode}")

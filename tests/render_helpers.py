@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from decor2hl7.bindings import BindingPlan, compile_bindings, execute_bindings
-from decor2hl7.cda.narrative import NarrativePlan, compile_narratives, execute_narratives
+from decor2hl7.cda.narrative import NarrativePlan, compile_narratives, execute_narratives, narrative_language
 from decor2hl7.cda.render import TreePlan, compile_tree, emit as emit_prepared
 
 
@@ -26,7 +26,7 @@ def emit(
         record, site,
         binding_plan=binding_plan if binding_plan is not None else compile_bindings(model, cda, mapping),
         tree_plan=tree_plan if tree_plan is not None else compile_tree(cda),
-        narrative_plan=narrative_plan if narrative_plan is not None else compile_narratives(model, cda, mapping, site),
+        narrative_plan=narrative_plan if narrative_plan is not None else compile_narratives(model, cda, mapping),
         document_version=document_version, previous_document=previous_document, validation_evidence=validation_evidence,
     )
 
@@ -51,5 +51,5 @@ def build_section_narratives(
     site: Mapping[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     return execute_narratives(
-        record, compile_narratives(model, cda, mapping, site), assignments, explicit_names,
+        record, compile_narratives(model, cda, mapping), assignments, explicit_names, narrative_language(site),
     )

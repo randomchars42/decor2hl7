@@ -18,12 +18,12 @@ from .contracts import (
 from .hashing import sha256_file
 from .i18n import message as _msg
 from .workspace import load_json
+from .portable import PORTABLE_FILES, read_identity, read_portable
 
 MANIFEST = "deployment.json"
-VERSION = 2
+VERSION = 3
 PRODUCTS = frozenset({
-    "model.json", "cda.json", "csv-mapping.json", "codes-mapping.json",
-    "site.json", "template.json",
+    *PORTABLE_FILES, "csv-mapping.json", "codes-mapping.json", "site.json",
 })
 
 
@@ -78,19 +78,7 @@ def read_manifest(directory: Path) -> dict[str, Any]:
     manifest = load_json(deployment_file(directory, MANIFEST))
     if type(manifest.get("version")) is not int or manifest["version"] != VERSION:
         raise ValueError(_msg("ui.deployment_version"))
-    for identity, keys in (
-        ("release", ("key", "date")),
-        ("transaction", ("key", "id", "effective_date")),
-    ):
-        selected = manifest.get(identity)
-        if not isinstance(selected, dict) or set(selected) != set(keys) or not all(
-            isinstance(selected.get(key), str) and selected[key] for key in keys
-        ):
-            raise ValueError(_msg("ui.deployment_identity", identity=identity))
-        if selected["key"] in (".", "..") or any(char in selected["key"] for char in ("/", "\\", ":")):
-            raise ValueError(_msg("ui.deployment_identity", identity=identity))
-    if not _digest(manifest.get("mapping_sha256")):
-        raise ValueError(_msg("ui.deployment_mapping_digest"))
+    read_identity(manifest)
     files = manifest.get("files")
     if not isinstance(files, dict) or not PRODUCTS <= files.keys():
         raise ValueError(_msg("ui.deployment_products_missing"))
@@ -130,5 +118,8 @@ def load_deployment(directory: Path) -> Deployment:
             or not name.startswith("sql/") for name in queries.values()
         ):
             raise ValueError(_msg("ui.deployment_queries_invalid"))
-    template = read_template(load_json(directory / "template.json"), model, cda)
+    portable = read_portable(directory)
+    if any(portable[key] != manifest[key] for key in ("release", "transaction", "mapping_sha256")):
+        raise ValueError(_msg("ui.template_metadata_invalid"))
+    template = read_template(portable["plans"], model, cda)
     return Deployment(manifest, model, cda, csv_mapping, codes_mapping, site, template)

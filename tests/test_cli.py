@@ -270,6 +270,16 @@ class CliTests(unittest.TestCase):
         self.assertEqual(conformance.files, ["document.xml"])
         self.assertEqual(conformance.report, "/tmp/conformance")
 
+    def _portable_site_fixture(self, root: Path) -> None:
+        model = transaction_model_dir(root) / "model.json"
+        if model.is_file():
+            write_json(root / "portable/model.json", load_json(model))
+        write_json(root / "portable/template.json", {
+            "release": {key: RELEASES[0][key] for key in ("key", "date")},
+            "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
+            "mapping_sha256": "0" * 64, "site_requirements": {}, "plans": {},
+        })
+
     def test_propose_input_writes_only_csv_and_code_proposals(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -306,11 +316,14 @@ class CliTests(unittest.TestCase):
                 },
             })
 
+            self._portable_site_fixture(root)
+            # Separate site workspace relies on the portable identity, not selection.
+            (root / "decor2hl7.json").unlink()
             self.assertEqual(
                 main(["--root", str(root), "propose-input", "--input", str(source)]),
                 0,
             )
-            proposal_dir = transaction_site_dir(root)
+            proposal_dir = transaction_site_dir(root, RELEASES[0], TRANSACTIONS[0])
             csv_proposal = load_json(proposal_dir / "csv-mapping.proposed.json")
             code_proposal = load_json(proposal_dir / "codes-mapping.proposed.json")
             self.assertEqual(csv_proposal["fields"]["aufnahme.aufnahmezeitpunkt"], "cases:Aufnahmezeitpunkt")
@@ -352,6 +365,7 @@ class CliTests(unittest.TestCase):
                 "# Site code guide", encoding="utf-8"
             )
 
+            self._portable_site_fixture(root)
             self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
             configured = load_json(site_dir / "codes-mapping.json")
             self.assertEqual(configured["fields"]["triage"]["R"], "custom")
@@ -388,6 +402,7 @@ class CliTests(unittest.TestCase):
             (site_dir / "csv-mapping.md").write_text("# CSV guide", encoding="utf-8")
             (site_dir / "codes-mapping.md").write_text("# Code guide", encoding="utf-8")
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self._portable_site_fixture(root)
             self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
             config = site_dir / "csv-mapping.json"
             for path in (config, site_dir / "codes-mapping.json", site_dir.parent / "site.json"):
@@ -520,14 +535,15 @@ class CliTests(unittest.TestCase):
                     "--root", str(root), "test-cda-mapping", "--out", str(external_out)
                 ]), 0)
             calls = [call.args for call in cli.call_args_list]
-            self.assertEqual([call[0] for call in calls], ["site", "runtime", "specification"])
-            self.assertEqual(calls[0][3], "compile-deployment")
-            self.assertEqual(calls[1][3], "transform")
-            self.assertEqual(calls[2][3], "validate-transformation")
-            isolated = calls[1][1]
+            self.assertEqual([call[0] for call in calls], ["specification", "site", "runtime", "specification"])
+            self.assertEqual(calls[0][3], "compile-template")
+            self.assertEqual(calls[1][3], "compile-deployment")
+            self.assertEqual(calls[2][3], "transform")
+            self.assertEqual(calls[3][3], "validate-transformation")
+            isolated = calls[2][1]
             self.assertNotEqual(isolated, root)
             self.assertFalse(isolated.exists(), "temporary deployment/state must be deleted")
-            self.assertNotIn("--send", calls[1])
+            self.assertNotIn("--send", calls[2])
             self.assertTrue((external_out / "test-1.xml").exists())
             self.assertEqual(load_json(external_out / "results.json")["status"], "PASS")
             self.assertFalse((root / "out" / RELEASES[0]["key"] / TRANSACTIONS[0]["key"]).exists())
@@ -601,7 +617,7 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(main([
                     "--root", str(root), "test-cda-mapping", "--out", str(root / "bad-input-results")
                 ]), 1)
-            self.assertEqual([call.args[0] for call in cli.call_args_list], ["site", "runtime"])
+            self.assertEqual([call.args[0] for call in cli.call_args_list], ["specification", "site", "runtime"])
             self.assertEqual(load_json(root / "bad-input-results/results.json")["documents"], [])
             csv_path.write_text(valid_csv, encoding="utf-8")
             # Compilation, not an alternative test-only renderer, rejects a bad lock.
@@ -611,7 +627,7 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(main([
                     "--root", str(root), "test-cda-mapping", "--out", str(root / "failed-results")
                 ]), 1)
-            self.assertEqual([call.args[0] for call in cli.call_args_list], ["site"])
+            self.assertEqual([call.args[0] for call in cli.call_args_list], ["specification"])
             failed = load_json(root / "failed-results/results.json")
             self.assertEqual(failed["documents"], [])
             self.assertIn("model_sha256", " ".join(failed["configuration_errors"]))
@@ -688,6 +704,36 @@ class CliTests(unittest.TestCase):
                 output.getvalue(),
             )
             self.assertIn("CDA mapping: OK", output.getvalue())
+
+            # Only these files cross the stage boundary. No site settings or
+            # original mapping/lock are needed when compiling locally.
+            site_root = root / "independent-site"
+            portable = site_root / "portable"
+            self.assertEqual(main(["--root", str(root), "compile-template", "--output", str(portable)]), 0)
+            self.assertEqual({path.name for path in portable.iterdir()}, {"model.json", "cda.json", "template.json"})
+            self.assertEqual(load_json(portable / "template.json")["site_requirements"],
+                             {"Header.confidentialityCode": "values"})
+            config = site_root / "config"
+            for name in ("csv-mapping", "codes-mapping"):
+                write_json(config / f"{name}.proposed.json", {"fields": {}})
+                (config / f"{name}.md").write_text("# guide", encoding="utf-8")
+            options = ["--root", str(site_root)]
+            self.assertEqual(main([*options, "init-site-config", "--site-config", str(config)]), 0)
+            site_path = config / "site.json"
+            site = load_json(site_path)
+            self.assertIsNone(site["cda"]["values"]["Header.confidentialityCode"])
+            output = StringIO()
+            args = [*options, "compile-deployment", "--site-config", str(config), "--output", str(site_root / "deployment")]
+            with redirect_stderr(output):
+                self.assertEqual(main(args), 2)
+            self.assertIn("Header.confidentialityCode", output.getvalue())
+            site["cda"]["values"]["Header.confidentialityCode"] = "N"
+            write_json(site_path, site)
+            self.assertEqual(main(args), 0)
+            for path in portable.iterdir():
+                self.assertEqual(path.read_bytes(), (site_root / "deployment" / path.name).read_bytes())
+            self.assertFalse((site_root / "decor2hl7.json").exists())
+
 
     def test_authored_scenario_identity_is_pinned_to_the_selected_spec(self) -> None:
         from decor2hl7.specification.mapping.fixtures import setup_fixture

@@ -204,11 +204,9 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
 
 def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     """Validate the shareable dataset-to-CDA bundle without site CSV input."""
-    from .. import validation as validate
+    from ..template import portable_mapping_errors
     from ...bindings import required_unmapped_null_flavor
-    from ...code_mapping import code_mapping_defaults
     from ...cda.narrative import narrative_blocks
-    from .fixtures import synthetic_site
 
     root = workspace_root(args)
     release = selected_release(root)
@@ -218,17 +216,7 @@ def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7 build`")))
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
     cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
-    neutral_csv = {
-        "version": 1,
-        "join": {"column": "case_id"},
-        "fields": {path: None for path in model.get("fields", {})},
-    }
-    site = synthetic_site(release, cda, cda_mapping)
-    errors = validate.verify_compiled_cda(cda)
-    errors.extend(validate.check_config(
-        model, cda, neutral_csv, cda_mapping, code_mapping_defaults(model), site,
-        require_site_configuration=False,
-    ))
+    errors = portable_mapping_errors(release, model, cda, cda_mapping)
     source_errors, parity = _verify_compiled_sources(root, cda)
     errors.extend(source_errors)
     try:

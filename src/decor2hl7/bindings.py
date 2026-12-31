@@ -700,41 +700,54 @@ def validate_site_requirements(
 
         if not require_configured or channel not in SITE_REQUIREMENT_CHANNELS:
             continue
-        configured_values = site_cda.get(channel, {})
-        configured_values = (
-            configured_values if isinstance(configured_values, Mapping) else {}
-        )
-        configured_key = next(
-            (key for key in (name, physical) if key in configured_values), None
-        )
-        if configured_key is None or configured_values.get(configured_key) in (None, ""):
-            other_channel = next(
-                (
-                    candidate for candidate in SITE_REQUIREMENT_CHANNELS
-                    if candidate != channel
-                    and isinstance(site_cda.get(candidate), Mapping)
-                    and any(
-                        key in site_cda[candidate] for key in (name, physical)
-                    )
-                ),
-                None,
-            )
-            if other_channel:
-                errors.append(
-                    f"site: cda.{channel}[{name!r}] is required; the value is "
-                    f"configured under cda.{other_channel}"
+        errors.extend(site_requirement_value_errors(
+            name, physical, channel, target, cda.get("terminology_constraints", {}),
+            site_cda,
+        ))
+    return errors
+
+
+def site_requirement_value_errors(
+    name: str, physical: str, channel: str, target: Mapping[str, Any],
+    terminology: Mapping[str, Any], site_cda: Mapping[str, Any],
+) -> list[str]:
+    """Check that the site provides an executable value for a prepared placeholder."""
+    errors: list[str] = []
+    configured_values = site_cda.get(channel, {})
+    configured_values = (
+        configured_values if isinstance(configured_values, Mapping) else {}
+    )
+    configured_key = next(
+        (key for key in (name, physical) if key in configured_values), None
+    )
+    if configured_key is None or configured_values.get(configured_key) in (None, ""):
+        other_channel = next(
+            (
+                candidate for candidate in SITE_REQUIREMENT_CHANNELS
+                if candidate != channel
+                and isinstance(site_cda.get(candidate), Mapping)
+                and any(
+                    key in site_cda[candidate] for key in (name, physical)
                 )
-            else:
-                errors.append(f"site: cda.{channel}[{name!r}] is required")
-            continue
-        value = configured_values[configured_key]
-        binding_error = required_binding_value_error(
-            value, target, cda.get("terminology_constraints", {}),
+            ),
+            None,
         )
-        if binding_error:
+        if other_channel:
             errors.append(
-                f"site: cda.{channel}[{name!r}]: {binding_error}"
+                f"site: cda.{channel}[{name!r}] is required; the value is "
+                f"configured under cda.{other_channel}"
             )
+        else:
+            errors.append(f"site: cda.{channel}[{name!r}] is required")
+        return errors
+    value = configured_values[configured_key]
+    binding_error = required_binding_value_error(
+        value, target, terminology,
+    )
+    if binding_error:
+        errors.append(
+            f"site: cda.{channel}[{name!r}]: {binding_error}"
+        )
     return errors
 
 

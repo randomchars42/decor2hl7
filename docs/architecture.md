@@ -13,7 +13,7 @@ selection
         -> dataset compiler -> model.json
         -> CDA compiler     -> cda.json
              -> mapping analysis -> audit + proposal
-                  -> reviewed mapping bundle
+                  -> reviewed mapping bundle -> portable execution files
 
 external CSV snapshot + site configuration
    -> ingest -> normalize -> bind -> render -> transport -> state
@@ -49,14 +49,15 @@ src/decor2hl7/
 │   ├── validation.py         model, mapping, record and compiled CDA validation
 │   ├── cda_validation.py     execute pinned XSD and compiled Schematron
 │   ├── validation_commands.py independent validation of runtime output
+│   ├── template.py           portable template compilation
 │   ├── mapping/              proposal, audit, portable mapping and fixture commands
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
 │   ├── cli.py                decor2hl7-site
-│   ├── configuration.py      admission of reviewed site inputs
+│   ├── configuration.py      admission of portable files and reviewed site inputs
 │   ├── proposals.py          CSV inspection and local code suggestions
 │   ├── commands.py           site initialization and input checks
-│   └── deployment.py         compile and publish deployment products
+│   └── deployment.py         package portable files and site policy
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
 │   ├── configuration.py      checked deployment and local connections
@@ -70,7 +71,8 @@ src/decor2hl7/
 ├── contracts.py              checked artifact and normalized record shapes
 ├── artifact_config.py        shared mapping and site path resolution
 ├── deployment.py             checked compiled deployment contract
-├── bundle.py                 shared exact mapping-lock admission
+├── portable.py               portable execution-file contract
+├── bundle.py                 specification mapping-lock admission
 ├── code_mapping.py           model-derived input aliases and guide rendering
 ├── source_config.py          ODBC configuration contract
 ├── transport_config.py       delivery configuration contract
@@ -101,7 +103,8 @@ Artifact-producing commands own their output paths:
 | `init-cda-mapping` | reviewed mapping bundle and lock |
 | `propose-input` | site-local CSV/code proposals |
 | `init-site-config` | reviewed site bundle |
-| `compile-deployment` | checked executable plans, compiled constraints, site policy, mappings and SQL in a new directory |
+| `compile-template` | portable model, physical CDA and prepared template |
+| `compile-deployment` | unchanged portable files plus site policy, mappings and SQL in a new directory |
 | `setup-test` | isolated generated or authored fixture |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
 
@@ -196,8 +199,9 @@ occurrences, plus mapping-audit decisions and summaries. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
-`ReviewedBundle` names the six reviewed setup inputs; the site loader admits
-them before compilation. Runtime loads the distinct `Deployment` contract. Normalization checks its resulting records at the owning boundary.
+`ReviewedBundle` names the six inputs for the combined specification/site
+check. The site loader instead admits the three portable files and its own
+configuration. Runtime loads the distinct `Deployment` contract. Normalization checks its resulting records at the owning boundary.
 
 These types describe the internal format, not the names or membership of a
 particular specification. New datapoints, template identities and terminology
@@ -244,9 +248,9 @@ template language, a pluggable renderer, or a duplicate constraint schema are
 not goals. ElementTree remains the single XML construction mechanism. The
 target-neutral dataset remains independent of the CDA template.
 
-The site-owned `compile-deployment --output PATH` command admits the exact
-reviewed mapping and its lock, checks the site configuration, and prepares
-three execution plans:
+The specification-owned `compile-template --output PATH` command admits the
+exact reviewed mapping and lock, checks the portable specification and mapping,
+and prepares three execution plans:
 
 - `bindings.compile_bindings()` resolves static assignment targets, repeat
   alignment and defaults. `execute_bindings()` applies the actual record
@@ -256,13 +260,19 @@ three execution plans:
   system roles, datatype companions, namespace prefixes and the replacement
   slot. Record execution still selects actual occurrences and alternatives.
 - `cda.narrative.compile_narratives()` prepares section ownership, titles,
-  document language, source labels and occurrence projections, coalesce rules
+  source labels and occurrence projections, coalesce rules
   and exact physical entry-to-section relationships. Record execution selects
   actual contributions, winners, occurrences and fragment IDs.
 
-The executable JSON template references the compiled dataset fields, CDA targets
-and physical node locations. A manifest pins release/transaction identity,
-the actual reviewed mapping digest and checksums of the complete product set.
+The portable directory contains the executable JSON template and its referenced
+`model.json` and `cda.json`. The template includes release/transaction identity,
+the reviewed mapping digest and required site placeholder channels. The site
+workflow consumes only these three files; no selection, mapping, mapping lock
+or acquisition artifacts are needed. `compile-deployment` checks local
+configuration and copies the files byte-for-byte, adding site mappings, policy,
+SQL and the deployment manifest. Narrative language is selected from site policy
+at execution, not during portable compilation. A manifest still pins the
+complete deployment product set.
 No duplicate constraint schema or renderer is introduced. The directory
 contains active SQL files and non-connection site policy. Generated conformance
 validators and pinned packages stay in the specification workspace.
@@ -275,8 +285,10 @@ rendering, quarantine, delivery, fingerprints and committed lineage share one
 runtime implementation. Formal checks are external to runtime;
 `decor2hl7-spec validate-cda` uses specification-side assets.
 
-`test-cda-mapping` uses the normal site CLI to compile the test configuration
-and reviewed mapping, then runs the runtime CLI in a temporary root. The
+`test-cda-mapping` compiles the reviewed portable mapping through the
+specification CLI, invokes the normal site CLI in a temporary workspace
+containing only the portable files and fixture site configuration, then invokes
+the runtime CLI in that workspace. The
 optional `transform --report PATH` records actual field presence, binding
 assignments, normalized records, compiled-node to XML context correspondence,
 and render outcomes. `validate-transformation` checks this evidence independently.

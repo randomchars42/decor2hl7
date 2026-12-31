@@ -446,7 +446,7 @@ def check_config(
 
 
 def check_compiled_configuration(bundle: ReviewedBundle) -> list[str]:
-    """Check the configuration admitted by the site configuration loader."""
+    """Check all reviewed inputs when both specification and site are available."""
     errors = verify_compiled_cda(bundle.cda)
     errors.extend(check_config(
         bundle.model, bundle.cda, bundle.csv_mapping, bundle.cda_mapping,

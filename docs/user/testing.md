@@ -180,9 +180,11 @@ settings and credential variable at the test database.
 
 Put complete representative CSVs in `/data/site-test-input/`, using the site's
 actual filenames and columns. Include local codes, empty optional values,
-timestamps, and multiple child rows for one case. Check the copied mappings:
+timestamps, and multiple child rows for one case. Check the copied mappings. If the matching portable files are not already
+published in this test workspace, compile them first:
 
 ```bash
+decor2hl7-spec compile-template --output portable
 decor2hl7 check --site-config test/site
 decor2hl7 check-input --site-config test/site --input /data/site-test-input
 ```
@@ -241,6 +243,7 @@ The result separates source data from runtime:
     ├── spec/                  exact release evidence and validation tools
     ├── model/                 selected compiled models and validator
     ├── mapping/               reviewed CDA mapping and lock
+    ├── portable/              portable execution files
     ├── site/                  scenario-specific values, mappings and SQL
     └── deployment/            checked compiled runtime products
 ```
@@ -268,7 +271,7 @@ commands below from that directory. To test your own site, use the
 [copied test workspace](#prepare-a-test-workspace) instead and add
 `--deployment test/site-deployment --site-config test/site` to runtime commands
 that use connections, and only `--deployment test/site-deployment` to
-`status` and `validate-cda`. First compile the reviewed test site with
+`status`. CDA validation uses the specification workspace and XML paths. First compile the reviewed test site with
 `compile-deployment --site-config test/site --output test/site-deployment`
 if you have not already done so. For CSV input, use `transform --deployment
 test/site-deployment --site-config test/site --input /data/site-test-input`

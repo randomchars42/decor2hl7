@@ -180,7 +180,8 @@ Required-value completion remains part of rendering. Assertions and compound
 datatype/co-occurrence checks run separately through
 `decor2hl7-spec validate-transformation REPORT` using actual assignments and
 XML context locations. Runtime does not evaluate these formal checks.
-The site compiler persists the tree plan as part of the executable JSON template
-with references to the original physical model, preserving the existing constraint
-representation. Single-record callers prepare it through the same entry point.
-The existing runtime CLI has not switched to this persisted representation.
+The specification compiler persists the tree plan as part of the executable
+JSON template with references to the physical model, preserving the existing
+constraint representation. Stage 2 copies the portable artifacts unchanged and
+runtime restores the persisted plan. Single-record unit tests prepare it
+through the same compilation function.

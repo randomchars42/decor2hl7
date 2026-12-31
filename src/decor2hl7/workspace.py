@@ -217,7 +217,7 @@ def input_dir(
     explicit = override is not None
     value: str | Path | None = override
     if value is None:
-        configured = load_settings(root).get("input", {})
+        configured = load_settings(root).get("input", {}) if settings_path(root).is_file() else {}
         if isinstance(configured, Mapping):
             value = configured.get("directory")
     if value in (None, ""):

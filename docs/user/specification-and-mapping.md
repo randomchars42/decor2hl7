@@ -145,8 +145,8 @@ Open `results.md` first: expect `PASS`. Resolve errors for unexercised mapped
 fields and review warnings about unassigned target branches. Use `results.json`
 for configuration errors, render warnings, and per-document details. Open the
 XML and compare values and repeated occurrences with the fixture CSVs.
-The mapping test compiles the reviewed mapping and fixture site configuration
-into a temporary deployment and invokes the runtime CLI, then validates the
+The mapping test compiles the portable files and invokes the site CLI with
+them and the fixture configuration, then invokes the runtime CLI and validates the
 actual normalized records and compiled CDA evidence through the specification
 CLI. It checks actual
 coverage and emitted XML without production state or transport. Mapping-test
@@ -171,14 +171,18 @@ for the complete diagnostics.
 
 ## 4. Hand over the reviewed setup
 
-Share the complete `mapping/2026.1.2/notaufnahmeregister--60/` directory,
-including `cda-mapping.json`, `mapping-lock.json`, and all four review guides.
-Record remaining decisions and the site requirements listed by the check.
+Publish the site-independent execution files after mapping review:
 
-For a ready-to-configure workspace, also supply `decor2hl7.json`, required
-`config/` files, and the matching `spec/` and `model/` products. The mapping lock
-checks the exact selected identities and compiled models. Site-specific CSV
-columns and local codes are configured in the
+```bash
+decor2hl7-spec compile-template --output portable
+```
+
+Share `portable/` containing `model.json`, `cda.json` and `template.json`.
+Record remaining decisions and the site requirements listed by the mapping
+check; review guides may be shared for context. The original workspace
+selection, reviewed mapping, mapping lock, acquisition files and validators
+remain with the specification maintainer. The site administrator does not
+need them. Site-specific CSV columns and local codes are configured in the
 [site workflow](site-configuration.md).
 
 Approved source fields missing from the owner dataset can be added through the

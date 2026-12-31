@@ -1,49 +1,36 @@
-"""Admit the reviewed setup inputs before site checks or compilation."""
+"""Load only the portable execution files and site-owned inputs."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
-from ..artifact_config import cda_mapping_path, require_path, site_paths
-from ..bundle import admit_mapping
-from ..contracts import (
-    ReviewedBundle, dataset_model, cda_model, input_mapping,
-    code_mapping, target_mapping, site_config,
-)
-from ..workspace import selected_release, selected_transaction, transaction_model_dir, load_json
+from ..artifact_config import require_path, site_paths
+from ..contracts import CdaModel, DatasetModel, InputMapping, CodeMapping, SiteConfig, cda_model, dataset_model, input_mapping, code_mapping, site_config
+from ..portable import read_portable
+from ..workspace import load_json
 
 
-def load_reviewed_bundle(
-    root: Path,
-    cda_mapping_override: str | Path | None = None,
-    site_config_override: str | Path | None = None,
-) -> ReviewedBundle:
-    release = selected_release(root)
-    transaction = selected_transaction(root)
-    model_dir = transaction_model_dir(root, release, transaction)
+@dataclass(frozen=True)
+class SiteBundle:
+    template: dict[str, Any]
+    model: DatasetModel
+    cda: CdaModel
+    csv_mapping: InputMapping
+    codes_mapping: CodeMapping
+    site: SiteConfig
+
+
+def load_site_bundle(root: Path, portable: Path, site_override: str | Path | None = None) -> SiteBundle:
+    template = read_portable(portable)
     _, csv_path, codes_path, site_path = site_paths(
-        root, release, transaction, site_config_override
+        root, template["release"], template["transaction"], site_override,
     )
-    mapping_path = cda_mapping_path(
-        root, release, transaction, cda_mapping_override
+    return SiteBundle(
+        template,
+        dataset_model(load_json(require_path(portable / "model.json"))),
+        cda_model(load_json(require_path(portable / "cda.json"))),
+        input_mapping(load_json(require_path(csv_path))),
+        code_mapping(load_json(require_path(codes_path))),
+        site_config(load_json(require_path(site_path))),
     )
-    model_path, cda_path = model_dir / "model.json", model_dir / "cda.json"
-    model = dataset_model(
-        load_json(require_path(model_path, "run `decor2hl7 build`")), model_path,
-    )
-    cda = cda_model(
-        load_json(require_path(cda_path, "run `decor2hl7 build`")), cda_path,
-    )
-    csv_mapping = input_mapping(
-        load_json(require_path(csv_path, "run `decor2hl7 init-site-config`")), csv_path,
-    )
-    codes_mapping = code_mapping(
-        load_json(require_path(codes_path, "run `decor2hl7 init-site-config`")), codes_path,
-    )
-    cda_mapping = target_mapping(
-        load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")), mapping_path,
-    )
-    site = site_config(
-        load_json(require_path(site_path, "run `decor2hl7 init-site-config`")), site_path,
-    )
-    admit_mapping(mapping_path, release, transaction, model, cda)
-    return ReviewedBundle(model, cda, csv_mapping, codes_mapping, cda_mapping, site)

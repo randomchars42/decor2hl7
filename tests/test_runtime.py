@@ -84,6 +84,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
 
     def compile(self, root: Path, destination: Path | None = None) -> None:
         from decor2hl7.site.deployment import compile_deployment
+        from decor2hl7.specification.template import compile_template
+        if not (root / "portable").exists():
+            compile_template(root, root / "portable")
         compile_deployment(root, destination or root / "deployment")
 
     def run_source(self, root: Path, *, send: bool = True, deployment: Path | None = None) -> tuple[int, str]:
@@ -125,7 +128,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
     def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
         from decor2hl7 import data
         from decor2hl7.specification import validation as validate
-        from decor2hl7.site.configuration import load_reviewed_bundle
+        from decor2hl7.specification.configuration import load_reviewed_bundle
         from decor2hl7.cda.render import emit
         from tests.render_helpers import emit as prepare_and_emit
         from decor2hl7.deployment import load_deployment
@@ -147,6 +150,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             mapping["fields"]["note"] = {"target": "Document.note"}
             write_json(mapping_path, mapping)
             bundle = load_reviewed_bundle(root)
+            from decor2hl7.specification.template import compile_template
+            compile_template(root, root / "portable")
             records = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
             self.assertEqual(validate.validate_records(records, bundle.model)["errors"], 0)
             expected = prepare_and_emit(records[0], bundle.model, bundle.cda, bundle.cda_mapping, bundle.site)
@@ -154,14 +159,24 @@ class RuntimeRecoveryTests(unittest.TestCase):
             query.write_text(query.read_text(), encoding="utf-8-sig")
             source_sql = query.read_bytes()
 
-            with redirect_stdout(StringIO()), redirect_stderr(StringIO()), patch(
-                "decor2hl7.runtime.source._connect", side_effect=AssertionError("database connection")
+            # Stage 2 has no original specification, mapping, or selection.
+            for name in ("model", "mapping", "spec"):
+                shutil.rmtree(root / name)
+            (root / "decor2hl7.json").unlink()
+            with (
+                redirect_stdout(StringIO()), redirect_stderr(StringIO()),
+                patch("decor2hl7.runtime.source._connect", side_effect=AssertionError("database connection")),
+                patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
+                patch("decor2hl7.cda.narrative.compile_narratives", side_effect=AssertionError("compile")),
             ):
                 self.assertEqual(site_main([*options, "compile-deployment", "--output", str(output)]), 0)
                 self.assertEqual(main([*options, "compile-deployment", "--output", str(output)]), 2)
+            for name in ("model.json", "cda.json", "template.json"):
+                self.assertEqual((output / name).read_bytes(), (root / "portable" / name).read_bytes())
             # The bundle is independent of the original compiled models,
             # reviewed mappings, site policy and SQL files.
-            for name in ("model", "mapping", "site", "spec"):
+            for name in ("site", "portable"):
                 shutil.rmtree(root / name)
             with (
                 patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
@@ -177,7 +192,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(deployment.codes_mapping, bundle.codes_mapping)
                 self.assertEqual(template.bindings, compile_bindings(bundle.model, bundle.cda, bundle.cda_mapping))
                 self.assertEqual(template.tree, compile_tree(bundle.cda))
-                self.assertEqual(template.narratives, compile_narratives(bundle.model, bundle.cda, bundle.cda_mapping, bundle.site))
+                self.assertEqual(template.narratives, compile_narratives(bundle.model, bundle.cda, bundle.cda_mapping))
                 self.assertNotIn("conformance", deployment.manifest)
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
@@ -209,6 +224,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             path = config / "site.json"
             write_json(path, site)
             output = root / "deployment"
+            from decor2hl7.specification.template import compile_template
+            compile_template(root, root / "portable")
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 self.assertEqual(main([
                     "--root", str(root), "compile-deployment", "--site-config", str(path),
@@ -230,6 +247,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             root = Path(tmp)
             self.prepare(root, compile=False)
             output = root / "deployment"
+            from decor2hl7.specification.template import compile_template
+            compile_template(root, root / "portable")
             query = transaction_site_dir(root) / "cases.sql"
             sql = query.read_bytes()
             query.unlink()
@@ -241,13 +260,13 @@ class RuntimeRecoveryTests(unittest.TestCase):
             lock = load_json(lock_path)
             write_json(lock_path, {**lock, "model_sha256": "wrong"})
             with self.assertRaisesRegex(ValueError, "model_sha256"):
-                compile_deployment(root, output)
-            self.assertFalse(output.exists())
+                compile_template(root, root / "bad-portable")
+            self.assertFalse((root / "bad-portable").exists())
             write_json(lock_path, lock)
             compile_deployment(root, output)
             manifest_path = output / "deployment.json"
             manifest = load_json(manifest_path)
-            write_json(manifest_path, {**manifest, "version": 1})
+            write_json(manifest_path, {**manifest, "version": 2})
             with self.assertRaisesRegex(ValueError, "unsupported deployment format"):
                 load_deployment(output)
             write_json(manifest_path, manifest)
@@ -357,7 +376,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
     def test_predeployment_fingerprints_and_pending_identity_are_preserved(self) -> None:
         from datetime import date
         from decor2hl7 import __version__, data
-        from decor2hl7.site.configuration import load_reviewed_bundle
+        from decor2hl7.specification.configuration import load_reviewed_bundle
         from decor2hl7.hashing import json_digest
         from decor2hl7.runtime import source
 
@@ -592,7 +611,10 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 load_json(transaction_model_dir(root) / "cda.json"), {},
             ))
             other = root / "other-deployment"
-            self.compile(root, other)
+            from decor2hl7.specification.template import compile_template
+            from decor2hl7.site.deployment import compile_deployment
+            compile_template(root, root / "other-portable")
+            compile_deployment(root, other, portable_override=root / "other-portable")
             status, output = self.run_source(root, send=False, deployment=other)
             self.assertEqual(status, 0, output)
 
