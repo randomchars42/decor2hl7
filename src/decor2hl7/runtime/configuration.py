@@ -37,11 +37,11 @@ class RuntimeDeployment:
 
     @property
     def release(self) -> Mapping[str, Any]:
-        return dict(self.compiled.manifest["release"])
+        return self.compiled.release
 
     @property
     def transaction(self) -> Mapping[str, Any]:
-        return dict(self.compiled.manifest["transaction"])
+        return self.compiled.transaction
 
 
 def _connection_policy(
@@ -89,12 +89,12 @@ def admit_deployment(
     directory = deployment_directory(root, deployment_override)
     compiled = load_deployment(directory)
     _, _, _, local_path = site_paths(
-        root, compiled.manifest["release"], compiled.manifest["transaction"], site_config_override,
+        root, compiled.release, compiled.transaction, site_config_override,
     )
     local = load_json(local_path) if local_path.exists() or site_config_override is not None else {}
     site = _connection_policy(compiled.site, local)
     outside_deployment(state_dir(root), directory)
-    outside_deployment(transaction_out_dir(root, compiled.manifest["release"], compiled.manifest["transaction"]), directory)
+    outside_deployment(transaction_out_dir(root, compiled.release, compiled.transaction), directory)
     transport = site.get("transport", {})
     if transport.get("adapter") == "spool" and transport.get("directory"):
         outside_deployment(root / Path(str(transport["directory"])).expanduser(), directory)

@@ -362,8 +362,9 @@ decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
 ```
 
 The same `--site-config` and `--portable` overrides are available. The command
-copies the three prepared files and active reviewed SQL unchanged, and adds
-site input and value mappings, policy and the deployment manifest.
+copies the two prepared files and active reviewed SQL unchanged, and adds
+site input and value mappings and policy. There is no deployment manifest
+or checksum verification.
 Connection details remain in the private site configuration. The command does
 not execute queries or create CDA instances. Use `decor2hl7-runtime
 check-deployment --deployment /data/deployment-2026.1.2`, and the same

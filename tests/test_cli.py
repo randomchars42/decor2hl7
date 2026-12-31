@@ -276,7 +276,7 @@ class CliTests(unittest.TestCase):
         write_json(root / "portable/constraints.json", {
             "release": {key: RELEASES[0][key] for key in ("key", "date")},
             "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
-            "mapping_sha256": "0" * 64, "site_requirements": {},
+            "site_requirements": {},
             "dataset": input_constraints(load_json(model) if model.is_file() else {}),
             "placeholders": {"targets": {}, "terminology_constraints": {}},
         })

@@ -177,7 +177,8 @@ the specification, along with the full compiled models. Stage 2 reads only
 Stage 2 accepts `--portable PATH` on all site commands
 (default `ROOT/portable`). Its `compile-deployment` command copies these files
 unchanged and adds checked site policy, input/code mappings and active SQL in
-a checksummed directory. Runtime restores the prepared products without
+a new deployment directory. No deployment manifest or checksum verification
+is needed. Runtime restores the prepared products without
 compilation. Mapping-fixture verification uses the
 same site compilation and runtime CLIs in a disposable workspace, then validates
 actual output through the specification CLI. Formal dataset and CDA validation
@@ -191,7 +192,7 @@ connection settings stay in `site/<release>/site.json` or the explicit
 transformation policy change. See
 [Compile a deployment](docs/topics/input-runtime-and-delivery.md#compile-a-deployment).
 
-`check-deployment` checks compiled deployment integrity and any configured
+`check-deployment` loads the required execution files and checks any configured
 source connection. Use `decor2hl7 check` where the fetched ART-DECOR cache is
 available to also verify release integrity and compiled-to-source parity.
 

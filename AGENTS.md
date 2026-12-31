@@ -75,9 +75,10 @@ durable fixes in this repository.
   Stage 1 publishes only portable execution constraints and the prepared
   template. Stage 2 reads the constraints and packages both files unchanged;
   it needs no full dataset/CDA models, reviewed mapping,
-  mapping lock or original specification selection.
+  mapping lock or original specification selection. Runtime loads the required
+  files directly, without a deployment manifest or checksum verification.
 - Runtime must not import the specification or site workflow packages. Keep
-  setup and execution connected by checked, versioned artifacts, not by
+  setup and execution connected by named execution artifacts, not by
   setup-only code in runtime. New cross-stage integration tests initiated by
   setup should invoke the runtime CLI in an isolated workspace; unit tests may
   still call their subject directly. Formal dataset and CDA validation belongs

@@ -7,12 +7,10 @@ import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
-from .. import __version__
 from ..site_checks import check_site_configuration
 from ..artifact_config import site_paths
 from .configuration import load_site_bundle
 from ..portable import PORTABLE_FILES, portable_directory
-from ..deployment import MANIFEST, VERSION, file_checksums
 from ..i18n import message as _msg
 from ..source_config import query_path
 from ..workspace import (
@@ -93,15 +91,6 @@ def compile_deployment(
             ("site.json", _site_policy(bundle.site, site_dir, staging)),
         ):
             write_json(staging / name, product)
-        manifest = {
-            "version": VERSION,
-            "compiler": __version__,
-            "release": release,
-            "transaction": transaction,
-            "mapping_sha256": bundle.constraints["mapping_sha256"],
-            "files": file_checksums(staging),
-        }
-        write_json(staging / MANIFEST, manifest)
         if destination.exists() or destination.is_symlink():
             raise ValueError(_msg("ui.deployment_output_exists", path=destination))
         staging.rename(destination)
