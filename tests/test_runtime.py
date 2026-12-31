@@ -124,8 +124,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
 
     def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
         from decor2hl7 import data, validate
-        from decor2hl7.artifact_config import load_runtime_bundle
+        from decor2hl7.site.configuration import load_reviewed_bundle
         from decor2hl7.cda.render import emit
+        from tests.render_helpers import emit as prepare_and_emit
         from decor2hl7.deployment import load_deployment
         from decor2hl7.hashing import json_digest
 
@@ -137,17 +138,17 @@ class RuntimeRecoveryTests(unittest.TestCase):
             options = ["--root", str(root)]
             from decor2hl7.runtime import source
             from datetime import date
-            source.extract(load_runtime_bundle(root).site, transaction_site_dir(root), snapshot,
+            source.extract(load_reviewed_bundle(root).site, transaction_site_dir(root), snapshot,
                            since=date(2026, 1, 1), config_dir=release_site_dir(root))
             # Edit the reviewed mapping after the informational creation hash.
             mapping_path = transaction_mapping_dir(root) / "cda-mapping.json"
             mapping = load_json(mapping_path)
             mapping["fields"]["note"] = {"target": "Document.note"}
             write_json(mapping_path, mapping)
-            bundle = load_runtime_bundle(root)
+            bundle = load_reviewed_bundle(root)
             records = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
             self.assertEqual(validate.validate_records(records, bundle.model)["errors"], 0)
-            expected = emit(records[0], bundle.model, bundle.cda, bundle.cda_mapping, bundle.site)
+            expected = prepare_and_emit(records[0], bundle.model, bundle.cda, bundle.cda_mapping, bundle.site)
             query = transaction_site_dir(root) / "cases.sql"
             query.write_text(query.read_text(), encoding="utf-8-sig")
             source_sql = query.read_bytes()
@@ -162,9 +163,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
             for name in ("model", "mapping", "site", "spec"):
                 shutil.rmtree(root / name)
             with (
-                patch("decor2hl7.cda.render.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
                 patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.render.compile_narratives", side_effect=AssertionError("compile")),
+                patch("decor2hl7.cda.narrative.compile_narratives", side_effect=AssertionError("compile")),
             ):
                 deployment = load_deployment(output)
                 template = deployment.template
@@ -180,7 +181,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
                 restored = data.ingest(snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site)
-                actual = emit(restored[0], deployment.model, deployment.cda, {}, deployment.site,
+                actual = emit(restored[0], deployment.site,
                               binding_plan=template.bindings, tree_plan=template.tree,
                               narrative_plan=template.narratives)
                 self.assertEqual(actual, expected)
@@ -273,9 +274,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
             from decor2hl7.deployment import load_deployment
             with (
                 patch("decor2hl7.runtime.configuration.load_deployment", wraps=load_deployment) as load,
-                patch("decor2hl7.cda.render.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
                 patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.render.compile_narratives", side_effect=AssertionError("compile")),
+                patch("decor2hl7.cda.narrative.compile_narratives", side_effect=AssertionError("compile")),
             ):
                 status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
@@ -288,10 +289,40 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 {"First note", "Second note"},
             )
 
+    def test_transform_report_describes_actual_bindings_without_rerendering(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.prepare(root)
+            snapshot = root / "input"
+            snapshot.mkdir()
+            (snapshot / "cases.csv").write_text("case_id,note\ncase,First note\n")
+            args = ["--root", str(root), "transform", "--input", str(snapshot)]
+            first = root / "transform.json"
+            output = StringIO()
+            with redirect_stdout(output), redirect_stderr(output):
+                self.assertEqual(runtime_main([*args, "--report", str(first)]), 0, output.getvalue())
+            evidence = load_json(first)
+            row, = evidence["records"]
+            self.assertEqual(evidence["summary"]["emitted"], 1)
+            self.assertEqual(row["status"], "emitted")
+            self.assertEqual(row["present_fields"], ["note"])
+            self.assertEqual(row["assigned_targets"], ["Document.note"])
+            document = Path(row["document"])
+            before = (document.read_bytes(), document.with_suffix(".json").read_bytes())
+            with patch("decor2hl7.cda.render.emit", side_effect=AssertionError("rerender")), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                second = root / "second.json"
+                self.assertEqual(runtime_main([*args, "--report", str(second)]), 0)
+                self.assertEqual(runtime_main([*args, "--report", str(first)]), 2)
+            reused, = load_json(second)["records"]
+            self.assertEqual(reused["status"], "reused")
+            self.assertNotIn("assigned_targets", reused)
+            self.assertEqual((document.read_bytes(), document.with_suffix(".json").read_bytes()), before)
+            self.assertEqual(state.load_state(root / "state")["documents"], {})
+
     def test_predeployment_fingerprints_and_pending_identity_are_preserved(self) -> None:
         from datetime import date
         from decor2hl7 import __version__, data
-        from decor2hl7.artifact_config import load_runtime_bundle
+        from decor2hl7.site.configuration import load_reviewed_bundle
         from decor2hl7.hashing import json_digest
         from decor2hl7.runtime import source
 
@@ -300,7 +331,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.prepare(root, compile=False)
             transaction = dict(selected_transaction(root), name="Example", status="active")
             set_transaction(root, transaction)
-            bundle = load_runtime_bundle(root)
+            bundle = load_reviewed_bundle(root)
             snapshot = root / "old-snapshot"
             old_source = source.extract(
                 bundle.site, transaction_site_dir(root), snapshot,

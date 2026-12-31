@@ -49,12 +49,14 @@ src/decor2hl7/
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
 │   ├── cli.py                decor2hl7-site
+│   ├── configuration.py      admission of reviewed site inputs
 │   ├── proposals.py          CSV inspection and local code suggestions
 │   ├── commands.py           site initialization and input checks
 │   └── deployment.py         compile and publish deployment products
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
-│   ├── preflight.py          compiled bundle, site and configured source checks
+│   ├── configuration.py      checked deployment and local connections
+│   ├── preflight.py          deployment integrity and configured source checks
 │   ├── source.py             bounded ODBC/SQLite extraction and snapshot publication
 │   ├── execution.py          run orchestration and delivery recovery
 │   ├── pending.py            checked pending document metadata
@@ -63,7 +65,7 @@ src/decor2hl7/
 ├── cda/                     compiled target types, binding rules and rendering
 │   └── conformance.py        execution of pinned XSD and compiled Schematron
 ├── contracts.py              checked artifact and normalized record shapes
-├── artifact_config.py        model, mapping and site paths and bundle loading
+├── artifact_config.py        shared mapping and site path resolution
 ├── deployment.py             checked compiled deployment contract
 ├── bundle.py                 shared exact mapping-lock admission
 ├── code_mapping.py           model-derived input aliases and guide rendering
@@ -153,8 +155,7 @@ See [`topics/mapping-and-construction.md`](topics/mapping-and-construction.md).
 
 The input root is external and explicit. It may be producer-supplied or an
 immutable snapshot created by the built-in ODBC or SQLite source adapter.
-Runtime accepts a reviewed mapping file and a site bundle rather than individual flags for
-each JSON file.
+Runtime accepts one checked deployment directory and local connection settings.
 
 ```text
 ODBC or SQLite source (optional)
@@ -163,18 +164,19 @@ ODBC or SQLite source (optional)
 INPUT/
   -> data.ingest
   -> target-neutral normalized records
-  -> validate records and configuration
+  -> validate records against compiled constraints
   -> state fingerprints relevant semantics and selects the next version
-  -> bindings execute a once-per-run prepared binding plan
-  -> cda.render executes once-per-run prepared physical tree and narrative rules
+  -> bindings execute the restored binding plan
+  -> cda.render executes the restored tree and narrative plans
   -> assertions evaluate the complete tree
   -> transport optionally publishes or sends the document
   -> SQLite commits delivery state and CDA lineage
 ```
 
-Mapping verification uses the same ingestion, validation, binding, rendering,
-and assertion code in an isolated test directory, without production state or
-delivery.
+Mapping verification invokes the site compilation and runtime transformation
+CLIs in separate processes with a disposable deployment and operational root.
+Its reports check the runtime's actual evidence and emitted XML; no production
+state or transport is used.
 
 See
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md).
@@ -182,7 +184,7 @@ See
 ## Checked data contracts
 
 CLI argument objects stop at the command handlers; runtime entry points take explicit paths,
-dates and execution options. One admitted runtime bundle is reused by rendering,
+dates and execution options. One admitted deployment is reused by rendering,
 recovery and delivery within the run.
 
 `contracts.py` defines the shared serialized shapes for dataset fields/groups,
@@ -191,8 +193,8 @@ occurrences, plus mapping-audit decisions and summaries. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
-`RuntimeBundle` names its six products explicitly instead of relying on tuple
-positions. Normalization checks its resulting records at the owning boundary.
+`ReviewedBundle` names the six reviewed setup inputs; the site loader admits
+them before compilation. Runtime loads the distinct `Deployment` contract. Normalization checks its resulting records at the owning boundary.
 
 These types describe the internal format, not the names or membership of a
 particular specification. New datapoints, template identities and terminology
@@ -225,7 +227,8 @@ is threaded into Markdown renderers and CLI presentation; semantic JSON,
 mapping locks, runtime fingerprints, and CDA narrative language do not depend
 on it. Source verification and endpoint parity live under `specification/`.
 Site and runtime use the checked compiled contracts and shared validators.
-Mapping verification calls the shared ingestion and CDA operations directly.
+Mapping verification invokes the site and runtime CLIs rather than imports
+of their implementation.
 The combined CLI and the integration-test assembler compose stages when a
 command needs more than one.
 
@@ -237,62 +240,51 @@ template language, a pluggable renderer, or a duplicate constraint schema are
 not goals. ElementTree remains the single XML construction mechanism. The
 target-neutral dataset remains independent of the CDA template.
 
-The first boundary is in memory: `bindings.compile_bindings()` prepares the
-admitted model and mapping at deployment compilation; `execute_bindings()` uses
-that plan for record-specific transforms and assignments. The renderer consumes
-the resolved target defaults and required-value policy from the same plan.
-Phase 2, `cda.render.compile_tree()`, prepares physical target locations,
-repeat dependencies, subtree target membership, child order, XML names, fixed
-attributes and coded values, system roles, datatype companions, namespace
-prefixes and the replacement slot. The plan retains the existing compiled
-nodes by reference and preserves their source indices independently from XML
-particle order. The renderer still selects actual occurrences, alternatives,
-values, defaults, and assertion contexts for each record. ElementTree remains
-the only construction mechanism.
+The site-owned `compile-deployment --output PATH` command admits the exact
+reviewed mapping and its lock, validates the configuration, and prepares
+three execution plans:
 
-Phase 3, `cda.narrative.compile_narratives()`, prepares section ownership,
-section titles and language, mapped and reviewed narrative source labels,
-source-to-section occurrence projections, coalesce source rules, and exact
-physical entry-to-section reference relationships. The existing presentation
-and reference completion functions select the actual contributions, winners,
-occurrences and fragment IDs for each record.
+- `bindings.compile_bindings()` resolves static assignment targets, repeat
+  alignment and defaults. `execute_bindings()` applies the actual record
+  transforms and structured assignments.
+- `cda.render.compile_tree()` prepares physical target locations, repeat
+  dependencies, subtree membership, child order, XML names, fixed attributes,
+  system roles, datatype companions, namespace prefixes and the replacement
+  slot. Record execution still selects actual occurrences and alternatives.
+- `cda.narrative.compile_narratives()` prepares section ownership, titles,
+  document language, source labels and occurrence projections, coalesce rules
+  and exact physical entry-to-section relationships. Record execution selects
+  actual contributions, winners, occurrences and fragment IDs.
 
-Single-record callers use the same preparation and execution functions.
+The executable JSON template references the compiled dataset fields, CDA targets
+and physical node locations. A manifest pins release/transaction identity,
+the actual reviewed mapping digest and checksums of the complete product set.
+No duplicate constraint schema or renderer is introduced. The directory
+contains active SQL files and non-connection site policy, and can carry the
+generated conformance validator and pinned packages.
 
-Phase 4 adds the site-owned command
-`compile-deployment --output PATH`. It admits the exact reviewed mapping,
-validates configuration and compiles the three plans to a JSON executable
-template, referencing the existing compiled dataset fields, CDA targets and
-physical node locations. A manifest pins release/transaction identity, the
-actual reviewed mapping digest and checksums of the complete product set.
-No separate constraint schema is introduced. The new directory includes
-active SQL files and non-connection site policy, and can carry the already
-generated conformance validator and pinned packages. The shared
 `deployment.load_deployment()` checks the manifest and restores plans without
-running their compilers. See
-[`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md#compile-a-deployment)
-for the file and credential boundaries.
+running their compilers. The renderer requires all three prepared plans; it
+has no implicit preparation path. Unit tests can prepare plans directly using
+the same compilation and execution functions. Extraction, per-record validation,
+rendering, quarantine, delivery, fingerprints and committed lineage share one
+runtime implementation. Explicit conformance validation uses packaged assets,
+with reports outside the deployment.
 
-Phase 5 switches every runtime command to the checked deployment directory.
-The manifest supplies identity and the reviewed mapping digest. Only connection
-settings remain local; the runtime does not admit editable review files or
-compile plans. Extraction, per-record validation, rendering, quarantine,
-delivery, fingerprints and committed lineage retain their existing semantics.
-Explicit conformance validation uses the packaged validator; report output is
-kept outside the deployment.
+`test-cda-mapping` uses the normal site CLI to compile the test configuration
+and reviewed mapping, then runs the runtime CLI in a temporary root. The
+optional `transform --report PATH` records actual field presence, binding
+assignments, validation and render outcomes. The specification workflow checks
+scenario expectations and coverage from this report and copies the emitted
+XML into the fixture results directory. The disposable deployment and state
+are removed, and no receiver or production state is used. Site input checks
+remain owned by the site workflow; full integration rehearsals use the ordinary
+runtime CLI against an independent synthetic source.
 
-Remaining separation (Phases 1–5 implemented):
-6. Exercise the executor through its runtime CLI from specification and site
-   integration verification, using isolated workspaces and no production
-   transport/state. Migrate the existing direct mapping-fixture execution at
-   that boundary; keep unit tests direct. Remove superseded preparation paths
-   only after both reference profiles and regression suites demonstrate parity.
-   Do not maintain two production renderers.
-
-Tests for the import boundary must continue to prevent runtime imports of the
-other two workflow packages. Shared contracts and genuine semantic checks may
-remain common; test-only cross-stage dependencies should use the CLI rather
-than importing the other stage's implementation.
+See the [deployment contract](topics/input-runtime-and-delivery.md#compile-a-deployment)
+and [mapping scenarios](topics/input-runtime-and-delivery.md#mapping-scenarios).
+The stage import boundary is tested, and shared contract and semantic checks
+remain common rather than duplicated.
 
 ## Intentional boundaries
 

@@ -86,7 +86,9 @@ For a configured database source, first create a snapshot with
 
 ## 2. Prepare and inspect the documents
 
-Transform the snapshot without sending. Changed valid records produce paired
+Transform the snapshot without sending. Optionally add `--report PATH` to
+write a new JSON report with actual record, binding and rendering evidence;
+keep the report private. Changed valid records produce paired
 files under `out/2026.1.2/notaufnahmeregister--60/`:
 
 ```text

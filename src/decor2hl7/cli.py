@@ -33,7 +33,8 @@ def cmd_setup_integration_test(args: argparse.Namespace) -> int:
 
 def cmd_check(args: argparse.Namespace) -> int:
     from . import validate
-    from .artifact_config import load_runtime_bundle, site_paths
+    from .artifact_config import site_paths
+    from .site.configuration import load_reviewed_bundle
     from .bindings import required_unmapped_null_flavor
     from .cda.narrative import narrative_blocks
     from .ui import out as _out
@@ -47,7 +48,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     root = workspace_root(args)
     release = selected_release(root)
-    bundle = load_runtime_bundle(root, args.cda_mapping, args.site_config)
+    bundle = load_reviewed_bundle(root, args.cda_mapping, args.site_config)
     errors = verify_manifest(release_spec_dir(root, release))
     errors.extend(validate.check_compiled_configuration(bundle))
     source_errors, parity = _verify_compiled_sources(root, bundle.cda)

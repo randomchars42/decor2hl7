@@ -1603,7 +1603,7 @@ class BindingPlan:
     """In-memory preparation of an admitted mapping, reused for all records.
 
     Model and mapping references are read-only for the lifetime of the plan.
-    This is not a serialized artifact or a second mapping format.
+    The deployment template serializes this plan by reference to compiled products.
     """
 
     fields: tuple[FieldBinding, ...]
@@ -1881,17 +1881,6 @@ def execute_bindings(
             _assign(assignments, name, value)
     _expand_quantity_range_assignments(assignments, targets, problems)
     return assignments, problems
-
-
-def build_assignments(
-    record: Mapping[str, Any],
-    model: Mapping[str, Any],
-    cda: Mapping[str, Any],
-    mapping: Mapping[str, Any],
-    site: Mapping[str, Any],
-) -> tuple[dict[str, Any], list[str]]:
-    """One-record convenience entry point using the same binding executor."""
-    return execute_bindings(record, compile_bindings(model, cda, mapping), site)
 
 
 def covered_shared_claims(mapping: Mapping[str, Any]) -> dict[str, set[str]]:

@@ -6,7 +6,8 @@ import argparse
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..artifact_config import load_runtime_bundle, require_path, site_paths
+from ..artifact_config import require_path, site_paths
+from .configuration import load_reviewed_bundle
 from ..cli_support import workspace_root
 from ..contracts import dataset_model
 from ..i18n import Translator, message as _msg
@@ -174,13 +175,13 @@ def cmd_check_input(args: argparse.Namespace) -> int:
 
     root = workspace_root(args)
     source_root = input_dir(root, args.input, required=True)
-    runtime_bundle = load_runtime_bundle(
+    reviewed_bundle = load_reviewed_bundle(
         root, args.cda_mapping, args.site_config
     )
-    model = runtime_bundle.model
-    csv_mapping, codes_mapping = runtime_bundle.csv_mapping, runtime_bundle.codes_mapping
-    site = runtime_bundle.site
-    errors = validate.check_compiled_configuration(runtime_bundle)
+    model = reviewed_bundle.model
+    csv_mapping, codes_mapping = reviewed_bundle.csv_mapping, reviewed_bundle.codes_mapping
+    site = reviewed_bundle.site
+    errors = validate.check_compiled_configuration(reviewed_bundle)
     if errors:
         _out((_msg('ui.configuration_errors')))
         for error in errors:

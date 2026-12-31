@@ -145,7 +145,10 @@ Open `results.md` first: expect `PASS`. Resolve errors for unexercised mapped
 fields and review warnings about unassigned target branches. Use `results.json`
 for configuration errors, render warnings, and per-document details. Open the
 XML and compare values and repeated occurrences with the fixture CSVs.
-Mapping-test success and complete CDA conformance are separate results.
+The mapping test compiles the reviewed mapping and fixture site configuration
+into a temporary deployment and invokes the runtime CLI. It checks actual
+coverage and emitted XML without production state or transport. Mapping-test
+success and complete CDA conformance are separate results.
 
 ```bash
 decor2hl7 test-cda-mapping

@@ -4,7 +4,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from decor2hl7 import assertions
-from decor2hl7.cda import render as cda
+from tests.render_helpers import emit
 
 
 class AssertionTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class AssertionTests(unittest.TestCase):
             }],
         }]}
         with self.assertRaisesRegex(ValueError, "ART-DECOR assertions"):
-            cda.emit(
+            emit(
                 {"key": "x", "values": {}, "instances": {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {}},
             )

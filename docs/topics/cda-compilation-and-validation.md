@@ -76,7 +76,7 @@ cell; unmatched fragments remain a list, so every reference still resolves.
 For a plain text section target, the same labelled content uses a compact text
 fallback. This presentation is derived from the reviewed mapping and normalized
 record; it does not add clinical assignments. Section ownership and entry-link
-relationships are prepared once per transforming run; wording, occurrences and
+relationships are prepared at deployment compilation; wording, occurrences and
 fragment IDs are completed for each record (see
 [`mapping-and-construction.md`](mapping-and-construction.md#narrative-presentation)).
 
@@ -163,7 +163,7 @@ required-value completion steps. These steps consume compiled representations an
 occurrence context; they do not select clinical mappings or re-read ART-DECOR.
 
 
-Before transforming records, `cda.render.compile_tree()` indexes the existing
+During deployment compilation, `cda.render.compile_tree()` indexes the existing
 compiled physical tree in memory. The plan resolves dotted target locations,
 repeat dependencies, subtree target membership, XML particle order and names,
 fixed attributes and single-code constraints, representation targets, system

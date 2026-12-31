@@ -1,4 +1,8 @@
 {
+  "ui.fixture_mapping_changed_during_test": "reviewed mapping changed during fixture compilation; rerun the test",
+  "ui.fixture_runtime_failed": "runtime transformation failed (exit status {status})",
+  "ui.transform_report_exists": "transformation report already exists: {path}",
+  "cli.transform_report_help": "new JSON report with per-record transformation evidence",
   "ui.deployment_field_bindings": "Prepared CDA field bindings:",
   "ui.deployment_structure_bindings": "Prepared CDA structure bindings:",
   "cli.runtime_site_config_help": "local site JSON containing connection settings only",
@@ -287,7 +291,7 @@
   "markdown.this_is_the_working_report_for_completing_cda": "This is the working report for completing `cda-mapping.json`. It shows the selected target,\nwhy it was selected, and the strongest alternatives. Full provenance is in\n`cda-mapping-details.md`.",
   "markdown.this_report_is_exhaustive_the_status_gutter_is": "This report is exhaustive. The status gutter is the first column of every leaf line; hierarchy branches remain visually independent from status.",
   "markdown.this_section_records": "This section records **",
-  "markdown.this_test_uses_the_production_ingestion_normalization_validation": "This test uses the production ingestion, normalization, validation, binding, and CDA rendering code.",
+  "markdown.this_test_uses_the_production_ingestion_normalization_validation": "This test compiles a temporary deployment and invokes the runtime CLI to exercise production ingestion, normalization, validation, binding, and CDA rendering.",
   "markdown.transaction": "Transaction:",
   "markdown.unavailable_cda_editor_prototypes": "## Unavailable CDA editor prototypes",
   "markdown.unresolved_cda_template_references": "## Unresolved CDA template references",

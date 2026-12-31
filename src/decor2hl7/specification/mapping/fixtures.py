@@ -1,27 +1,28 @@
 """Workspace-facing synthetic and authored CDA mapping tests.
 
-The generated fixture is deliberately plain CSV + JSON.  It exercises the
-same ingestion, normalization, validation, binding, and CDA renderer used in
-production, but writes neither production state nor transport output.
+The generated fixture is deliberately plain CSV + JSON. Verification runs the
+site and runtime CLIs in a disposable deployment/workspace, with no production
+state or transport output.
 """
 
 from __future__ import annotations
 
-from ...contracts import NormalizedRecord
 from ..scenario import case_filename_key, prepare_scenario_input
 from ...hashing import json_digest
 
 import csv
 import hashlib
 import json
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from ...code_mapping import code_mapping_defaults
-from ...data import field_value, ingest
 from ...domain import accepted_values
 from ...i18n import message as _msg, localized
 from ...cda.model import ValueRepresentationKind
@@ -141,15 +142,10 @@ def _replace_managed_fixture(
             shutil.rmtree(path)
 
 
-
-
-def _mapping_roots(
-    cda: Mapping[str, Any], cda_mapping: Mapping[str, Any]
-) -> dict[str, str]:
+def _selected_target_names(cda_mapping: Mapping[str, Any]) -> set[str]:
     from ...bindings import structure_rules
     from ...transforms import cda_target_name, mapping_rules
 
-    roots: dict[str, str] = {}
     names = {
         cda_target_name(rule)
         for selected in cda_mapping.get("fields", {}).values()
@@ -166,6 +162,14 @@ def _mapping_roots(
             constants = branch.get("constants", {})
             if isinstance(constants, Mapping):
                 names.update(str(name) for name in constants)
+    return names
+
+
+def _mapping_roots(
+    cda: Mapping[str, Any], cda_mapping: Mapping[str, Any]
+) -> dict[str, str]:
+    roots: dict[str, str] = {}
+    names = _selected_target_names(cda_mapping)
     for name in names:
         target = cda.get("targets", {}).get(name, {})
         fixed = target.get("fixed", {})
@@ -400,26 +404,15 @@ def setup_fixture(
     return expected
 
 
-def _present(value: Any) -> bool:
-    if isinstance(value, list):
-        return any(_present(item) for item in value)
-    return value is not None
-
-
 def _case_field_expectation_errors(
-    record: Mapping[str, Any],
-    model: Mapping[str, Any],
-    expectation: Mapping[str, Any],
+    key: str, fields: set[str], expectation: Mapping[str, Any],
 ) -> list[str]:
     errors: list[str] = []
-    key = str(record.get("key") or "record")
     for path in expectation.get("present", []):
-        field = model.get("fields", {}).get(str(path), {})
-        if not _present(field_value(record, str(path), field)):
+        if str(path) not in fields:
             errors.append(f"{key}: expected model field {path} to be present")
     for path in expectation.get("absent", []):
-        field = model.get("fields", {}).get(str(path), {})
-        if _present(field_value(record, str(path), field)):
+        if str(path) in fields:
             errors.append(f"{key}: expected model field {path} to be absent")
     return errors
 
@@ -443,8 +436,20 @@ def _case_template_expectation_errors(
     return errors
 
 
+def _stage_cli(stage: str, root: Path, language: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run a stage's actual CLI in a separate process of this installation."""
+    return subprocess.run(
+        [sys.executable, "-m", f"decor2hl7.{stage}.cli",
+         "--root", str(root), "--output-language", language, *arguments],
+        check=False, capture_output=True, encoding="utf-8", errors="replace",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+
+
 @localized
 def run_fixture(
+    root: Path,
+    mapping_path: Path,
     test_dir: Path,
     out_dir: Path,
     model: Mapping[str, Any],
@@ -453,69 +458,73 @@ def run_fixture(
     *,
     output_language: str = "en",
 ) -> tuple[dict[str, Any], int]:
-    """Run an isolated fixture and write machine- and human-readable results."""
-    from ...cda.render import emit
-    from ... import validate
-    from ...bindings import build_assignments, structure_rules, target_default_values
-    from ...transforms import cda_target_name, mapping_rules
+    """Compile the fixture, run the runtime CLI, and check its actual evidence."""
+    from ...bindings import target_default_values
 
-    config_dir = test_dir / "config"
     expected = load_json(test_dir / "expected.json")
-    csv_mapping = load_json(config_dir / "csv-mapping.json")
-    codes_mapping = load_json(config_dir / "codes-mapping.json")
-    site = load_json(config_dir / "site.json")
-
-    errors = validate.verify_compiled_cda(cda)
-    errors.extend(validate.check_config(
-        model, cda, csv_mapping, cda_mapping, codes_mapping, site
-    ))
-    records: list[NormalizedRecord] = []
+    mapping_digest = json_digest(cda_mapping)
+    errors: list[str] = []
     summary = {"records": 0, "errors": 0, "warnings": 0}
-    if not errors:
-        records = ingest(test_dir / "input", model, csv_mapping, codes_mapping, site)
-        summary = validate.validate_records(records, model)
-        actual_cases = [str(record.get("key") or "") for record in records]
-        expected_cases = [str(item) for item in expected.get("cases", [])]
-        if actual_cases != expected_cases:
-            errors.append(
-                f"expected cases {expected_cases!r}, ingested {actual_cases!r}"
-            )
-
     out_dir.mkdir(parents=True, exist_ok=True)
     documents: list[str] = []
     render_warnings: dict[str, list[str]] = {}
     exercised: set[str] = set()
     assigned_targets: set[str] = set()
-    if not errors and summary["errors"] == 0:
-        for record in records:
-            key = str(record.get("key") or "record")
-            raw_expectation = expected.get("case_fields", {}).get(key, {})
-            expectation = (
-                raw_expectation if isinstance(raw_expectation, Mapping) else {}
+
+    with tempfile.TemporaryDirectory(prefix="decor2hl7-mapping-test-") as tmp:
+        runtime_root = Path(tmp)
+        deployment = runtime_root / "deployment"
+        report = runtime_root / "transformation.json"
+        compiled = _stage_cli(
+            "site", root, output_language, "compile-deployment",
+            "--output", str(deployment), "--cda-mapping", str(mapping_path),
+            "--site-config", str(test_dir / "config"),
+        )
+        if compiled.returncode:
+            errors.append(compiled.stderr.strip() or compiled.stdout.strip() or f"compile-deployment exited {compiled.returncode}")
+        elif load_json(deployment / "deployment.json")["mapping_sha256"] != mapping_digest:
+            errors.append(_msg("ui.fixture_mapping_changed_during_test"))
+        else:
+            transformed = _stage_cli(
+                "runtime", runtime_root, output_language, "transform",
+                "--input", str(test_dir / "input"), "--report", str(report),
             )
-            errors.extend(_case_field_expectation_errors(
-                record, model, expectation
-            ))
-            for path, field in model.get("fields", {}).items():
-                if _present(field_value(record, path, field)):
-                    exercised.add(path)
-            try:
-                assignments, _ = build_assignments(
-                    record, model, cda, cda_mapping, site
-                )
-                assigned_targets.update(assignments)
-                payload, warnings = emit(
-                    record, model, cda, cda_mapping, site, document_version=1
-                )
-                errors.extend(_case_template_expectation_errors(
-                    key, payload, expectation
-                ))
-                filename = f"{case_filename_key(key)}.xml"
-                (out_dir / filename).write_bytes(payload)
-                documents.append(filename)
-                render_warnings[key] = warnings
-            except ValueError as error:
-                errors.append(f"{key}: {error}")
+            if not report.is_file():
+                errors.append(transformed.stderr.strip() or transformed.stdout.strip() or f"transform exited {transformed.returncode} without a report")
+            else:
+                evidence = load_json(report)
+                summary = {key: evidence["summary"][key] for key in summary}
+                records = evidence["records"]
+                actual_cases = [row["key"] for row in records]
+                expected_cases = [str(item) for item in expected.get("cases", [])]
+                if actual_cases != expected_cases:
+                    errors.append(f"expected cases {expected_cases!r}, ingested {actual_cases!r}")
+                if transformed.returncode:
+                    errors.append(_msg("ui.fixture_runtime_failed", status=transformed.returncode))
+                if not summary["errors"] and actual_cases == expected_cases:
+                    for row in records:
+                        key = row["key"]
+                        raw_expectation = expected.get("case_fields", {}).get(key, {})
+                        expectation = raw_expectation if isinstance(raw_expectation, Mapping) else {}
+                        present_fields = set(row["present_fields"])
+                        errors.extend(_case_field_expectation_errors(key, present_fields, expectation))
+                        exercised.update(present_fields)
+                        assigned_targets.update(row.get("assigned_targets", []))
+                        if row["status"] != "emitted":
+                            errors.append(f"{key}: {row.get('error', row['status'])}")
+                            continue
+                        payload = Path(row["document"]).read_bytes()
+                        errors.extend(_case_template_expectation_errors(key, payload, expectation))
+                        filename = f"{case_filename_key(key)}.xml"
+                        (out_dir / filename).write_bytes(payload)
+                        documents.append(filename)
+                        render_warnings[key] = row["render_warnings"]
+                else:
+                    for row in records:
+                        errors.extend(
+                            f"{row['key']}: {problem.get('message', problem)}"
+                            for problem in row["validation"] if problem.get("severity") == "error"
+                        )
 
     expected_count = int(expected.get("expected_documents") or 0)
     if len(documents) != expected_count:
@@ -527,34 +536,19 @@ def run_fixture(
         errors.append(
             f"{len(missing_exercise)} mapped field(s) were not exercised by fixture input"
         )
-    selected_target_names = {
-        cda_target_name(rule)
-        for selected in cda_mapping.get("fields", {}).values()
-        for rule in mapping_rules(selected)
-    }
+    selected_target_names = _selected_target_names(cda_mapping)
     selected_target_names.update(
         str(block.get("section_target") or "")
         for block in narrative_blocks(cda_mapping)
         if block.get("section_target")
     )
-    for structure in structure_rules(cda_mapping):
-        if structure.get("target"):
-            selected_target_names.add(str(structure["target"]))
-        for branch in structure.get("branches", []):
-            if not isinstance(branch, Mapping):
-                continue
-            if branch.get("target"):
-                selected_target_names.add(cda_target_name(branch))
-            constants = branch.get("constants", {})
-            if isinstance(constants, Mapping):
-                selected_target_names.update(str(name) for name in constants)
     configured_defaults = set(target_default_values(cda, cda_mapping))
     selected_target_names.update(configured_defaults)
     unassigned_targets = sorted(
         selected_target_names - assigned_targets - configured_defaults
     )
     test_warnings = [item for values in render_warnings.values() for item in values]
-    if expected.get("cda_mapping_sha256") != json_digest(cda_mapping):
+    if expected.get("cda_mapping_sha256") != mapping_digest:
         test_warnings.append(
             "The CDA mapping changed after setup-test; this run exercised the current mapping. "
             "Rerun setup-test --force to refresh fixture provenance."
@@ -588,7 +582,7 @@ def run_fixture(
         "provenance": {
             "model_sha256": json_digest(model),
             "cda_sha256": json_digest(cda),
-            "cda_mapping_sha256": json_digest(cda_mapping),
+            "cda_mapping_sha256": mapping_digest,
             "fixture_cda_mapping_sha256": expected.get("cda_mapping_sha256"),
         },
     }

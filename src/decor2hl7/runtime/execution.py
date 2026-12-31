@@ -193,9 +193,11 @@ def _transform(
     dry_run: bool = False,
     source_snapshot: Mapping[str, Any] | None = None,
     prune_absent: bool = True,
+    details: list[dict[str, Any]] | None = None,
 ) -> tuple[list[Path], dict[str, int]]:
     from ..cda.render import emit
     from .. import data, validate
+    from ..occurrences import present
     from . import state
 
     release, transaction = runtime_bundle.release, runtime_bundle.transaction
@@ -233,6 +235,17 @@ def _transform(
     )
     for record in records:
         raw_key = str(record["key"])
+        detail: dict[str, Any] | None = None
+        if details is not None:
+            detail = {
+                "key": raw_key,
+                "present_fields": [
+                    path for path, field in model.get("fields", {}).items()
+                    if present(data.field_value(record, path, field))
+                ],
+                "validation": record.get("problems", []),
+            }
+            details.append(detail)
         stream_key = _state_key(transaction, raw_key)
         digest = state.fingerprint(record, transformation_context)
         # Invalidate an older pending representation even when the current
@@ -241,6 +254,8 @@ def _transform(
             _prune_stale_pending(out_dir, stream_key, digest, state_path)
         if any(problem.get("severity") == "error" for problem in record.get("problems", [])):
             skipped_invalid += 1
+            if detail is not None:
+                detail["status"] = "invalid"
             if not dry_run:
                 _quarantine_record(
                     root, run_id, record, stage="input-validation",
@@ -253,6 +268,8 @@ def _transform(
         )
         if disposition == "UNCHANGED":
             skipped_unchanged += 1
+            if detail is not None:
+                detail["status"] = "unchanged"
             continue
         if dry_run:
             emitted.append(Path(f"{_safe_document_key(raw_key)}-v{document_version}.xml"))
@@ -276,18 +293,24 @@ def _transform(
             "previous_document": previous if disposition == "CHANGED" else None,
         }
         if _reuse_pending_document(xml_path, artifact):
+            if detail is not None:
+                detail.update(status="reused", document=str(xml_path))
             emitted.append(xml_path)
             continue
+        assigned_targets: set[str] | None = set() if detail is not None else None
         try:
             payload, render_problems = emit(
-                record, model, cda, {}, site,
+                record, site,
                 document_version=document_version,
                 previous_document=previous if disposition == "CHANGED" else None,
                 binding_plan=template.bindings,
                 tree_plan=template.tree,
                 narrative_plan=template.narratives,
+                assigned_targets=assigned_targets,
             )
         except ValueError as error:
+            if detail is not None:
+                detail.update(status="invalid", error=str(error), assigned_targets=sorted(assigned_targets or ()))
             skipped_invalid += 1
             quarantined += 1
             _quarantine_record(
@@ -304,6 +327,10 @@ def _transform(
             "validation": record.get("problems", []),
             "render_warnings": render_problems,
         })
+        if detail is not None:
+            detail.update(status="emitted", document=str(xml_path),
+                          assigned_targets=sorted(assigned_targets or ()),
+                          render_warnings=render_problems)
         emitted.append(xml_path)
     return emitted, {
         **validation,
@@ -331,15 +358,24 @@ def transform_documents(
     root: Path, *, input_override: str | Path | None = None,
     deployment_override: str | Path | None = None,
     site_config_override: str | Path | None = None,
+    report_path: str | Path | None = None,
 ) -> int:
     from . import state
 
     runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    report = explicit_path(report_path) if report_path is not None else None
+    details: list[dict[str, Any]] | None = [] if report is not None else None
+    if report is not None:
+        outside_deployment(report, runtime_bundle.directory)
+        if report.exists():
+            raise ValueError(_msg("ui.transform_report_exists", path=report))
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="transform")
         try:
-            emitted, summary = _transform(root, runtime_bundle, input_override, run_id=run_id)
+            emitted, summary = _transform(root, runtime_bundle, input_override, run_id=run_id, details=details)
+            if report is not None:
+                write_json(report, {"summary": summary, "records": details})
             threshold = _failure_threshold(runtime_bundle.site)
             ok = int(summary["invalid"]) <= threshold
             state.finish_run(

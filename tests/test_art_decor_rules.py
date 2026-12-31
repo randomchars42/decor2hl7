@@ -11,7 +11,7 @@ from decor2hl7.specification.compile.art_decor import (
     require_supported_constructs,
 )
 from decor2hl7.specification.compile.cda import compile_cda, select_template
-from decor2hl7.cda import render as cda
+from tests.render_helpers import emit
 from decor2hl7.cda.render import _validate_compiled_value
 from decor2hl7.cda.semantics import required_value_set_ids
 from decor2hl7.specification.mapping.structural import members_for_target
@@ -110,7 +110,7 @@ class ArtDecorRuleInventoryTests(unittest.TestCase):
                 ["element", "include"],
             )
 
-            payload, _ = cda.emit(
+            payload, _ = emit(
                 {"key": "one", "values": {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {"missing_required": "NI"}},
             )

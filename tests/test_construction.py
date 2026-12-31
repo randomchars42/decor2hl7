@@ -9,10 +9,11 @@ from unittest.mock import patch
 
 from decor2hl7 import data, validate
 from decor2hl7.bindings import (
-    build_assignments, compile_bindings, execute_bindings, target_default_values,
+    compile_bindings, execute_bindings, target_default_values,
 )
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.cda import compile_cda
+from tests.render_helpers import build_assignments, emit
 from decor2hl7.cda import render as cda
 from decor2hl7.cda.datatypes import value_representation
 from decor2hl7.specification.mapping.reports import (
@@ -212,7 +213,7 @@ class ConstructionTests(unittest.TestCase):
                     "targets": ["Doc.value"], "target": "Doc.value"}]}],
         }
         complete_fixture_value_targets(compiled)
-        payload, problems = cda.emit({"key": "1", "values": {"foo": "hello"}}, {"fields": {"foo": {}}}, compiled,
+        payload, problems = emit({"key": "1", "values": {"foo": "hello"}}, {"fields": {"foo": {}}}, compiled,
                                      {"fields": {"foo": "Doc.value"}}, {"null_flavor": {"missing_required": "NI"}})
         root = ET.fromstring(payload)
         self.assertEqual(root[0].text, "hello")
@@ -251,7 +252,7 @@ class ConstructionTests(unittest.TestCase):
             "set_id": {"root": "1.2.3", "extension": "CASE"},
             "version": 1,
         }
-        payload, problems = cda.emit(
+        payload, problems = emit(
             {"key": "CASE", "values": {}}, {"fields": {}}, compiled,
             {"fields": {}},
             {"identifiers": {"document_root": "1.2.3"}, "cda": {}},
@@ -280,7 +281,7 @@ class ConstructionTests(unittest.TestCase):
         )
 
         with self.assertRaisesRegex(ValueError, "direct predecessor"):
-            cda.emit(
+            emit(
                 {"key": "CASE", "values": {}}, {"fields": {}}, compiled,
                 {"fields": {}},
                 {"identifiers": {"document_root": "1.2.3"}, "cda": {}},
@@ -509,14 +510,14 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
         admission = "2026-09-09T10:15:00+02:00"
-        empty, problems = cda.emit(
+        empty, problems = emit(
             {"key": "P1", "values": {"encounter.admission": admission}},
             model, compiled, mapping, {},
         )
         self.assertEqual(problems, [])
         self.assertIsNone(ET.fromstring(empty).find("{urn:hl7-org:v3}component"))
 
-        payload, problems = cda.emit(
+        payload, problems = emit(
             {"key": "P1", "values": {
                 "encounter.admission": admission, "allergy.agent": "Penicillin",
             }},
@@ -539,7 +540,7 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual(onset.get("nullFlavor"), "UNK")
 
         with self.assertRaisesRegex(ValueError, "mandatory CDA element"):
-            cda.emit(
+            emit(
                 {"key": "P1", "values": {"allergy.agent": "Penicillin"}},
                 model, compiled, mapping, {},
             )
@@ -708,7 +709,7 @@ class ConstructionTests(unittest.TestCase):
             mapping,
         )
         self.assertEqual(errors, [])
-        payload, problems = cda.emit(
+        payload, problems = emit(
             record, model, compiled, mapping,
             {"null_flavor": {"missing_required": "UNK"}},
         )
@@ -762,13 +763,13 @@ class ConstructionTests(unittest.TestCase):
             },
         }
         site = {"cda": {"fallback_if_active": site_fallbacks}}
-        payload, problems = cda.emit(record, model, compiled, site_mapping, site)
+        payload, problems = emit(record, model, compiled, site_mapping, site)
         self.assertEqual(problems, [])
         observations = list(ET.fromstring(payload))
         self.assertEqual([node.get("moodCode") for node in observations], ["EVN", "EVN"])
         self.assertEqual([node[3].get("code") for node in observations], ["active", "active"])
 
-        payload, problems = cda.emit(
+        payload, problems = emit(
             {"key": "P1", "values": {}, "instances": {}},
             model, compiled, site_mapping, site,
         )
@@ -996,7 +997,7 @@ class ConstructionTests(unittest.TestCase):
             (document(complex_required), "required complex CDA element"),
         ):
             with self.assertRaisesRegex(ValueError, message):
-                cda.emit(
+                emit(
                     {"key": "1", "values": {}}, {"fields": {}}, compiled,
                     mapping, {},
                 )
@@ -1152,25 +1153,25 @@ class ConstructionTests(unittest.TestCase):
         bindings = compile_bindings(model, compiled, mapping)
         tree = cda.compile_tree(compiled)
         # The same rendering algorithm serves single-record and prepared calls.
-        expected = cda.emit(record, model, compiled, mapping, site)
+        expected = emit(record, model, compiled, mapping, site)
         with (
             patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError),
             patch("decor2hl7.cda.render._ordered_children", side_effect=AssertionError),
             patch("decor2hl7.cda.render.parse_location", side_effect=AssertionError),
             patch("decor2hl7.cda.render._qname", side_effect=AssertionError),
         ):
-            payload, problems = cda.emit(
+            payload, problems = emit(
                 record, model, compiled, mapping, site,
                 binding_plan=bindings, tree_plan=tree,
             )
             self.assertEqual((payload, problems), expected)
-            empty, empty_problems = cda.emit(
+            empty, empty_problems = emit(
                 {"key": "P2", "values": {}, "instances": {}},
                 model, compiled, mapping, site, binding_plan=bindings, tree_plan=tree,
             )
             self.assertEqual(list(ET.fromstring(empty)), [])
             self.assertEqual(empty_problems, [])
-            self.assertEqual(cda.emit(
+            self.assertEqual(emit(
                 record, model, compiled, mapping, site,
                 binding_plan=bindings, tree_plan=tree,
             ), expected)
@@ -1201,7 +1202,7 @@ class ConstructionTests(unittest.TestCase):
             forbidden = [t for t in compiled["targets"].values() if t.get("element_id") == "forbidden"][0]
             self.assertTrue(forbidden["prohibited"])
             self.assertFalse(forbidden["renderable"])
-            payload, problems = cda.emit({"key": "1", "values": {}}, {"fields": {}}, compiled, {"fields": {}}, {"null_flavor": {"missing_required": "NI"}})
+            payload, problems = emit({"key": "1", "values": {}}, {"fields": {}}, compiled, {"fields": {}}, {"null_flavor": {"missing_required": "NI"}})
             root = ET.fromstring(payload)
             self.assertEqual(root[0].text, "Fixed title")
             self.assertEqual(len(root), 1)
@@ -1228,8 +1229,8 @@ class ConstructionTests(unittest.TestCase):
         mapping = {"fields": {"patient": "PatientIdentifier.id"}}
         record = {"key": "P1", "values": {"patient": "123"}, "instances": {}}
         with self.assertRaisesRegex(ValueError, "no fixed/configured root"):
-            cda.emit(record, model, compiled, mapping, {"identifiers": {}, "null_flavor": {}})
-        payload, _ = cda.emit(
+            emit(record, model, compiled, mapping, {"identifiers": {}, "null_flavor": {}})
+        payload, _ = emit(
             record, model, compiled, mapping,
             {"identifiers": {"patient_root": "1.2.3"}, "null_flavor": {}},
         )
@@ -1244,7 +1245,7 @@ class ConstructionTests(unittest.TestCase):
             "codes": [], "fixed": {}, "targets": [], "children": [],
         }]}
         with self.assertRaisesRegex(ValueError, "required CDA attribute"):
-            cda.emit(
+            emit(
                 {"key": "x", "values": {}, "instances": {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {}},
             )
@@ -1471,7 +1472,7 @@ class ConstructionTests(unittest.TestCase):
             "rank": {"target": "Rank.value", "transform": {"type": "ordinal", "map": {"Rankin 2": 2}}},
         }}
         record = {"key": "P1", "values": {"iso": {"canonical": "unknown"}, "rank": {"canonical": "Rankin 2"}}, "instances": {}}
-        payload, _ = cda.emit(record, model, compiled, mapping_cfg, {"null_flavor": {}})
+        payload, _ = emit(record, model, compiled, mapping_cfg, {"null_flavor": {}})
         xml = ET.fromstring(payload)
         procedure = list(xml)[0]
         self.assertEqual(procedure.get("negationInd"), "false")
@@ -1539,7 +1540,7 @@ class ConstructionTests(unittest.TestCase):
                     ]}},
                 ]
             }}
-            payload, _ = cda.emit(record, model, compiled, {"fields": {"outer.inner.value": target_name}}, {"null_flavor": {}})
+            payload, _ = emit(record, model, compiled, {"fields": {"outer.inner.value": target_name}}, {"null_flavor": {}})
             root = ET.fromstring(payload)
             ns = {"h": "urn:hl7-org:v3"}
             components = root.findall("h:component", ns)

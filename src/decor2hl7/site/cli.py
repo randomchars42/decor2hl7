@@ -45,3 +45,7 @@ COMMANDS = (
 
 def main(argv: Sequence[str] | None = None) -> int:
     return run_cli("decor2hl7-site", COMMANDS, argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

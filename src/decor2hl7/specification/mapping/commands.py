@@ -315,7 +315,7 @@ def cmd_test_cda_mapping(args: argparse.Namespace) -> int:
     require_path(test_dir / "expected.json", "run `decor2hl7 setup-test` first")
     out_dir = explicit_path(args.out) if args.out else test_dir / "out"
     result, status = run_fixture(
-        test_dir, out_dir, model, cda, cda_mapping,
+        root, mapping_path, test_dir, out_dir, model, cda, cda_mapping,
         output_language=args.output_language,
     )
     print(json.dumps({

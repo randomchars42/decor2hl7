@@ -1,4 +1,8 @@
 {
+  "ui.fixture_mapping_changed_during_test": "Geprüftes mapping wurde während der Testkompilierung geändert; Test erneut ausführen",
+  "ui.fixture_runtime_failed": "Laufzeittransformation fehlgeschlagen (Exit-Status {status})",
+  "ui.transform_report_exists": "Transformationsbericht existiert bereits: {path}",
+  "cli.transform_report_help": "Neuer JSON-Bericht mit Transformationsnachweisen pro Datensatz",
   "ui.deployment_field_bindings": "Vorbereitete CDA-Feldbindungen:",
   "ui.deployment_structure_bindings": "Vorbereitete CDA-Strukturbindungen:",
   "cli.runtime_site_config_help": "Lokale site-JSON-Datei nur mit Verbindungseinstellungen",
@@ -287,7 +291,7 @@
   "markdown.this_is_the_working_report_for_completing_cda": "Dies ist der Arbeitsbericht zum Vervollständigen von `cda-mapping.json`. Er zeigt den ausgewählten target,\nwarum er ausgewählt wurde, und die stärksten Alternativen. Die vollständige Provenienz steht in\n`cda-mapping-details.md`.",
   "markdown.this_report_is_exhaustive_the_status_gutter_is": "Dieser Bericht ist vollständig. Die Statusspalte ist die erste Spalte jeder leaf-Zeile; Hierarchieäste bleiben visuell unabhängig vom Status.",
   "markdown.this_section_records": "Dieser Abschnitt dokumentiert **",
-  "markdown.this_test_uses_the_production_ingestion_normalization_validation": "Dieser Test verwendet den produktiven Code für ingestion, normalization, validation, binding und CDA rendering.",
+  "markdown.this_test_uses_the_production_ingestion_normalization_validation": "Dieser Test kompiliert ein temporäres Deployment und ruft die runtime CLI für die produktive ingestion, normalization, validation, binding und CDA rendering auf.",
   "markdown.transaction": "Transaction:",
   "markdown.unavailable_cda_editor_prototypes": "## Nicht verfügbare CDA editor prototypes",
   "markdown.unresolved_cda_template_references": "## Ungeklärte CDA template references",

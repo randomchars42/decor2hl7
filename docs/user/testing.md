@@ -132,7 +132,11 @@ Expect `PASS` in `test/mapping/out/results.md`. In `results.json`, examine
 complete diagnostics. Compare actual values and occurrence placement in the XML
 with the source CSVs; presence expectations alone do not check every value.
 
-The fixture uses its own CSV mappings and site values. To verify your site's
+The mapping test compiles the fixture into a disposable deployment and invokes
+the runtime CLI without sending or touching production state. It retains only
+the fixture XML and results. The separate compilation above keeps validator
+assets available for the independent conformance gate. The fixture uses its
+own CSV mappings and site values. To verify your site's
 configuration, continue with level 2. Generated input from `setup-test` without
 `--scenario` is useful for smoke testing but may conflict with mutually exclusive
 clinical branches.

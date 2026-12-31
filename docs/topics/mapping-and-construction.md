@@ -129,33 +129,31 @@ The following are field-assignment modes under `fields`, not entries in
 `bindings.compile_bindings()` resolves the reviewed scalar targets, presence
 eligibility, explicit repeat alignment, structural sources, discriminator
 targets and depths, target defaults and required-value policy in memory. An
-admitted configuration is prepared once per transforming run. The prepared
+admitted configuration is prepared at deployment compilation. The prepared
 plan holds read-only configuration references and no clinical record data.
 `execute_bindings()` applies the existing transforms, sparse occurrence
 alignment, structural composition, conditional/fallback rules and quantity
-expansion independently to each record. The single-record convenience entry
-point delegates to that same executor.
+expansion independently to each record. The runtime restores and executes the serialized plan.
 
 Preparation does not infer a new mapping, select a clinical alternative, change
 the approved transforms, or alter `cda.json` or `cda-mapping.json`. Static
 configuration checks remain required before production execution. Physical
 tree rendering uses a separate in-memory tree plan (see
 [`cda-compilation-and-validation.md`](cda-compilation-and-validation.md)),
-and narrative preparation resolves presentation rules once per run.
+and narrative preparation resolves presentation rules during compilation.
 
 ## Narrative presentation
 
 `cda.narrative.compile_narratives()` prepares section ownership, titles,
 source labels, source-to-section occurrence projections, structure-source
-metadata and the document language once per transforming run. It also indexes
+metadata and the document language at deployment compilation. It also indexes
 the compiled entry-reference relationships by their exact physical owner
 locations. The plan holds read-only configuration references and no patient
 values. The existing presentation functions select and format contributions,
 choose coalesce winners, preserve sparse occurrence identity, and generate
 record/version-local fragment IDs for each actual record. This introduces no
 new narrative syntax. Site deployment compilation persists the prepared plan
-with references to the dataset field definitions and CDA model; direct
-single-record calls use the same preparation and execution functions.
+with references to the dataset field definitions and CDA model; unit tests can prepare and execute plans directly.
 
 Every present executable field mapping is also presented in the narrative of
 its owning CDA section. Direct mappings to the section text remain paragraphs;
@@ -240,8 +238,8 @@ the current proposal. Reviewed target names are never migrated automatically;
 a renamed or removed target requires an explicit reviewed mapping change.
 Structure type names are neither aliased nor translated. `mapping-lock.json`
 pins the exact release, transaction, model and CDA identity and records the
-mapping digest at creation as informational provenance. Runtime enforces the
-same lock admission as mapping checks.
+mapping digest at creation as informational provenance. Site compilation enforces the same lock admission as mapping checks; runtime
+checks the deployment manifest instead.
 The bundle's `cda-mapping.md` is a strictly unresolved work queue; resolved
 structured mappings, narrative-only decisions, and intentional nulls are
 retained in the other reports instead of appearing as open decision cards.

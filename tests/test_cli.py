@@ -514,9 +514,19 @@ class CliTests(unittest.TestCase):
             self.assertTrue((fixture / "config" / "site.json").exists())
             self.assertTrue((fixture / "expected.json").exists())
             external_out = root / "review-results"
-            self.assertEqual(main([
-                "--root", str(root), "test-cda-mapping", "--out", str(external_out)
-            ]), 0)
+            from decor2hl7.specification.mapping.fixtures import _stage_cli
+            with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
+                self.assertEqual(main([
+                    "--root", str(root), "test-cda-mapping", "--out", str(external_out)
+                ]), 0)
+            calls = [call.args for call in cli.call_args_list]
+            self.assertEqual([call[0] for call in calls], ["site", "runtime"])
+            self.assertEqual(calls[0][3], "compile-deployment")
+            self.assertEqual(calls[1][3], "transform")
+            isolated = calls[1][1]
+            self.assertNotEqual(isolated, root)
+            self.assertFalse(isolated.exists(), "temporary deployment/state must be deleted")
+            self.assertNotIn("--send", calls[1])
             self.assertTrue((external_out / "test-1.xml").exists())
             self.assertEqual(load_json(external_out / "results.json")["status"], "PASS")
             self.assertFalse((root / "out" / RELEASES[0]["key"] / TRANSACTIONS[0]["key"]).exists())
@@ -572,6 +582,39 @@ class CliTests(unittest.TestCase):
                 authored["documents"], ["case-a.xml", "case-b.xml"]
             )
             self.assertEqual(authored["scenario"]["name"], "two-authored-cases")
+            self.assertEqual(authored["coverage"]["assigned_targets"], 1)
+            self.assertEqual(authored["coverage"]["exercised_fields"], 1)
+            # Authored field expectations are evaluated using runtime evidence,
+            # even if a different field could satisfy the CDA structure.
+            expected["case_fields"]["CASE-B"]["absent"] = ["case.note"]
+            write_json(fixture / "expected.json", expected)
+            self.assertEqual(main([
+                "--root", str(root), "test-cda-mapping", "--out", str(authored_out)
+            ]), 1)
+            self.assertIn("CASE-B: expected model field case.note to be absent",
+                          load_json(authored_out / "results.json")["configuration_errors"])
+            csv_path = fixture / "input/cases.csv"
+            valid_csv = csv_path.read_text(encoding="utf-8")
+            csv_path.write_text(valid_csv + "EXTRA,too,many,columns\n", encoding="utf-8")
+            with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
+                self.assertEqual(main([
+                    "--root", str(root), "test-cda-mapping", "--out", str(root / "bad-input-results")
+                ]), 1)
+            self.assertEqual([call.args[0] for call in cli.call_args_list], ["site", "runtime"])
+            self.assertEqual(load_json(root / "bad-input-results/results.json")["documents"], [])
+            csv_path.write_text(valid_csv, encoding="utf-8")
+            # Compilation, not an alternative test-only renderer, rejects a bad lock.
+            lock_path = transaction_mapping_dir(root) / "mapping-lock.json"
+            write_json(lock_path, {**load_json(lock_path), "model_sha256": "wrong"})
+            with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
+                self.assertEqual(main([
+                    "--root", str(root), "test-cda-mapping", "--out", str(root / "failed-results")
+                ]), 1)
+            self.assertEqual([call.args[0] for call in cli.call_args_list], ["site"])
+            failed = load_json(root / "failed-results/results.json")
+            self.assertEqual(failed["documents"], [])
+            self.assertIn("model_sha256", " ".join(failed["configuration_errors"]))
+            self.assertEqual(list((root / "state").iterdir()), [])
 
     def test_check_cda_mapping_reports_site_requirement_as_note(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

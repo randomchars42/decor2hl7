@@ -15,8 +15,8 @@ source data
         -> future target model + mapping    -> future output
 ```
 
-ART-DECOR is a setup-time concern. Runtime consumes compiled stable models and
-reviewed configuration; it does not access ART-DECOR XML or services.
+ART-DECOR is a setup-time concern. Runtime consumes the checked compiled
+deployment and local connection settings; it does not access ART-DECOR XML or services.
 
 The implementation is procedural, typed and unit-testable. The combined CLI
 and the three stage entry points use the same commands. Clinical and structural semantics are explicit rules, never silent
@@ -79,7 +79,7 @@ lineage state. Runtime does not perform specification discovery or compilation.
 It restores static binding relationships, physical tree construction and
 narrative rules from the deployment without recompilation. It must never
 import the specification or site workflow packages. Setup-only integration
-verification should use the runtime CLI in isolated workspaces.
+verification uses the runtime CLI in isolated workspaces.
 
 ## Workspace boundary
 

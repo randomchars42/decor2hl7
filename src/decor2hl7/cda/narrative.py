@@ -639,21 +639,6 @@ def execute_narratives(
     return title_values, narrative_values
 
 
-def build_section_narratives(
-    record: Mapping[str, Any],
-    model: Mapping[str, Any],
-    cda: Mapping[str, Any],
-    mapping: Mapping[str, Any],
-    assignments: Mapping[str, Any],
-    explicit_names: set[str],
-    site: Mapping[str, Any],
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Prepare and execute the same narrative rules for a single record."""
-    return execute_narratives(
-        record, compile_narratives(model, cda, mapping, site), assignments, explicit_names,
-    )
-
-
 def _narrative_scalars(value: Any) -> list[str]:
     if isinstance(value, list):
         return [item for nested in value for item in _narrative_scalars(nested)]
