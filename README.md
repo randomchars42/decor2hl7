@@ -145,6 +145,9 @@ decor2hl7 propose-input --input /data/clinical-export
 decor2hl7 init-site-config
 decor2hl7 check-input --input /data/clinical-export
 
+# Compile the reviewed site into a new deployment directory
+decor2hl7 compile-deployment --output /data/deployment-2026.1.2
+
 # Isolated mapping verification with matching packaged cases
 decor2hl7 setup-test --scenario valid-reference-cases
 decor2hl7 test-cda-mapping
@@ -165,7 +168,12 @@ decor2hl7 status
 
 Runtime prepares static CDA assignments, physical tree construction and
 narrative rules once per transforming run and reuses them for the individual
-records. This does not change the workspace artifact formats or commands.
+records. The site-owned `compile-deployment` command now also persists
+these plans with the existing constraints, input/code mappings and active SQL,
+in a checksummed directory without database or transport connection settings.
+It does not run queries or change existing runtime commands; the runtime
+switch to these artifacts is a subsequent phase. See
+[Compile a deployment](docs/topics/input-runtime-and-delivery.md#compile-a-deployment).
 
 `check-deployment` checks the compiled and reviewed artifacts and any configured
 source connection. Use `decor2hl7 check` where the fetched ART-DECOR cache is

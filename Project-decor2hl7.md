@@ -64,8 +64,10 @@ owns extraction SQL,
 filenames, joins, CSV columns, parsing, local code and unit aliases, occurrence
 keys, identifiers, timezone, and other deployment policy.
 
-Its products live under `site/`. They may not modify the reviewed portable
-target mapping.
+Its reviewed inputs live under `site/`. They may not modify the reviewed portable
+target mapping. The site-owned `compile-deployment` command publishes a new
+checksummed deployment directory containing prepared plans, the compiled
+constraints, reviewed input policy and SQL, without connection credentials.
 
 ### Runtime and operation
 
@@ -75,8 +77,8 @@ snapshot without clinical normalization. The common runtime then ingests,
 normalizes, validates, maps, renders, delivers, and commits SQLite change and
 lineage state. Runtime does not perform specification discovery or compilation.
 It prepares static binding relationships, physical tree construction and
-narrative rules once per run. The deployment boundary should progressively
-move that preparation into site setup; the runtime must never
+narrative rules once per run. Site setup can persist these plans; runtime will
+switch to the checked deployment products in the next phase. It must never
 import the specification or site workflow packages. Setup-only integration
 verification should use the runtime CLI in isolated workspaces.
 

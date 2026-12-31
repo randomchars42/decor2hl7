@@ -175,5 +175,7 @@ Rendering keeps the same ElementTree traversal and per-occurrence checks.
 Assignments determine activation, repeat counts, choice selection and
 conditional values; the prepared metadata never activates a branch itself.
 Required-value completion and assertions still evaluate each actual document.
-The tree plan is not a serialized CDA template or a new format. Single-record
-callers prepare it through the same entry point.
+The site compiler persists the tree plan as part of the executable JSON template
+with references to the original physical model, preserving the existing constraint
+representation. Single-record callers prepare it through the same entry point.
+The existing runtime CLI has not switched to this persisted representation.
