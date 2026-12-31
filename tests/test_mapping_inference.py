@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Mapping, Sequence, Iterable, Mapping
 
-from decor2hl7 import validate
+from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
 from decor2hl7.bindings import validate_structures
 from decor2hl7.specification.mapping import analysis as mapping_compiler

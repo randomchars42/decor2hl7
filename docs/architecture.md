@@ -3,8 +3,9 @@
 ## Main boundary
 
 ART-DECOR acquisition and parsing end at generated models. The transformation
-pipeline uses compiled rules and assertions. The separate `validate-cda`
-command executes XSD and Schematron with the pinned validation assets.
+pipeline executes compiled construction rules. The specification CLI separately
+validates normalized datasets and generated CDA, including assertions, XSD and
+Schematron.
 
 ```text
 selection
@@ -15,7 +16,7 @@ selection
                   -> reviewed mapping bundle
 
 external CSV snapshot + site configuration
-   -> ingest -> normalize -> validate -> bind -> render -> transport -> state
+   -> ingest -> normalize -> bind -> render -> transport -> state
 
 optional ODBC or SQLite source
    -> bounded extraction -> atomic CSV snapshot -> the same runtime pipeline
@@ -45,6 +46,9 @@ src/decor2hl7/
 │   ├── build.py              build orchestration and compiled-to-source parity
 │   ├── compile/              dataset, CDA and mapping-evidence inputs
 │   ├── conformance.py        extract pinned packages and generate validators
+│   ├── validation.py         model, mapping, record and compiled CDA validation
+│   ├── cda_validation.py     execute pinned XSD and compiled Schematron
+│   ├── validation_commands.py independent validation of runtime output
 │   ├── mapping/              proposal, audit, portable mapping and fixture commands
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
@@ -63,7 +67,6 @@ src/decor2hl7/
 │   ├── state.py              SQLite lineage, runs and locking
 │   └── transport.py          bounded delivery adapters
 ├── cda/                     compiled target types, binding rules and rendering
-│   └── conformance.py        execution of pinned XSD and compiled Schematron
 ├── contracts.py              checked artifact and normalized record shapes
 ├── artifact_config.py        shared mapping and site path resolution
 ├── deployment.py             checked compiled deployment contract
@@ -72,7 +75,7 @@ src/decor2hl7/
 ├── source_config.py          ODBC configuration contract
 ├── transport_config.py       delivery configuration contract
 ├── data.py, csv_input.py     target-neutral ingestion and CSV parsing
-├── validate.py               compiled configuration and record validation
+├── site_checks.py            shared site/input configuration checks
 ├── workspace.py              selection and workspace paths
 ├── i18n.py, locales/         packaged English and German message catalogs
 └── integration_testing.py    cross-stage synthetic workspace assembly
@@ -164,19 +167,19 @@ ODBC or SQLite source (optional)
 INPUT/
   -> data.ingest
   -> target-neutral normalized records
-  -> validate records against compiled constraints
   -> state fingerprints relevant semantics and selects the next version
   -> bindings execute the restored binding plan
   -> cda.render executes the restored tree and narrative plans
-  -> assertions evaluate the complete tree
   -> transport optionally publishes or sends the document
   -> SQLite commits delivery state and CDA lineage
 ```
 
 Mapping verification invokes the site compilation and runtime transformation
 CLIs in separate processes with a disposable deployment and operational root.
-Its reports check the runtime's actual evidence and emitted XML; no production
-state or transport is used.
+The specification CLI validates the actual normalized records, assignments
+and assertion contexts in the runtime's explicit report. Independent XSD and
+Schematron validation reads generated XML and the selected specification. No
+production state or transport is used.
 
 See
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md).
@@ -226,7 +229,8 @@ Output localization is a presentation boundary. The selected output language
 is threaded into Markdown renderers and CLI presentation; semantic JSON,
 mapping locks, runtime fingerprints, and CDA narrative language do not depend
 on it. Source verification and endpoint parity live under `specification/`.
-Site and runtime use the checked compiled contracts and shared validators.
+Site and runtime use checked artifact contracts and shared conversion code.
+Formal model, record and CDA validation belongs to the specification workflow.
 Mapping verification invokes the site and runtime CLIs rather than imports
 of their implementation.
 The combined CLI and the integration-test assembler compose stages when a
@@ -241,7 +245,7 @@ not goals. ElementTree remains the single XML construction mechanism. The
 target-neutral dataset remains independent of the CDA template.
 
 The site-owned `compile-deployment --output PATH` command admits the exact
-reviewed mapping and its lock, validates the configuration, and prepares
+reviewed mapping and its lock, checks the site configuration, and prepares
 three execution plans:
 
 - `bindings.compile_bindings()` resolves static assignment targets, repeat
@@ -260,21 +264,23 @@ The executable JSON template references the compiled dataset fields, CDA targets
 and physical node locations. A manifest pins release/transaction identity,
 the actual reviewed mapping digest and checksums of the complete product set.
 No duplicate constraint schema or renderer is introduced. The directory
-contains active SQL files and non-connection site policy, and can carry the
-generated conformance validator and pinned packages.
+contains active SQL files and non-connection site policy. Generated conformance
+validators and pinned packages stay in the specification workspace.
 
 `deployment.load_deployment()` checks the manifest and restores plans without
 running their compilers. The renderer requires all three prepared plans; it
 has no implicit preparation path. Unit tests can prepare plans directly using
-the same compilation and execution functions. Extraction, per-record validation,
+the same compilation and execution functions. Extraction, normalization,
 rendering, quarantine, delivery, fingerprints and committed lineage share one
-runtime implementation. Explicit conformance validation uses packaged assets,
-with reports outside the deployment.
+runtime implementation. Formal checks are external to runtime;
+`decor2hl7-spec validate-cda` uses specification-side assets.
 
 `test-cda-mapping` uses the normal site CLI to compile the test configuration
 and reviewed mapping, then runs the runtime CLI in a temporary root. The
 optional `transform --report PATH` records actual field presence, binding
-assignments, validation and render outcomes. The specification workflow checks
+assignments, normalized records, compiled-node to XML context correspondence,
+and render outcomes. `validate-transformation` checks this evidence independently.
+The specification workflow checks
 scenario expectations and coverage from this report and copies the emitted
 XML into the fixture results directory. The disposable deployment and state
 are removed, and no receiver or production state is used. Site input checks

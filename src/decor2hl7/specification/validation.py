@@ -5,15 +5,14 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Mapping
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import xml.etree.ElementTree as ET
 
-from .contracts import NormalizedRecord, ReviewedBundle
-from .domain import accepted_values, admitted_logical_values
-from .i18n import Translator, message as _msg
+from ..contracts import NormalizedRecord, ReviewedBundle
+from ..domain import accepted_values, admitted_logical_values
+from ..i18n import Translator, message as _msg
 
 from .assertions import evaluate as evaluate_assertion
-from .bindings import (
+from ..bindings import (
     required_construction_gaps,
     for_each_target_positions,
     covered_shared_claims,
@@ -25,170 +24,25 @@ from .bindings import (
     validate_structures,
     validate_target_defaults,
 )
-from .data import field_required_in_scope, mapping_locator
-from .source_config import ODBC_LOGIN_FIELDS, odbc_config_error
+from ..data import field_required_in_scope, mapping_locator
+from ..occurrences import present, value_at
+from ..site_checks import check_site, input_mapping_errors, model_mapping_errors
 from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
 )
-from .cda.semantics import (
+from ..cda.semantics import (
     identifier_root_for_target,
     transformed_compatibility, valid_oid,
 )
-from .transforms import mapping_rules, validate_transform
-from .cda.model import ValueRepresentationKind
-from .cda.narrative import validate_narratives
-from .cda.terminology import (
+from ..transforms import mapping_rules, validate_transform
+from ..cda.model import ValueRepresentationKind
+from ..cda.narrative import validate_narratives
+from ..cda.terminology import (
     finite_mapping_binding_errors,
     coded_fallback_rule_errors,
     reviewed_coded_map_rule_errors,
 )
-
-
-def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) -> list[str]:
-    errors: list[str] = []
-    if "transport" in site:
-        from .transport_config import configuration_error
-        error = configuration_error(site, require_destination=False)
-        if error:
-            errors.append(error)
-    timezone = str(site.get("timezone") or "")
-    if timezone:
-        try:
-            ZoneInfo(timezone)
-        except ZoneInfoNotFoundError:
-            errors.append(f"site: unknown timezone {timezone!r}")
-    identifiers = site.get("identifiers", {})
-    if isinstance(identifiers, Mapping):
-        for key in ("document_root", "patient_root", "encounter_root"):
-            value = identifiers.get(key)
-            if value not in (None, "") and not valid_oid(value):
-                errors.append(f"site: identifiers.{key} is not a valid OID: {value!r}")
-        roots = identifiers.get("roots", {})
-        if roots is not None and not isinstance(roots, Mapping):
-            errors.append("site: identifiers.roots must be an object")
-        elif isinstance(roots, Mapping):
-            for name, value in roots.items():
-                if not valid_oid(value):
-                    errors.append(f"site: identifiers.roots[{name!r}] is not a valid OID: {value!r}")
-    organization = site.get("organization", {})
-    if isinstance(organization, Mapping) and organization.get("oid") not in (None, ""):
-        if not valid_oid(organization.get("oid")):
-            errors.append(f"site: organization.oid is not a valid OID: {organization.get('oid')!r}")
-    input_cfg = site.get("input", {})
-    if isinstance(input_cfg, Mapping):
-        unit_aliases = input_cfg.get("unit_aliases", {})
-        if unit_aliases is not None and not isinstance(unit_aliases, Mapping):
-            errors.append("site: input.unit_aliases must be an object")
-        elif isinstance(unit_aliases, Mapping):
-            for source, target in unit_aliases.items():
-                if not str(source).strip() or not str(target).strip():
-                    errors.append(
-                        "site: input.unit_aliases must map non-empty unit "
-                        "spellings to non-empty UCUM units"
-                    )
-        sources = input_cfg.get("sources", {})
-        if sources is not None and not isinstance(sources, Mapping):
-            errors.append("site: input.sources must be an object")
-        elif isinstance(sources, Mapping):
-            for name, spec in sources.items():
-                if isinstance(spec, Mapping):
-                    cardinality = str(spec.get("cardinality") or "1:1")
-                    if cardinality not in {"1:1", "1:n"}:
-                        errors.append(f"site: input.sources.{name}.cardinality must be 1:1 or 1:n")
-                    occurrence_keys = spec.get("occurrence_keys", {})
-                    if occurrence_keys is not None and not isinstance(occurrence_keys, Mapping):
-                        errors.append(f"site: input.sources.{name}.occurrence_keys must be an object")
-                    elif isinstance(occurrence_keys, Mapping):
-                        for repeat, column in occurrence_keys.items():
-                            if not str(repeat).strip() or not str(column).strip():
-                                errors.append(f"site: input.sources.{name}.occurrence_keys must map non-empty repeat paths to columns")
-                    order_by = spec.get("order_by", [])
-                    if not isinstance(order_by, list) or not all(
-                        isinstance(column, str) and column.strip()
-                        for column in order_by
-                    ):
-                        errors.append(
-                            f"site: input.sources.{name}.order_by must be a list of non-empty column names"
-                        )
-    source_cfg = site.get("source", {})
-    if source_cfg is not None and not isinstance(source_cfg, Mapping):
-        errors.append("site: source must be an object")
-    elif isinstance(source_cfg, Mapping):
-        adapter = source_cfg.get("adapter")
-        allowed_source_keys = {
-            "adapter", "dsn_env", "database", "written_at_column", "window_days",
-            "queries", "require_snapshot_advance",
-        }
-        if adapter == "odbc":
-            allowed_source_keys.update(ODBC_LOGIN_FIELDS)
-        unknown = sorted(str(key) for key in source_cfg if key not in allowed_source_keys)
-        if unknown:
-            errors.append("site: unsupported source option(s): " + ", ".join(unknown))
-        if adapter not in (None, "odbc", "sqlite"):
-            errors.append(Translator().text("ui.source_adapter_invalid"))
-        if adapter in ("odbc", "sqlite"):
-            if adapter == "sqlite" and (
-                not isinstance(source_cfg.get("database"), str)
-                or not str(source_cfg.get("database")).strip()
-            ):
-                errors.append(Translator().text("ui.sqlite_database_required"))
-            if adapter == "odbc":
-                odbc_error = odbc_config_error(source_cfg, Translator())
-                if odbc_error:
-                    errors.append(odbc_error)
-            written_at_column = source_cfg.get("written_at_column")
-            if not isinstance(written_at_column, str) or not written_at_column.strip():
-                errors.append("site: source.written_at_column must be a non-empty string")
-            days = source_cfg.get("window_days", 90)
-            if isinstance(days, bool) or not isinstance(days, int) or days < 1:
-                errors.append("site: source.window_days must be a positive integer")
-            queries = source_cfg.get("queries")
-            if not isinstance(queries, Mapping):
-                errors.append("site: source.queries must be an object")
-            else:
-                configured_sources = (
-                    input_cfg.get("sources", {})
-                    if isinstance(input_cfg, Mapping) else {}
-                )
-                expected = set(configured_sources) if isinstance(configured_sources, Mapping) else set()
-                actual = set(queries)
-                for name in sorted(expected - actual):
-                    errors.append(f"site: source.queries is missing {name!r}")
-                for name in sorted(actual - expected):
-                    errors.append(f"site: source.queries references unknown input source {name!r}")
-                for name, path in queries.items():
-                    if not isinstance(path, str) or not path.strip():
-                        errors.append(f"site: source.queries[{name!r}] must be a non-empty path")
-            advance = source_cfg.get("require_snapshot_advance", True)
-            if not isinstance(advance, bool):
-                errors.append("site: source.require_snapshot_advance must be boolean")
-    operation = site.get("operation", {})
-    if operation is not None and not isinstance(operation, Mapping):
-        errors.append("site: operation must be an object")
-    elif isinstance(operation, Mapping):
-        threshold = operation.get("failure_threshold", 0)
-        if isinstance(threshold, bool) or not isinstance(threshold, int) or threshold < 0:
-            errors.append("site: operation.failure_threshold must be a non-negative integer")
-    if cda is not None:
-        targets = cda.get("targets", {})
-        cda_config = site.get("cda", {})
-        for key in ("values", "fallback_if_active"):
-            values = (
-                cda_config.get(key, {})
-                if isinstance(cda_config, Mapping) else {}
-            )
-            if values is not None and not isinstance(values, Mapping):
-                errors.append(f"site: cda.{key} must be an object")
-            elif isinstance(values, Mapping):
-                for name in values:
-                    target = targets.get(name)
-                    if not target or not target.get("writable") or len(target.get("locations", [])) != 1:
-                        errors.append(
-                            f"site: cda.{key} references unknown/prohibited/"
-                            f"ambiguous target {name!r}"
-                        )
-    return errors
 
 
 @dataclass(frozen=True)
@@ -223,23 +77,8 @@ def _mapping_identity_errors(
     csv_mapping: Mapping[str, Any], cda_mapping: Mapping[str, Any],
 ) -> list[str]:
     errors: list[str] = []
-    model_identity = model.get("meta", {})
-    expected_identity = {
-        "dataset_id": model_identity.get("dataset_id"),
-        "transaction_id": model_identity.get("transaction_id"),
-        "effective_date": model_identity.get("transaction_effective_date"),
-    }
     for name, mapping in (("csv-mapping", csv_mapping), ("cda-mapping", cda_mapping)):
-        configured_identity = mapping.get("model", {})
-        if not isinstance(configured_identity, Mapping):
-            errors.append(f"{name}: model identity must be an object")
-            continue
-        for key, expected in expected_identity.items():
-            configured = configured_identity.get(key)
-            if configured not in (None, "") and expected not in (None, "") and configured != expected:
-                errors.append(
-                    f"{name}: {key} {configured!r} does not match compiled model {expected!r}"
-                )
+        errors.extend(model_mapping_errors(model, name, mapping))
     configured_target = cda_mapping.get("target", {})
     compiled_template = cda.get("document_template", {})
     if isinstance(configured_target, Mapping) and isinstance(compiled_template, Mapping):
@@ -255,12 +94,6 @@ def _mapping_identity_errors(
                 f"compiled CDA {expected_template!r}"
             )
     fields = set(model.get("fields", {}))
-    for name, mapping in (("csv-mapping", csv_mapping), ("cda-mapping", cda_mapping)):
-        mapped = set(mapping.get("fields", {}))
-        for missing in sorted(fields - mapped):
-            errors.append(f"{name}: missing model field {missing}")
-        for extra in sorted(mapped - fields):
-            errors.append(f"{name}: unknown model field {extra}")
     field_reviews = cda_mapping.get("field_reviews", {})
     if not isinstance(field_reviews, Mapping):
         errors.append("cda-mapping: field_reviews must be an object")
@@ -565,70 +398,6 @@ def _construction_errors(
     return errors
 
 
-def _input_mapping_errors(
-    model: Mapping[str, Any], csv_mapping: Mapping[str, Any],
-    codes_mapping: Mapping[str, Any] | None,
-) -> list[str]:
-    errors: list[str] = []
-    fields = set(model.get("fields", {}))
-    for path, value in csv_mapping.get("fields", {}).items():
-        if value is not None and mapping_locator(value) is None:
-            errors.append(f"csv-mapping: {path} must be SOURCE:COLUMN, a locator object, or null")
-        locator = mapping_locator(value)
-        if locator is not None:
-            parse_as = locator.get("parse_as")
-            if parse_as and parse_as not in {
-                "string", "text", "identifier", "datetime", "date", "boolean",
-                "code", "quantity", "decimal", "integer", "count", "ordinal", "duration",
-            }:
-                errors.append(f"csv-mapping: {path} has unknown parse_as {parse_as!r}")
-            for reason in validate_transform(locator.get("transform")):
-                errors.append(f"csv-mapping: {path}: {reason}")
-    if codes_mapping is not None:
-        for path in sorted(set(codes_mapping.get("fields", {})) - fields):
-            errors.append(f"codes-mapping: unknown model field {path}")
-        for path, translations in codes_mapping.get("fields", {}).items():
-            field = model.get("fields", {}).get(path, {})
-            canonical = set(accepted_values(field)) | set(admitted_logical_values(field))
-            formal = field.get("formal_terminology", {})
-            formal_status = (
-                str(formal.get("status") or "")
-                if isinstance(formal, Mapping) else ""
-            )
-            coded_domain = field.get("coded_domain", {})
-            coded_status = (
-                str(coded_domain.get("status") or "")
-                if isinstance(coded_domain, Mapping) else ""
-            )
-            if not isinstance(translations, Mapping):
-                errors.append(f"codes-mapping: {path} must contain a JSON object")
-                continue
-            for raw, value in translations.items():
-                explicit_unbound_code = (
-                    not canonical
-                    and field.get("type") == "code"
-                    and formal_status in {"", "unbound", "unconstrained"}
-                    and coded_status not in {"referenced", "unresolved"}
-                    and isinstance(value, Mapping)
-                    and isinstance(value.get("code"), str)
-                    and bool(value.get("code"))
-                    and isinstance(value.get("codeSystem"), str)
-                    and bool(value.get("codeSystem"))
-                    and all(
-                        key in {"code", "codeSystem", "displayName"}
-                        and isinstance(item, str)
-                        for key, item in value.items()
-                    )
-                )
-                if (
-                    value is not None
-                    and str(value) not in canonical
-                    and not explicit_unbound_code
-                ):
-                    errors.append(f"codes-mapping: {path} maps {raw!r} to unknown canonical value {value!r}")
-    return errors
-
-
 def check_config(
     model: Mapping[str, Any], cda: Mapping[str, Any], csv_mapping: Mapping[str, Any],
     cda_mapping: Mapping[str, Any], codes_mapping: Mapping[str, Any] | None = None,
@@ -642,7 +411,7 @@ def check_config(
     target_errors, claims = _target_field_errors(model, cda, cda_mapping, site)
     errors.extend(target_errors)
     errors.extend(_construction_errors(cda, cda_mapping, site, claims))
-    errors.extend(_input_mapping_errors(model, csv_mapping, codes_mapping))
+    errors.extend(input_mapping_errors(model, csv_mapping, codes_mapping))
     if site is not None:
         errors.extend(check_site(site, cda))
         site_cda = site.get("cda", {})
@@ -951,3 +720,125 @@ def validate_records(records: list[NormalizedRecord], model: Mapping[str, Any]) 
         counts["errors"] += sum(problem["severity"] == "error" for problem in problems)
         counts["warnings"] += sum(problem["severity"] == "warning" for problem in problems)
     return counts
+
+
+def _present_occurrences(
+    value: Any, prefix: tuple[int, ...] = (), *, null_flavor_exempt: bool = False,
+) -> list[tuple[int, ...]]:
+    if isinstance(value, list):
+        return [
+            occurrence
+            for index, item in enumerate(value)
+            for occurrence in _present_occurrences(
+                item, prefix + (index,), null_flavor_exempt=null_flavor_exempt
+            )
+        ]
+    if (
+        null_flavor_exempt
+        and isinstance(value, Mapping)
+        and value.get("nullFlavor")
+    ):
+        return []
+    return [prefix] if present(value) else []
+
+
+def non_null_requirement_problems(
+    cda: Mapping[str, Any], assignments: Mapping[str, Any],
+) -> list[str]:
+    """Validate compound-datatype companion values for each occurrence."""
+    targets = cda.get("targets", {})
+    supplied = set(assignments)
+    problems: list[str] = []
+    for name, value in assignments.items():
+        target = targets.get(name, {})
+        for required in map(str, target.get("non_null_requires", [])):
+            owners = {
+                str(owner) for owner in target.get(
+                    "non_null_requirement_owners", {}
+                ).get(required, [])
+            }
+            dependent_occurrences = _present_occurrences(
+                value, null_flavor_exempt=name in owners
+            )
+            if non_null_requirement_satisfied(cda, required, supplied):
+                required_target = targets.get(required, {})
+                required_locations = list(required_target.get("locations", []))
+                if len(required_locations) != 1:
+                    companion_values: list[Any] = []
+                else:
+                    required_location = str(required_locations[0])
+                    companion_values = [
+                        other_value
+                        for other_name, other_value in assignments.items()
+                        if any(
+                            location == required_location
+                            or location.startswith(required_location + ".")
+                            for location in map(
+                                str, targets.get(other_name, {}).get("locations", [])
+                            )
+                        )
+                    ]
+                # A required template child needs no assignment; it is emitted
+                # for every active parent occurrence.
+                if (
+                    required_target.get("mandatory")
+                    or int(required_target.get("min") or 0) >= 1
+                ):
+                    continue
+                missing = [
+                    occurrence
+                    for occurrence in dependent_occurrences
+                    if not any(
+                        present(value_at(companion, occurrence))
+                        for companion in companion_values
+                    )
+                ]
+            else:
+                missing = dependent_occurrences
+            for occurrence in missing:
+                where = (
+                    " at occurrence " + ".".join(map(str, occurrence))
+                    if occurrence else ""
+                )
+                problems.append(
+                    f"CDA target {name!r} has a non-null value{where} without "
+                    f"required companion {required!r}"
+                )
+    return problems
+
+
+def validate_render_evidence(
+    xml: ET.Element, cda: Mapping[str, Any], evidence: Mapping[str, Any],
+) -> tuple[list[str], list[str]]:
+    """Apply compiled CDA checks to actual assignments and XML from a test run."""
+    from .assertions import validate_contexts
+    from ..cda.tree import document_index
+
+    assignments = evidence.get("assignments")
+    defaults = evidence.get("defaults")
+    raw_contexts = evidence.get("contexts")
+    if not isinstance(assignments, Mapping) or not isinstance(defaults, Mapping) or not isinstance(raw_contexts, list):
+        raise ValueError(_msg("ui.validation_report_invalid"))
+    errors = non_null_requirement_problems(cda, assignments)
+    errors.extend(
+        f"{problem.get('target')}: {cooccurrence_problem_message(problem)}"
+        for problem in datatype_cooccurrence_problems(cda, {**defaults, **assignments})
+    )
+    nodes, _ = document_index(cda)
+    elements = list(xml.iter())
+    contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]] = []
+    for context in raw_contexts:
+        if not isinstance(context, Mapping):
+            raise ValueError(_msg("ui.validation_report_invalid"))
+        element_index = context.get("element")
+        if type(element_index) is not int or not 0 <= element_index < len(elements):
+            raise ValueError(_msg("ui.validation_report_invalid"))
+        location = context.get("location")
+        if not isinstance(location, list) or not all(type(index) is int for index in location):
+            raise ValueError(_msg("ui.validation_report_invalid"))
+        node = nodes.get(tuple(location))
+        if not node or not node.get("validation_rules"):
+            raise ValueError(_msg("ui.validation_report_invalid"))
+        contexts.append((elements[element_index], node["validation_rules"], dict(node.get("lets", {}))))
+    assertion_errors, warnings = validate_contexts(xml, contexts)
+    return errors + assertion_errors, warnings

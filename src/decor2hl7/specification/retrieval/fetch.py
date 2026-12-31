@@ -56,7 +56,7 @@ from .resolution import (
 from ...workspace import load_json, write_json
 from ...cda.core import CORE_FILES, CORE_RAW_BASE, CORE_REVISION
 from ..compile.extensions import CdaExtension, normalize_extensions
-from ...cda.conformance import VALIDATION_ARCHIVES, package_archive_path, validation_package_problems
+from ..cda_validation import VALIDATION_ARCHIVES, package_archive_path, validation_package_problems
 from ..conformance import extract_validation_packages
 
 

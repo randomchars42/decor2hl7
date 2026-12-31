@@ -115,8 +115,9 @@ clauses. It applies a clause only when one assignment plus fixed or required
 direct content necessarily violates it. Unsupported XPath stays visible and is
 left to the complete Schematron gate.
 
-ART-DECOR assertions retain their in-scope namespace bindings. The in-process
-evaluator runs after the complete CDA tree exists; unsupported error-level
+ART-DECOR assertions retain their in-scope namespace bindings. The specification-side
+evaluator runs on XML emitted by the runtime and the exact physical assertion
+contexts recorded in an optional transformation report; unsupported error-level
 expressions fail closed, while warning-level results are reported. Parsing
 validates the complete supported expression before evaluating any nodes or
 Boolean branches. Unsupported predicates and unknown namespace prefixes cannot
@@ -128,11 +129,11 @@ expressions are also emitted as Schematron.
 `specification/compile/parity.py`. They compare explicit source constraints with the compiled
 model and report declared endpoint parity for the selected physical document
 closure. Fixed structural attributes and reviewed branch replacements are
-classified separately; an unexpected missing endpoint is an error. Runtime
-validation does not import the ART-DECOR parser.
+classified separately; an unexpected missing endpoint is an error. Specification-side validation of compiled output does not import the ART-DECOR parser.
 
-`validate-cda` reads the compiled deployment with packaged conformance assets
-(and writes reports outside it). It verifies package and validator identity, validates against the
+`decor2hl7-spec validate-cda` reads the selected specification workspace's pinned
+validation assets and generated validator, not a deployment. It verifies package
+and validator identity, validates against the
 complete CDA/SDTC schema graph, and runs the exact generated Schematron. For a
 reviewed foreign-namespace profile extension, it first checks compiled physical
 paths and applies the base XSD to a projection with only those foreign nodes
@@ -175,7 +176,10 @@ including within transparent includes and selected choice branches.
 Rendering keeps the same ElementTree traversal and per-occurrence checks.
 Assignments determine activation, repeat counts, choice selection and
 conditional values; the prepared metadata never activates a branch itself.
-Required-value completion and assertions still evaluate each actual document.
+Required-value completion remains part of rendering. Assertions and compound
+datatype/co-occurrence checks run separately through
+`decor2hl7-spec validate-transformation REPORT` using actual assignments and
+XML context locations. Runtime does not evaluate these formal checks.
 The site compiler persists the tree plan as part of the executable JSON template
 with references to the original physical model, preserving the existing constraint
 representation. Single-record callers prepare it through the same entry point.

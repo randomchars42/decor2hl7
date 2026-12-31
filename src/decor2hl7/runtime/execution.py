@@ -196,7 +196,7 @@ def _transform(
     details: list[dict[str, Any]] | None = None,
 ) -> tuple[list[Path], dict[str, int]]:
     from ..cda.render import emit
-    from .. import data, validate
+    from .. import data
     from ..occurrences import present
     from . import state
 
@@ -212,7 +212,10 @@ def _transform(
         if limit < 0:
             raise ValueError("limit must be non-negative")
         records = records[:limit]
-    validation = validate.validate_records(records, model)
+    validation = {"records": len(records), "errors": 0, "warnings": 0}
+    for record in records:
+        for problem in record["problems"]:
+            validation["errors" if problem["severity"] == "error" else "warnings"] += 1
     out_dir = transaction_out_dir(root, release, transaction)
     if not dry_run:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -244,6 +247,7 @@ def _transform(
                     if present(data.field_value(record, path, field))
                 ],
                 "validation": record.get("problems", []),
+                "normalized": record,
             }
             details.append(detail)
         stream_key = _state_key(transaction, raw_key)
@@ -307,6 +311,7 @@ def _transform(
                 tree_plan=template.tree,
                 narrative_plan=template.narratives,
                 assigned_targets=assigned_targets,
+                validation_evidence=detail,
             )
         except ValueError as error:
             if detail is not None:
@@ -375,7 +380,7 @@ def transform_documents(
         try:
             emitted, summary = _transform(root, runtime_bundle, input_override, run_id=run_id, details=details)
             if report is not None:
-                write_json(report, {"summary": summary, "records": details})
+                write_json(report, {"release": runtime_bundle.release, "transaction": runtime_bundle.transaction, "summary": summary, "records": details})
             threshold = _failure_threshold(runtime_bundle.site)
             ok = int(summary["invalid"]) <= threshold
             state.finish_run(

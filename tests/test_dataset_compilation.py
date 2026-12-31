@@ -677,7 +677,7 @@ class DatasetCompilationTests(unittest.TestCase):
         }}
         self.assertIsNone(mapping_compiler._bound_enum_mapping(field, cda_model, members))
         transform = {"type": "enum", "map": {"New A": new_members[0], "New B": new_members[1]}}
-        from decor2hl7 import validate
+        from decor2hl7.specification import validation as validate
         for selection in ["Code.value", {"target": "Code.value", "transform": transform}]:
             errors = validate.check_config(
                 {"fields": {"status": field}}, cda_model,

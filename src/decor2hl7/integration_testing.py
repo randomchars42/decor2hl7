@@ -19,7 +19,7 @@ from .specification.scenario import packaged_scenario
 from .sqlite_fixture import create_source
 from .site.deployment import compile_deployment
 from .specification.mapping.fixtures import setup_fixture
-from . import validate
+from .specification import validation as validate
 from .workspace import (
     load_json, load_settings, release_site_dir, release_spec_dir,
     selected_release, selected_transaction, transaction_mapping_dir,

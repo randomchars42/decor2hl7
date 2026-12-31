@@ -1,4 +1,11 @@
 {
+  "ui.validation_report_identity": "Transformationsbericht stimmt nicht mit der gewählten Spezifikationsidentität überein",
+  "cli.validate_dataset_help": "Normalisierte Datensätze anhand eines Transformationsberichts prüfen",
+  "ui.fixture_validation_failed": "Spezifikationsvalidierung endete mit Status {status}",
+  "ui.validation_report_fresh": "Fall {key}: Validierung benötigt neu erzeugtes XML und Rendering-Nachweise",
+  "ui.validation_report_invalid": "Ungültiger Transformationsbericht",
+  "cli.transformation_file_help": "JSON-Bericht von transform --report",
+  "cli.validate_transformation_help": "Normalisierte Datensätze und kompilierte CDA-Regeln anhand eines neuen Transformationsberichts prüfen",
   "ui.fixture_mapping_changed_during_test": "Geprüftes mapping wurde während der Testkompilierung geändert; Test erneut ausführen",
   "ui.fixture_runtime_failed": "Laufzeittransformation fehlgeschlagen (Exit-Status {status})",
   "ui.transform_report_exists": "Transformationsbericht existiert bereits: {path}",
@@ -7,7 +14,6 @@
   "ui.deployment_structure_bindings": "Vorbereitete CDA-Strukturbindungen:",
   "cli.runtime_site_config_help": "Lokale site-JSON-Datei nur mit Verbindungseinstellungen",
   "cli.deployment_help": "Kompiliertes Deployment-Verzeichnis (Standard: ROOT/deployment)",
-  "ui.deployment_missing_conformance": "Kompiliertes Deployment enthält keine CDA-Konformitätsvalidierung",
   "ui.deployment_adapter_mismatch": "Lokales Feld {field}.adapter weicht vom kompilierten Deployment ab; Adapterwechsel erfordert Neukompilierung",
   "ui.deployment_local_object": "Lokales site-Feld {field} muss ein Objekt sein",
   "ui.deployment_output_inside": "Laufzeitausgaben müssen außerhalb des kompilierten Deployments liegen: {path}",
@@ -24,7 +30,6 @@
   "ui.deployment_model_mismatch": "Abweichende Deployment-model-Identität: {key}",
   "ui.deployment_queries_invalid": "Deployment-Abfragepfade müssen festgeschriebene SQL-Dateien benennen",
   "ui.deployment_query_missing": "SQL-Abfragedatei fehlt: {path}",
-  "ui.deployment_conformance_invalid": "Ungültige Konformitätspakete:\n{errors}",
   "ui.deployment_validator_mismatch": "Identität oder Prüfsumme des generierten CDA-Validators weicht ab",
   "ui.deployment_output_exists": "Deployment-Ausgabe existiert bereits: {path}",
   "ui.deployment_transaction_date_required": "Deployment-Kompilierung erfordert ein exaktes Gültigkeitsdatum der Transaktion",
@@ -440,6 +445,6 @@
   "cli.integration_created": "Integrationstest vorbereitet: {path}",
   "cli.integration_read_instructions": "Anleitung zur Ausführung: {path}",
   "markdown.integration_receiver_note": "Dieser Test ist für HTTP-Übertragung eingerichtet. Der Übertragungsbefehl sendet Dokumente an den explizit gewählten Empfänger. Vorher die exakten Dokumente dort validieren. Empfängerakzeptanz, Import/Speicherung und Korrekturverarbeitung sind getrennte Ergebnisse.\n",
-  "markdown.integration_instructions": "# Synthetischer Integrationstest\n\n`integration-test.json` dokumentiert das exakte Szenario, model, mapping und die anfänglichen Dateiprüfsummen. `scenario/` bewahrt die Testdefinition. `fixture/expected.json` enthält die erwarteten Fälle und Inhalte. `input/source.sqlite` enthält fiktive Quelldaten; `workspace/` ist eine unabhängige Kopie der geprüften Einrichtung mit frischem Laufzeitstatus. Ursprüngliche Standortkonfiguration und Übertragungshistorie wurden nicht kopiert.\n\nEinrichtung prüfen und Dokumente erzeugen:\n\n```sh\n{check}\n{prepare}\n```\n\nDie erzeugten XML-Dateien unter `workspace/out/` prüfen. Mit `decor2hl7-runtime validate-cda` und diesem workspace vor der Übertragung das exakte XSD-/Schematron-Profil prüfen.\n\n{receiver_note}\nÜbertragen und denselben Befehl wiederholen, um zu prüfen, dass unveränderte Daten keine weiteren Versionen erzeugen:\n\n```sh\n{publish}\n{publish}\n{status}\n```\n\nBei lokaler Spool-Ablage `workspace/spool/` prüfen. Für eine Korrektur einen Wert in `input/source.sqlite` ändern, Fall-/Vorkommensidentität und Quellzeitstempel beibehalten und erneut übertragen. Nur der geänderte Fall soll eine neue Dokumentversion erhalten. Die Aktualitätsprüfung ist für diese Testdaten deaktiviert; die explizite Untergrenze ist synthetisch. Dies sind Testeinstellungen.\n\nDatenbank, Extraktionsabfragen, Standortkonfiguration, Eingabebeziehungen und lokale Code-Aliase entstehen aus dem gewählten Szenario. Spezifikation und geprüftes mapping behalten ihre Identität. mapping und klinische Terminologie werden nicht an andere Versionen angepasst. Extraktion, Transformation, lokale Konformität, Übertragung, Wiederholung und Empfängerprüfung bleiben getrennte Vorgänge.\n",
+  "markdown.integration_instructions": "# Synthetischer Integrationstest\n\n`integration-test.json` dokumentiert das exakte Szenario, model, mapping und die anfänglichen Dateiprüfsummen. `scenario/` bewahrt die Testdefinition. `fixture/expected.json` enthält die erwarteten Fälle und Inhalte. `input/source.sqlite` enthält fiktive Quelldaten; `workspace/` ist eine unabhängige Kopie der geprüften Einrichtung mit frischem Laufzeitstatus. Ursprüngliche Standortkonfiguration und Übertragungshistorie wurden nicht kopiert.\n\nEinrichtung prüfen und Dokumente erzeugen:\n\n```sh\n{check}\n{prepare}\n```\n\nDie erzeugten XML-Dateien unter `workspace/out/` prüfen. Mit `decor2hl7-spec validate-cda` und diesem workspace vor der Übertragung das exakte XSD-/Schematron-Profil prüfen.\n\n{receiver_note}\nÜbertragen und denselben Befehl wiederholen, um zu prüfen, dass unveränderte Daten keine weiteren Versionen erzeugen:\n\n```sh\n{publish}\n{publish}\n{status}\n```\n\nBei lokaler Spool-Ablage `workspace/spool/` prüfen. Für eine Korrektur einen Wert in `input/source.sqlite` ändern, Fall-/Vorkommensidentität und Quellzeitstempel beibehalten und erneut übertragen. Nur der geänderte Fall soll eine neue Dokumentversion erhalten. Die Aktualitätsprüfung ist für diese Testdaten deaktiviert; die explizite Untergrenze ist synthetisch. Dies sind Testeinstellungen.\n\nDatenbank, Extraktionsabfragen, Standortkonfiguration, Eingabebeziehungen und lokale Code-Aliase entstehen aus dem gewählten Szenario. Spezifikation und geprüftes mapping behalten ihre Identität. mapping und klinische Terminologie werden nicht an andere Versionen angepasst. Extraktion, Transformation, lokale Konformität, Übertragung, Wiederholung und Empfängerprüfung bleiben getrennte Vorgänge.\n",
   "cli.integration_source_changed": "Der geprüfte Quell-workspace hat sich während der Einrichtung geändert; mit einem stabilen Stand erneut versuchen"
 }

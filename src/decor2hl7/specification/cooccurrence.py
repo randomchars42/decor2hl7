@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from .cda.tree import document_index, parse_location
+from ..cda.tree import document_index, parse_location
 
 
 _ASSUMED_NON_NULL = object()

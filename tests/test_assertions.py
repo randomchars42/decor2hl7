@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import unittest
+from typing import Any
 import xml.etree.ElementTree as ET
 
-from decor2hl7 import assertions
+from decor2hl7.specification import assertions
 from tests.render_helpers import emit
+from decor2hl7.specification.validation import validate_render_evidence
 
 
 class AssertionTests(unittest.TestCase):
-    def test_art_decor_assertion_failure_blocks_rendering(self) -> None:
+    def test_art_decor_assertion_failure_is_reported_by_specification_validator(self) -> None:
         compiled = {"targets": {}, "document": [{
             "kind": "element", "name": "hl7:ClinicalDocument", "min": 1, "max": 1, "mandatory": True,
             "attributes": [], "codes": [], "fixed": {}, "targets": [], "validation_rules": [], "lets": {},
@@ -24,11 +26,14 @@ class AssertionTests(unittest.TestCase):
                 }],
             }],
         }]}
-        with self.assertRaisesRegex(ValueError, "ART-DECOR assertions"):
-            emit(
-                {"key": "x", "values": {}, "instances": {}}, {"fields": {}}, compiled,
-                {"fields": {}}, {"null_flavor": {}},
-            )
+        evidence: dict[str, Any] = {}
+        payload, _ = emit(
+            {"key": "x", "values": {}, "instances": {}}, {"fields": {}}, compiled,
+            {"fields": {}}, {"null_flavor": {}}, validation_evidence=evidence,
+        )
+        errors, warnings = validate_render_evidence(ET.fromstring(payload), compiled, evidence["cda_evidence"])
+        self.assertEqual(warnings, [])
+        self.assertTrue(any("no reason when negated" in error for error in errors))
 
     def test_assertion_evaluator_supports_source_expression_shapes(self) -> None:
         root = ET.fromstring('''<ClinicalDocument xmlns="urn:hl7-org:v3"><act><code code="FAMDEP"/><associatedPerson/></act><observation negationInd="false"><value><qualifier><name code="FSTAT"/></qualifier></value></observation><component><observation><templateId root="1.2.276.0.76.10.4046"/><targetSiteCode code="L"/></observation></component></ClinicalDocument>''')

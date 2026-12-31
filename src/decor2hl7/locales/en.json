@@ -1,4 +1,11 @@
 {
+  "ui.validation_report_identity": "transformation report does not match the selected specification identity",
+  "cli.validate_dataset_help": "validate normalized records from a runtime transformation report",
+  "ui.fixture_validation_failed": "specification validation exited with status {status}",
+  "ui.validation_report_fresh": "case {key}: validation requires newly emitted XML and rendering evidence",
+  "ui.validation_report_invalid": "invalid transformation report",
+  "cli.transformation_file_help": "JSON report from transform --report",
+  "cli.validate_transformation_help": "validate normalized records and compiled CDA rules using a fresh runtime transformation report",
   "ui.fixture_mapping_changed_during_test": "reviewed mapping changed during fixture compilation; rerun the test",
   "ui.fixture_runtime_failed": "runtime transformation failed (exit status {status})",
   "ui.transform_report_exists": "transformation report already exists: {path}",
@@ -7,7 +14,6 @@
   "ui.deployment_structure_bindings": "Prepared CDA structure bindings:",
   "cli.runtime_site_config_help": "local site JSON containing connection settings only",
   "cli.deployment_help": "compiled deployment directory (default: ROOT/deployment)",
-  "ui.deployment_missing_conformance": "compiled deployment does not contain CDA conformance validation assets",
   "ui.deployment_adapter_mismatch": "local site {field}.adapter differs from compiled deployment; recompile to change adapters",
   "ui.deployment_local_object": "local site {field} must be an object",
   "ui.deployment_output_inside": "runtime output must be outside the compiled deployment: {path}",
@@ -24,7 +30,6 @@
   "ui.deployment_model_mismatch": "deployment model identity mismatch: {key}",
   "ui.deployment_queries_invalid": "deployment query paths must name pinned SQL files",
   "ui.deployment_query_missing": "source query file does not exist: {path}",
-  "ui.deployment_conformance_invalid": "invalid conformance packages:\n{errors}",
   "ui.deployment_validator_mismatch": "generated CDA validator identity or checksum mismatch",
   "ui.deployment_output_exists": "deployment output already exists: {path}",
   "ui.deployment_transaction_date_required": "deployment compilation requires an exact transaction effective date",
@@ -440,6 +445,6 @@
   "cli.integration_created": "Integration test prepared: {path}",
   "cli.integration_read_instructions": "Run instructions: {path}",
   "markdown.integration_receiver_note": "This test is configured for HTTP delivery. The publish command sends documents to the explicitly selected receiver. Validate the exact documents against that receiver before running it. Receiver acceptance, import/storage and correction handling are separate results.\n",
-  "markdown.integration_instructions": "# Synthetic integration test\n\n`integration-test.json` records the exact scenario, compiled model, mapping and initial file checksums. `scenario/` preserves the authored test definition. `fixture/expected.json` records the expected cases and content. `input/source.sqlite` is fictional source data; `workspace/` is an independent copy of the reviewed setup with fresh runtime state. No original site configuration or delivery history was copied.\n\nCheck the setup and generate documents:\n\n```sh\n{check}\n{prepare}\n```\n\nInspect the generated XML under `workspace/out/`. Run `decor2hl7-runtime validate-cda` with this workspace to check its exact XSD/Schematron profile before delivery.\n\n{receiver_note}\nPublish, then repeat the same command to check that unchanged input creates no additional versions:\n\n```sh\n{publish}\n{publish}\n{status}\n```\n\nFor local spool delivery, inspect `workspace/spool/`. To exercise a correction, change one authored value in `input/source.sqlite`, keep its case/occurrence identity and source timestamp, then run the publish command again. Only the changed case should receive a new document version. This fixture disables the source freshness guard and uses an explicit synthetic lower bound; these are test settings.\n\nThe database, extraction queries, site configuration, input relationships and local code aliases are generated from the selected scenario. The specification and reviewed mapping retain their original identity. No mapping or clinical terminology is adapted to another release. Source extraction, transformation, local conformance, delivery, replay and receiver checks remain separate operations.\n",
+  "markdown.integration_instructions": "# Synthetic integration test\n\n`integration-test.json` records the exact scenario, compiled model, mapping and initial file checksums. `scenario/` preserves the authored test definition. `fixture/expected.json` records the expected cases and content. `input/source.sqlite` is fictional source data; `workspace/` is an independent copy of the reviewed setup with fresh runtime state. No original site configuration or delivery history was copied.\n\nCheck the setup and generate documents:\n\n```sh\n{check}\n{prepare}\n```\n\nInspect the generated XML under `workspace/out/`. Run `decor2hl7-spec validate-cda` with this workspace to check its exact XSD/Schematron profile before delivery.\n\n{receiver_note}\nPublish, then repeat the same command to check that unchanged input creates no additional versions:\n\n```sh\n{publish}\n{publish}\n{status}\n```\n\nFor local spool delivery, inspect `workspace/spool/`. To exercise a correction, change one authored value in `input/source.sqlite`, keep its case/occurrence identity and source timestamp, then run the publish command again. Only the changed case should receive a new document version. This fixture disables the source freshness guard and uses an explicit synthetic lower bound; these are test settings.\n\nThe database, extraction queries, site configuration, input relationships and local code aliases are generated from the selected scenario. The specification and reviewed mapping retain their original identity. No mapping or clinical terminology is adapted to another release. Source extraction, transformation, local conformance, delivery, replay and receiver checks remain separate operations.\n",
   "cli.integration_source_changed": "the reviewed source changed during setup; retry from a stable workspace"
 }

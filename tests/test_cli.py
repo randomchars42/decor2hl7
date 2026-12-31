@@ -520,9 +520,10 @@ class CliTests(unittest.TestCase):
                     "--root", str(root), "test-cda-mapping", "--out", str(external_out)
                 ]), 0)
             calls = [call.args for call in cli.call_args_list]
-            self.assertEqual([call[0] for call in calls], ["site", "runtime"])
+            self.assertEqual([call[0] for call in calls], ["site", "runtime", "specification"])
             self.assertEqual(calls[0][3], "compile-deployment")
             self.assertEqual(calls[1][3], "transform")
+            self.assertEqual(calls[2][3], "validate-transformation")
             isolated = calls[1][1]
             self.assertNotEqual(isolated, root)
             self.assertFalse(isolated.exists(), "temporary deployment/state must be deleted")

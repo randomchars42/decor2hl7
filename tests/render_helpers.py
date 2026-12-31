@@ -20,13 +20,14 @@ def emit(
     binding_plan: BindingPlan | None = None,
     tree_plan: TreePlan | None = None,
     narrative_plan: NarrativePlan | None = None,
+    validation_evidence: dict[str, Any] | None = None,
 ) -> tuple[bytes, list[str]]:
     return emit_prepared(
         record, site,
         binding_plan=binding_plan if binding_plan is not None else compile_bindings(model, cda, mapping),
         tree_plan=tree_plan if tree_plan is not None else compile_tree(cda),
         narrative_plan=narrative_plan if narrative_plan is not None else compile_narratives(model, cda, mapping, site),
-        document_version=document_version, previous_document=previous_document,
+        document_version=document_version, previous_document=previous_document, validation_evidence=validation_evidence,
     )
 
 

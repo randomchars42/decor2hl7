@@ -21,6 +21,7 @@ from .cda.terminology import (
 )
 from .transforms import (
     OMIT,
+    REVIEWED_CODED_MAP_MARKER,
     apply_transform,
     cda_target_name,
     mapping_rules,
@@ -86,6 +87,18 @@ def _authorize_coded_original_text(value: Mapping[str, Any]) -> dict[str, Any]:
         **dict(value),
         _CODED_ORIGINAL_TEXT_MARKER: _CODED_ORIGINAL_TEXT_AUTHORIZATION,
     }
+
+
+def assignment_evidence(value: Any) -> Any:
+    """Export diagnostic values without serializing an in-memory authorization."""
+    if isinstance(value, Mapping):
+        return {
+            key: assignment_evidence(item)
+            for key, item in value.items() if key not in (_CODED_ORIGINAL_TEXT_MARKER, REVIEWED_CODED_MAP_MARKER)
+        }
+    if isinstance(value, list):
+        return [assignment_evidence(item) for item in value]
+    return value
 
 
 def presence_target_complete(
@@ -1108,91 +1121,6 @@ def non_null_requirement_satisfied(
         )
         for name in supplied
     )
-
-
-def _present_occurrences(
-    value: Any, prefix: tuple[int, ...] = (), *, null_flavor_exempt: bool = False,
-) -> list[tuple[int, ...]]:
-    if isinstance(value, list):
-        return [
-            occurrence
-            for index, item in enumerate(value)
-            for occurrence in _present_occurrences(
-                item, prefix + (index,), null_flavor_exempt=null_flavor_exempt
-            )
-        ]
-    if (
-        null_flavor_exempt
-        and isinstance(value, Mapping)
-        and value.get("nullFlavor")
-    ):
-        return []
-    return [prefix] if _present(value) else []
-
-
-def non_null_requirement_problems(
-    cda: Mapping[str, Any], assignments: Mapping[str, Any],
-) -> list[str]:
-    """Validate compound-datatype companion values for each occurrence."""
-    targets = cda.get("targets", {})
-    supplied = set(assignments)
-    problems: list[str] = []
-    for name, value in assignments.items():
-        target = targets.get(name, {})
-        for required in map(str, target.get("non_null_requires", [])):
-            owners = {
-                str(owner) for owner in target.get(
-                    "non_null_requirement_owners", {}
-                ).get(required, [])
-            }
-            dependent_occurrences = _present_occurrences(
-                value, null_flavor_exempt=name in owners
-            )
-            if non_null_requirement_satisfied(cda, required, supplied):
-                required_target = targets.get(required, {})
-                required_locations = list(required_target.get("locations", []))
-                if len(required_locations) != 1:
-                    companion_values: list[Any] = []
-                else:
-                    required_location = str(required_locations[0])
-                    companion_values = [
-                        other_value
-                        for other_name, other_value in assignments.items()
-                        if any(
-                            location == required_location
-                            or location.startswith(required_location + ".")
-                            for location in map(
-                                str, targets.get(other_name, {}).get("locations", [])
-                            )
-                        )
-                    ]
-                # A required template child needs no assignment; it is emitted
-                # for every active parent occurrence.
-                if (
-                    required_target.get("mandatory")
-                    or int(required_target.get("min") or 0) >= 1
-                ):
-                    continue
-                missing = [
-                    occurrence
-                    for occurrence in dependent_occurrences
-                    if not any(
-                        _present(_value_at_occurrence(companion, occurrence))
-                        for companion in companion_values
-                    )
-                ]
-            else:
-                missing = dependent_occurrences
-            for occurrence in missing:
-                where = (
-                    " at occurrence " + ".".join(map(str, occurrence))
-                    if occurrence else ""
-                )
-                problems.append(
-                    f"CDA target {name!r} has a non-null value{where} without "
-                    f"required companion {required!r}"
-                )
-    return problems
 
 
 def for_each_target_positions(

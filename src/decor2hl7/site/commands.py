@@ -171,7 +171,8 @@ def cmd_init_site_config(args: argparse.Namespace) -> int:
 
 
 def cmd_check_input(args: argparse.Namespace) -> int:
-    from .. import data, validate
+    from .. import data
+    from ..site_checks import check_site_configuration
 
     root = workspace_root(args)
     source_root = input_dir(root, args.input, required=True)
@@ -181,14 +182,17 @@ def cmd_check_input(args: argparse.Namespace) -> int:
     model = reviewed_bundle.model
     csv_mapping, codes_mapping = reviewed_bundle.csv_mapping, reviewed_bundle.codes_mapping
     site = reviewed_bundle.site
-    errors = validate.check_compiled_configuration(reviewed_bundle)
+    errors = check_site_configuration(reviewed_bundle)
     if errors:
         _out((_msg('ui.configuration_errors')))
         for error in errors:
             _out(f"  - {error}")
         return 1
     records = data.ingest(source_root, model, csv_mapping, codes_mapping, site)
-    summary = validate.validate_records(records, model)
+    summary = {"records": len(records), "errors": 0, "warnings": 0}
+    for record in records:
+        for problem in record["problems"]:
+            summary["errors" if problem["severity"] == "error" else "warnings"] += 1
     _out(f"{_msg('ui.input')} {source_root}")
     _out(f"{_msg('ui.records')} {summary['records']}")
     _out(f"{_msg('ui.errors')} {summary['errors']}")

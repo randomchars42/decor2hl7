@@ -7,7 +7,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from decor2hl7 import data, validate
+from decor2hl7 import data
+from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
@@ -817,11 +818,14 @@ class MappingAnalysisTests(unittest.TestCase):
             self.assertEqual(code.get("codeSystem"), "1.2.3")
 
             other = data.normalize_value("Other", field, {}, {})
+            evidence: dict[str, Any] = {}
             payload, problems = emit(
                 {"key": "P2", "values": {"referral": other}, "instances": {}},
-                model, compiled, mapping_cfg, {},
+                model, compiled, mapping_cfg, {}, validation_evidence=evidence,
             )
             self.assertEqual(problems, [])
+            # Report evidence must be JSON serializable, without the private capability.
+            self.assertNotIn("__decor2hl7_reviewed_coded_map__", json.dumps(evidence))
             code = find_required(
                 ET.fromstring(payload), ".//{urn:hl7-org:v3}act/{urn:hl7-org:v3}code",
             )

@@ -1,6 +1,6 @@
 """Evaluate the XPath subset used by ART-DECOR Schematron rules.
 
-The runtime intentionally stays standard-library only.  The evaluator supports
+The specification-side evaluator is standard-library only.  The evaluator supports
 boolean ``and/or/not``, ``count(...)`` comparisons, attribute comparisons and
 nested child/descendant selectors with predicates.  It also implements the one
 XQuery-style uniqueness assertion used by a selected MDRO template.
@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from html import escape
 from typing import Any, Mapping, TypedDict
 
-from .xmlnames import KNOWN_PREFIXES
+from ..xmlnames import KNOWN_PREFIXES
 
 HL7 = "urn:hl7-org:v3"
 

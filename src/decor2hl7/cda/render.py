@@ -16,19 +16,15 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any, Mapping
 
-from ..assertions import validate_contexts
 from ..bindings import (
+    assignment_evidence,
     assigned_value_at,
     authorizes_coded_original_text,
     BindingPlan,
     execute_bindings,
     fallback_if_active_value,
     is_fallback_if_active,
-    non_null_requirement_problems,
     resolve_required_unmapped_null_flavor,
-)
-from ..cooccurrence import (
-    cooccurrence_problem_message, datatype_cooccurrence_problems,
 )
 from .semantics import units_equivalent
 from .model import ValueRepresentationKind
@@ -911,7 +907,7 @@ def _render_transparent(
     location: tuple[int, ...],
     null_flavor: str,
     problems: list[str],
-    assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]],
+    assertion_contexts: list[tuple[ET.Element, Location]] | None,
     occurrence: tuple[int, ...],
     physical_values: Mapping[tuple[int, ...], tuple[Any, Mapping[str, Any]]],
 ) -> list[ET.Element]:
@@ -945,15 +941,12 @@ def _render_transparent(
                     f"{current!r} != {value!r}"
                 )
             parent.set(qname, str(value))
-    validation_rules = list(node.get("validation_rules", []))
-    if validation_rules:
+    if assertion_contexts is not None and node.get("validation_rules"):
         if parent is None:
             raise ValueError(
                 "ART-DECOR template-context validation rule has no XML owner"
             )
-        assertion_contexts.append((
-            parent, validation_rules, dict(node.get("lets", {}))
-        ))
+        assertion_contexts.append((parent, location))
     xsi_type = node.get("xsi_type")
     if xsi_type and parent is not None:
         key = f"{{{XSI}}}type"
@@ -993,7 +986,7 @@ def _render_choice(
     location: tuple[int, ...],
     null_flavor: str,
     problems: list[str],
-    assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]],
+    assertion_contexts: list[tuple[ET.Element, Location]] | None,
     occurrence: tuple[int, ...],
     physical_values: Mapping[tuple[int, ...], tuple[Any, Mapping[str, Any]]],
 ) -> list[ET.Element]:
@@ -1068,7 +1061,7 @@ def _render_node(
     location: tuple[int, ...],
     null_flavor: str,
     problems: list[str],
-    assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]],
+    assertion_contexts: list[tuple[ET.Element, Location]] | None,
     occurrence: tuple[int, ...] = (),
     physical_values: Mapping[
         tuple[int, ...], tuple[Any, Mapping[str, Any]]
@@ -1262,7 +1255,7 @@ def _render_node_once(
     target_defaults: Mapping[str, Any],
     active_locations: set[tuple[int, ...]], tree: TreePlan,
     location: tuple[int, ...], null_flavor: str, problems: list[str],
-    assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]],
+    assertion_contexts: list[tuple[ET.Element, Location]] | None,
     occurrence: tuple[int, ...],
     physical_values: Mapping[tuple[int, ...], tuple[Any, Mapping[str, Any]]],
 ) -> list[ET.Element]:
@@ -1277,11 +1270,8 @@ def _render_node_once(
     if node.get("xsi_type"):
         element.set(f"{{{XSI}}}type", str(node["xsi_type"]))
 
-    validation_rules = list(node.get("validation_rules", []))
-    if validation_rules:
-        assertion_contexts.append((
-            element, validation_rules, dict(node.get("lets", {}))
-        ))
+    if assertion_contexts is not None and node.get("validation_rules"):
+        assertion_contexts.append((element, location))
 
     _render_attributes(
         element, node, prepared, cda, assignments, target_defaults, occurrence, node_identity,
@@ -1434,6 +1424,7 @@ def emit(
     document_version: int = 1,
     previous_document: Mapping[str, Any] | None = None,
     assigned_targets: set[str] | None = None,
+    validation_evidence: dict[str, Any] | None = None,
 ) -> tuple[bytes, list[str]]:
     """Render a record using only prepared plans; optionally collect binding evidence."""
     plan, tree, narrative = binding_plan, tree_plan, narrative_plan
@@ -1524,24 +1515,6 @@ def emit(
     complete_linked_narratives(
         narrative, assignments, explicit_assignment_names, record.get("key"), document_version,
     )
-    compound_problems = non_null_requirement_problems(cda, assignments)
-    if compound_problems:
-        raise ValueError(
-            "generated CDA violates compound datatype requirements:\n"
-            + "\n".join(compound_problems)
-        )
-    datatype_problems = datatype_cooccurrence_problems(
-        cda, {**target_defaults, **assignments},
-    )
-    if datatype_problems:
-        raise ValueError(
-            "generated CDA violates datatype co-occurrence requirements:\n"
-            + "\n".join(
-                f"{problem.get('target')}: "
-                + cooccurrence_problem_message(problem)
-                for problem in datatype_problems
-            )
-        )
     active_locations = _active_target_locations(tree, assignments)
     for location in physical_values:
         active_locations.update(
@@ -1550,7 +1523,7 @@ def emit(
     _activate_fallback_elements(tree, assignments, active_locations)
     null_flavor = plan.required_null_flavor
     roots: list[ET.Element] = []
-    assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]] = []
+    assertion_contexts: list[tuple[ET.Element, Location]] | None = [] if validation_evidence is not None else None
     for index, node in enumerate(document):
         roots.extend(
             _render_node(
@@ -1568,9 +1541,17 @@ def emit(
             roots[0], tree, previous_document,
             current_set_id, document_version,
         )
-    assertion_errors, assertion_warnings = validate_contexts(roots[0], assertion_contexts)
-    problems.extend(assertion_warnings)
-    if assertion_errors:
-        raise ValueError("generated CDA violates ART-DECOR assertions:\n" + "\n".join(assertion_errors))
+    if validation_evidence is not None:
+        # Diagnostic evidence is not used by execution or persisted in sidecars.
+        # Record XML preorder positions and compiled node locations, not rules.
+        elements = {id(element): index for index, element in enumerate(roots[0].iter())}
+        validation_evidence["cda_evidence"] = {
+            "assignments": assignment_evidence(assignments),
+            "defaults": target_defaults,
+            "contexts": [
+                {"element": elements[id(element)], "location": list(location)}
+                for element, location in assertion_contexts or []
+            ],
+        }
     ET.indent(roots[0], space="  ")
     return ET.tostring(roots[0], encoding="utf-8", xml_declaration=True), problems

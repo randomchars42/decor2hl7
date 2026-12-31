@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Mapping
 
-from decor2hl7 import validate
+from decor2hl7.specification import validation as validate
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.compile.artifacts import write_build_diagnostics

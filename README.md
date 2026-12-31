@@ -172,7 +172,12 @@ physical tree construction and narrative rules, with the existing constraints,
 input/code mappings and active SQL, in a checksummed directory. Runtime loads
 these prepared products and does not compile them again. It needs no source
 ART-DECOR cache or editable mapping. Mapping-fixture verification uses the
-same site compilation and runtime CLIs in a disposable workspace. The default is `ROOT/deployment`; pass
+same site compilation and runtime CLIs in a disposable workspace, then validates
+actual output through the specification CLI. Formal dataset and CDA validation
+are separate from execution. Use `decor2hl7-spec validate-dataset REPORT` or
+`validate-transformation REPORT` on a fresh diagnostic `transform --report REPORT`,
+and `decor2hl7-spec validate-cda XML...` with the selected specification workspace
+for XSD and Schematron. The runtime deployment contains no conformance validators. The default is `ROOT/deployment`; pass
 `--deployment PATH` on any runtime command to use another directory. Local
 connection settings stay in `site/<release>/site.json` or the explicit
 `--site-config PATH`. Recompile to a new directory when SQL, mappings or

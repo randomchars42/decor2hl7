@@ -29,7 +29,7 @@ from ...cda.terminology import (
     NULL_FLAVORS_WITH_ORIGINAL_TEXT, finite_mapping_binding_errors,
 )
 from ...bindings import non_null_requirement_satisfied
-from ...cooccurrence import (
+from ..cooccurrence import (
     constrained_datatype_components, cooccurrence_problem_message,
     unavoidable_targets_problems,
 )

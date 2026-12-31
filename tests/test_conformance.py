@@ -17,7 +17,7 @@ from decor2hl7.specification.compile.schematron import (
     attach_constraints, read_constraints, read_datatype_cooccurrences,
     split_xpath,
 )
-from decor2hl7.cda.conformance import (
+from decor2hl7.specification.cda_validation import (
     _profile_extension_projection, _safe_member, decor_core_dir,
     validate_cda_documents, validate_xsd, validation_package_problems,
     write_conformance_report,
@@ -751,10 +751,10 @@ class ConformanceTests(unittest.TestCase):
             document = root / "document.xml"
             document.write_text("<ClinicalDocument/>", encoding="utf-8")
             with (
-                patch("decor2hl7.cda.conformance.validation_packages_available", return_value=True),
-                patch("decor2hl7.cda.conformance.cda_schema_path", return_value=root / "cda.xsd"),
-                patch("decor2hl7.cda.conformance.validate_xsd", return_value=[]),
-                patch("decor2hl7.cda.conformance.validate_schematron", return_value=[]) as schematron,
+                patch("decor2hl7.specification.cda_validation.validation_packages_available", return_value=True),
+                patch("decor2hl7.specification.cda_validation.cda_schema_path", return_value=root / "cda.xsd"),
+                patch("decor2hl7.specification.cda_validation.validate_xsd", return_value=[]),
+                patch("decor2hl7.specification.cda_validation.validate_schematron", return_value=[]) as schematron,
             ):
                 result = validate_cda_documents(
                     release_dir, model_dir, [document], root / "report"

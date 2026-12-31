@@ -12,7 +12,7 @@ owners and different reuse scopes:
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | **Specification and target mapping** — clinical mapping reviewer  | An exact ART-DECOR release and transaction                                                        | A reviewed, shareable dataset-to-target mapping          | Decide what the specification means and which mappings are clinically valid              |
 | **Site and input configuration** — site integration administrator | The compiled dataset and a reviewed mapping, plus one site's export or read-only replica          | A compiled deployment and local connections | Describe queries, files, columns, joins, local codes, identifiers, and deployment values |
-| **Runtime operation** — runtime operator                          | Compiled deployment, local connections, and an input snapshot or configured source | Validated output documents and delivery state            | Extract when configured, check, transform, validate, monitor, and optionally deliver     |
+| **Runtime operation** — runtime operator                          | Compiled deployment, local connections, and an input snapshot or configured source | Generated documents and delivery state            | Extract when configured, check, transform, monitor, and optionally deliver     |
 
 These are handoffs, not one shared configuration task:
 

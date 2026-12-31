@@ -317,7 +317,9 @@ decor2hl7 check-input --input /data/decor2hl7-test-input
 ```
 
 For a database source, `check` also verifies queries and connectivity. Extract
-into a **new** directory, then validate that exact snapshot:
+into a **new** directory, then check that exact snapshot for local input and
+conversion problems. Formal normalized dataset validation is a separate
+specification-side test:
 
 ```bash
 decor2hl7 check

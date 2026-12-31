@@ -19,7 +19,7 @@ from typing import Any, Mapping, Sequence
 from ..hashing import sha256_file
 from ..i18n import localized, message as _msg
 from ..workspace import write_json
-from .core import CORE_REVISION
+from ..cda.core import CORE_REVISION
 
 
 SVRL = "{http://purl.oclc.org/dsdl/svrl}"
