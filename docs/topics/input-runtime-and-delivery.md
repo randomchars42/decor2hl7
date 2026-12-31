@@ -165,13 +165,22 @@ possible without silently authorizing a different compilation. Sending commands
 also validate their complete transport contract before extraction or rendering.
 
 
+Before ingestion, a transforming command validates the admitted configuration
+and prepares one in-memory binding plan from its model, CDA model and mapping.
+The plan contains no patient values: static targets, occurrence alignment,
+structural source rules, reviewed target defaults and the missing-value policy
+are resolved once. The existing renderer still interprets the compiled CDA
+tree and narrative rules. Configuration errors remain systemic; patient-specific
+assignment and rendering failures remain isolated to the record. No serialized
+deployment format or state migration is introduced by this preparation.
+
 The runtime sequence is:
 
 ```text
 optional database extraction -> immutable external input snapshot
   -> ingest and join
   -> normalize and validate
-  -> build occurrence-aware assignments
+  -> classify the record and execute prepared occurrence-aware assignments
   -> render CDA from compiled representations
   -> evaluate assertions
   -> optionally publish/send

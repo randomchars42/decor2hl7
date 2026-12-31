@@ -163,6 +163,10 @@ decor2hl7 send
 decor2hl7 status
 ```
 
+Runtime prepares static CDA assignments once per transforming run and reuses
+them for the individual records. This does not change the workspace artifact
+formats or commands.
+
 `check-deployment` checks the compiled and reviewed artifacts and any configured
 source connection. Use `decor2hl7 check` where the fetched ART-DECOR cache is
 available to also verify release integrity and compiled-to-source parity.
