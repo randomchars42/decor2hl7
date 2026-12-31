@@ -75,7 +75,10 @@ Generated entry fragment IDs are placed in the first matching occurrence value
 cell; unmatched fragments remain a list, so every reference still resolves.
 For a plain text section target, the same labelled content uses a compact text
 fallback. This presentation is derived from the reviewed mapping and normalized
-record; it does not add clinical assignments.
+record; it does not add clinical assignments. Section ownership and entry-link
+relationships are prepared once per transforming run; wording, occurrences and
+fragment IDs are completed for each record (see
+[`mapping-and-construction.md`](mapping-and-construction.md#narrative-presentation)).
 
 Automatic optional `originalText` is omitted for fully coded values, including
 local aliases whose wording differs from the emitted code and display name.

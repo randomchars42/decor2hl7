@@ -140,10 +140,21 @@ Preparation does not infer a new mapping, select a clinical alternative, change
 the approved transforms, or alter `cda.json` or `cda-mapping.json`. Static
 configuration checks remain required before production execution. Physical
 tree rendering uses a separate in-memory tree plan (see
-[`cda-compilation-and-validation.md`](cda-compilation-and-validation.md));
-narrative preparation retains its current implementation.
+[`cda-compilation-and-validation.md`](cda-compilation-and-validation.md)),
+and narrative preparation resolves presentation rules once per run.
 
 ## Narrative presentation
+
+`cda.narrative.compile_narratives()` prepares section ownership, titles,
+source labels, source-to-section occurrence projections, structure-source
+metadata and the document language once per transforming run. It also indexes
+the compiled entry-reference relationships by their exact physical owner
+locations. The plan holds read-only configuration references and no patient
+values. The existing presentation functions select and format contributions,
+choose coalesce winners, preserve sparse occurrence identity, and generate
+record/version-local fragment IDs for each actual record. This introduces no
+new narrative syntax or serialized artifact; direct single-record calls use the
+same preparation and execution functions.
 
 Every present executable field mapping is also presented in the narrative of
 its owning CDA section. Direct mappings to the section text remain paragraphs;

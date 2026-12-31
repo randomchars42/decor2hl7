@@ -208,7 +208,7 @@ def structure_rules(mapping: Mapping[str, Any]) -> list[dict[str, Any]]:
     return []
 
 
-def _structure_sources(rule: Mapping[str, Any]) -> list[dict[str, Any]]:
+def structure_sources(rule: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Normalize concise and transform-bearing structure sources."""
     result: list[dict[str, Any]] = []
     for item in rule.get("sources", []):
@@ -1689,11 +1689,11 @@ def compile_bindings(
         branch_constants: tuple[Mapping[str, Any], ...] = ()
         repeat_depth = 0
         if kind in {"coalesce", "concatenate"}:
-            sources = tuple(source_binding(spec) for spec in _structure_sources(structure))
+            sources = tuple(source_binding(spec) for spec in structure_sources(structure))
         elif kind == "compose_coded":
             by_role = {
                 str(spec.get("role") or ""): spec
-                for spec in _structure_sources(structure)
+                for spec in structure_sources(structure)
             }
             sources = tuple(
                 source_binding(by_role.get(role, {}))
@@ -1900,7 +1900,7 @@ def covered_shared_claims(mapping: Mapping[str, Any]) -> dict[str, set[str]]:
         kind = str(rule.get("type") or "")
         if kind in {"coalesce", "concatenate", "compose_coded"} and rule.get("target"):
             covered[str(rule["target"])] = {
-                str(spec["source"]) for spec in _structure_sources(rule)
+                str(spec["source"]) for spec in structure_sources(rule)
             }
         elif kind == "repeat_by_discriminator":
             for branch in rule.get("branches", []):
@@ -1969,7 +1969,7 @@ def validate_structures(
             for_each_targets[location] = rule_id
             continue
         if kind in {"coalesce", "concatenate", "compose_coded"}:
-            source_specs = _structure_sources(rule)
+            source_specs = structure_sources(rule)
             sources = [str(spec["source"]) for spec in source_specs]
             target_name = str(rule.get("target") or "")
             if kind == "compose_coded" and len(sources) != 2:
