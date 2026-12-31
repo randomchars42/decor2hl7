@@ -1661,8 +1661,14 @@ def compile_bindings(
                 constants if isinstance(constants, Mapping) else {}
                 for constants in (branch.get("constants", {}) for branch in branches)
             )
+        options: dict[str, Any] = {
+            key: structure[key] for key in (
+                "policy", "separator", "transform", "null_flavor",
+                "coalesce_existing_discriminator", "discriminator",
+            ) if key in structure
+        }
         structures.append(StructureBinding(
-            kind, rule_id, structure, target_name, sources, branch_constants, repeat_depth,
+            kind, rule_id, options, target_name, sources, branch_constants, repeat_depth,
         ))
 
     return BindingPlan(

@@ -40,7 +40,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     from .cda.narrative import narrative_blocks
     from .ui import out as _out
     from .runtime.preflight import (
-        configured_source_errors, print_build_degradation,
+        configured_source_errors,
         report_configuration,
     )
     from .specification.build import _print_source_parity, _verify_compiled_sources
@@ -73,7 +73,10 @@ def cmd_check(args: argparse.Namespace) -> int:
     _out(f"{_msg('ui.required_unmapped_cda_leaves')} nullFlavor={completion_flavor}")
     _out(f"{_msg('ui.cda_unresolved_templates')} {len(cda.get('unresolved_templates', []))}")
     _print_source_parity(parity)
-    print_build_degradation(bundle.model)
+    closure = model.get("meta", {}).get("artifact_closure", {})
+    unavailable = closure.get("unavailable_artifacts", [])
+    if unavailable:
+        _out(f"build {_msg('ui.warning')} {len(unavailable)} {_msg('ui.unavailable_dependency_artifacts')}")
     return report_configuration(errors)
 
 

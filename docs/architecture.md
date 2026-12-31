@@ -103,7 +103,7 @@ Artifact-producing commands own their output paths:
 | `init-cda-mapping` | reviewed mapping bundle and lock |
 | `propose-input` | site-local CSV/code proposals |
 | `init-site-config` | reviewed site bundle |
-| `compile-template` | portable model, physical CDA and prepared template |
+| `compile-template` | portable execution constraints and prepared template |
 | `compile-deployment` | unchanged portable files plus site policy, mappings and SQL in a new directory |
 | `setup-test` | isolated generated or authored fixture |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
@@ -200,8 +200,10 @@ compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
 `ReviewedBundle` names the six inputs for the combined specification/site
-check. The site loader instead admits the three portable files and its own
-configuration. Runtime loads the distinct `Deployment` contract. Normalization checks its resulting records at the owning boundary.
+check. The site loader reads `constraints.json` and its own configuration;
+it passes `template.json` through unchanged at deployment compilation. Runtime
+loads the distinct `Deployment` contract. The specification models and their
+formal validation evidence never cross the portable boundary. Normalization checks its resulting records at the owning boundary.
 
 These types describe the internal format, not the names or membership of a
 particular specification. New datapoints, template identities and terminology
@@ -264,13 +266,13 @@ and prepares three execution plans:
   and exact physical entry-to-section relationships. Record execution selects
   actual contributions, winners, occurrences and fragment IDs.
 
-The portable directory contains the executable JSON template and its referenced
-`model.json` and `cda.json`. The template includes release/transaction identity,
-the reviewed mapping digest and required site placeholder channels. The site
-workflow consumes only these three files; no selection, mapping, mapping lock
-or acquisition artifacts are needed. `compile-deployment` checks local
-configuration and copies the files byte-for-byte, adding site mappings, policy,
-SQL and the deployment manifest. Narrative language is selected from site policy
+The portable directory contains `template.json` (the executable construction
+tree and plans) and `constraints.json` (input and placeholder definitions,
+release/transaction identity, the reviewed mapping digest and required site
+placeholder channels). The site workflow reads only the constraints; no
+selection, full model, mapping, mapping lock or acquisition artifacts are
+needed. `compile-deployment` checks local configuration, copies both files
+byte-for-byte, and adds site mappings, policy, SQL and the deployment manifest. Narrative language is selected from site policy
 at execution, not during portable compilation. A manifest still pins the
 complete deployment product set.
 No duplicate constraint schema or renderer is introduced. The directory

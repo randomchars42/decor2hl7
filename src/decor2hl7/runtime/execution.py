@@ -86,8 +86,8 @@ def _prune_absent_pending(out_dir: Path, current_keys: set[str], state_path: Pat
 
 
 def _transformation_context(
-    release: Mapping[str, Any], transaction: Mapping[str, Any], model: Mapping[str, Any],
-    cda: Mapping[str, Any], mapping_sha256: str, site: Mapping[str, Any],
+    release: Mapping[str, Any], transaction: Mapping[str, Any], files: Mapping[str, str],
+    site: Mapping[str, Any],
 ) -> dict[str, Any]:
     relevant_site = {
         "identifiers": site.get("identifiers", {}),
@@ -98,8 +98,8 @@ def _transformation_context(
         "decor2hl7": __version__,
         "release": {"key": release.get("key"), "date": release.get("date")},
         "transaction": {"id": transaction.get("id"), "effective_date": transaction.get("effective_date")},
-        "model": _json_digest(model), "cda": _json_digest(cda),
-        "cda_mapping": mapping_sha256, "site": _json_digest(relevant_site),
+        "constraints": files["constraints.json"], "template": files["template.json"],
+        "site": _json_digest(relevant_site),
     }
 
 
@@ -202,7 +202,7 @@ def _transform(
 
     release, transaction = runtime_bundle.release, runtime_bundle.transaction
     bundle = runtime_bundle.compiled
-    model, cda = bundle.model, bundle.cda
+    model = bundle.model
     csv_mapping, codes_mapping = bundle.csv_mapping, bundle.codes_mapping
     site = runtime_bundle.site
     template = bundle.template
@@ -234,7 +234,7 @@ def _transform(
     if not dry_run and prune_absent and limit is None:
         _prune_absent_pending(out_dir, current_keys, state_path)
     transformation_context = _transformation_context(
-        release, transaction, model, cda, str(bundle.manifest["mapping_sha256"]), site,
+        release, transaction, bundle.manifest["files"], site,
     )
     for record in records:
         raw_key = str(record["key"])

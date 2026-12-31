@@ -181,6 +181,7 @@ class PreparedNode:
     representation_target: Mapping[str, Any] | None
     represented_attributes: frozenset[str]
     fixed_code: Mapping[str, Any] | None
+    assertion_context: bool
 
 
 @dataclass(frozen=True)
@@ -301,7 +302,7 @@ def compile_tree(cda: Mapping[str, Any]) -> TreePlan:
             tuple(_ordered_children(node)), frozenset(subtree),
             _qname(str(node.get("name") or "element"), str(node.get("namespace_uri") or "") or None),
             identity, attribute_qnames, fixed_attributes, representation_target,
-            represented_attributes, fixed_code,
+            represented_attributes, fixed_code, bool(node.get("validation_rules")),
         )
         return nodes[location].subtree_targets
 
@@ -941,7 +942,7 @@ def _render_transparent(
                     f"{current!r} != {value!r}"
                 )
             parent.set(qname, str(value))
-    if assertion_contexts is not None and node.get("validation_rules"):
+    if assertion_contexts is not None and tree.nodes[location].assertion_context:
         if parent is None:
             raise ValueError(
                 "ART-DECOR template-context validation rule has no XML owner"
@@ -1270,7 +1271,7 @@ def _render_node_once(
     if node.get("xsi_type"):
         element.set(f"{{{XSI}}}type", str(node["xsi_type"]))
 
-    if assertion_contexts is not None and node.get("validation_rules"):
+    if assertion_contexts is not None and tree.nodes[location].assertion_context:
         assertion_contexts.append((element, location))
 
     _render_attributes(

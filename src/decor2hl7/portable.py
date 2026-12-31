@@ -8,7 +8,7 @@ from .bindings import SITE_REQUIREMENT_CHANNELS
 from .i18n import message as _msg
 from .workspace import load_json
 
-PORTABLE_FILES = ("model.json", "cda.json", "template.json")
+PORTABLE_FILES = ("constraints.json", "template.json")
 
 
 def portable_directory(root: Path, override: str | Path | None = None) -> Path:
@@ -34,13 +34,22 @@ def read_identity(value: Mapping[str, Any]) -> None:
         raise ValueError(_msg("ui.deployment_mapping_digest"))
 
 
-def read_portable(directory: Path) -> dict[str, Any]:
-    """Read identity, site placeholder names and the executable plan."""
-    value = load_json(directory / "template.json")
+def read_constraints(directory: Path) -> dict[str, Any]:
+    """Read identity, input definitions and placeholder constraints, not the tree."""
+    value = load_json(directory / "constraints.json")
     read_identity(value)
     requirements = value.get("site_requirements")
-    if not isinstance(value.get("plans"), dict) or not isinstance(requirements, dict) or any(
-        not isinstance(channel, str) or channel not in SITE_REQUIREMENT_CHANNELS for channel in requirements.values()
+    dataset, placeholders = value.get("dataset"), value.get("placeholders")
+    if (
+        not isinstance(dataset, dict)
+        or not all(isinstance(dataset.get(key), dict) for key in ("meta", "fields", "groups"))
+        or not isinstance(placeholders, dict)
+        or not all(isinstance(placeholders.get(key), dict) for key in ("targets", "terminology_constraints"))
+        or not isinstance(requirements, dict)
+        or any(
+            not isinstance(channel, str) or channel not in SITE_REQUIREMENT_CHANNELS
+            for channel in requirements.values()
+        )
     ):
         raise ValueError(_msg("ui.template_metadata_invalid"))
     return value

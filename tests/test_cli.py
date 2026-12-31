@@ -272,12 +272,13 @@ class CliTests(unittest.TestCase):
 
     def _portable_site_fixture(self, root: Path) -> None:
         model = transaction_model_dir(root) / "model.json"
-        if model.is_file():
-            write_json(root / "portable/model.json", load_json(model))
-        write_json(root / "portable/template.json", {
+        from decor2hl7.specification.execution_projection import input_constraints
+        write_json(root / "portable/constraints.json", {
             "release": {key: RELEASES[0][key] for key in ("key", "date")},
             "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
-            "mapping_sha256": "0" * 64, "site_requirements": {}, "plans": {},
+            "mapping_sha256": "0" * 64, "site_requirements": {},
+            "dataset": input_constraints(load_json(model) if model.is_file() else {}),
+            "placeholders": {"targets": {}, "terminology_constraints": {}},
         })
 
     def test_propose_input_writes_only_csv_and_code_proposals(self) -> None:
@@ -710,8 +711,8 @@ class CliTests(unittest.TestCase):
             site_root = root / "independent-site"
             portable = site_root / "portable"
             self.assertEqual(main(["--root", str(root), "compile-template", "--output", str(portable)]), 0)
-            self.assertEqual({path.name for path in portable.iterdir()}, {"model.json", "cda.json", "template.json"})
-            self.assertEqual(load_json(portable / "template.json")["site_requirements"],
+            self.assertEqual({path.name for path in portable.iterdir()}, {"constraints.json", "template.json"})
+            self.assertEqual(load_json(portable / "constraints.json")["site_requirements"],
                              {"Header.confidentialityCode": "values"})
             config = site_root / "config"
             for name in ("csv-mapping", "codes-mapping"):

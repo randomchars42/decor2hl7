@@ -55,9 +55,11 @@ select -> fetch -> build -> init-cda-mapping -> check-cda-mapping -> test
 
 The product is `mapping/<release>/<transaction>/cda-mapping.json` plus its
 identity lock and generated review guides. It contains no site CSV layout.
-`compile-template` publishes three site-independent execution files:
-`model.json`, `cda.json` and `template.json` with release/transaction identity,
-prepared plans and site placeholder requirements.
+`compile-template` publishes two site-independent execution files:
+`constraints.json` (identity, input and placeholder constraints) and
+`template.json` (prepared construction, binding and narrative plans). The
+full dataset/CDA models, source evidence and formal validation rules stay in
+the specification workspace.
 
 ### Site and input configuration
 

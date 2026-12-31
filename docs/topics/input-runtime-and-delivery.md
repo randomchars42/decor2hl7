@@ -52,8 +52,12 @@ Stage 1 first publishes the execution files from the reviewed mapping:
 decor2hl7-spec compile-template --output portable
 ```
 Share this entire directory with the site administrator. It contains
-`model.json`, `cda.json` and `template.json` (including selected identity and
-required site placeholders). The site needs neither the reviewed mapping and
+`constraints.json` (selected identity, input fields/occurrences, value domains,
+physical placeholder constraints and required site values) and `template.json`
+(prepared XML construction, binding and narrative plans). The full dataset and
+CDA models, provenance, source artifacts and formal validation rules stay in
+Stage 1. Stage 2 reads only constraints for site configuration; the template
+is passed through unchanged. The site needs neither the reviewed mapping and
 lock nor the original specification workspace. All site commands accept
 `--portable PATH`; the default is `ROOT/portable`.
 
@@ -78,8 +82,7 @@ new directory, rather than editing the generated products:
 ```text
 DEPLOYMENT/
 ├── deployment.json      format version, identity, reviewed mapping digest, checksums
-├── model.json           existing target-neutral dataset and constraints
-├── cda.json             existing physical CDA tree, targets and constraints
+├── constraints.json     identity, input and physical placeholder constraints
 ├── template.json        prepared element, binding and narrative plans
 ├── csv-mapping.json     query/CSV columns to dataset paths
 ├── codes-mapping.json   source values to dataset values
@@ -94,9 +97,12 @@ relative filenames. The source-to-query association is unchanged. For CSV-only
 input no SQL is copied. Query content is not generated, rewritten or validated
 against a database at compile time.
 
-The JSON template stores the existing prepared plans; dataset and CDA
-constraints stay in their respective models, referenced by field, target and
-physical location. The three portable files are copied unchanged. The manifest is format version 3 and identifies the actual
+The JSON template stores the existing prepared plans and projected XML particles,
+referencing executable constraints by field, target and physical location.
+Physical particle order and the diagnostic assertion-context markers survive
+projection so Stage 1 can validate diagnostic output against its full models;
+the assertions themselves are not deployed. The two portable files are copied
+unchanged. The manifest is format version 4 and identifies the actual
 reviewed mapping by its semantic digest, not by the informational mapping hash
 at lock creation. It pins the byte checksums and membership of all products.
 The reader checks those products and reconstructs the existing plan types
@@ -231,7 +237,7 @@ opening a connection. Run it as `decor2hl7 check-deployment` or
 `decor2hl7 check` includes the release cache and compiled-to-source parity and
 is available where those source artifacts are present.
 
-Loading the deployment checks the stable shapes of its models, mappings,
+Loading the deployment checks the stable shapes of its constraints, mappings,
 site policy and restored plans. The returned bundle has named products; malformed
 nested executable data fails before ingestion. These structural checks do not
 replace terminology, occurrence or construction validation. Each command admits
@@ -244,8 +250,8 @@ Both reject an overlapping run and release the lock when the command exits.
 
 Before portable compilation in Stage 1, the mapping lock must match release and
 transaction identity and exact compiled model and CDA digests. Runtime checks the manifest and file
-checksums instead; the actual reviewed mapping digest supplied by the manifest
-continues to contribute to the document fingerprint. Sending commands also
+checksums instead; the execution constraints and template file digests
+contribute to the document fingerprint. Sending commands also
 validate their complete transport contract before extraction or rendering.
 
 
@@ -278,7 +284,7 @@ resolved through the same compiled target and terminology constraints. Naive
 datetimes use the configured site timezone.
 
 The transformation fingerprint includes normalized values and occurrence
-structure, compiled specification, mapping, relevant site policy, and renderer
+structure, the compiled execution constraints and template, relevant site policy, and renderer
 identity. It excludes physical input paths and CSV line numbers. State keys are
 scoped by transaction OID and raw record identity, allowing corrections while
 preventing unchanged duplicate output.

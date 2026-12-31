@@ -40,13 +40,6 @@ def configured_source_errors(
     return errors
 
 
-def print_build_degradation(model: Mapping[str, Any]) -> None:
-    closure = model.get("meta", {}).get("artifact_closure", {})
-    unavailable = closure.get("unavailable_artifacts", []) if isinstance(closure, Mapping) else []
-    if isinstance(unavailable, list) and unavailable:
-        _out(f"build {_msg('ui.warning')} {len(unavailable)} {_msg('ui.unavailable_dependency_artifacts')}")
-
-
 def report_configuration(errors: Sequence[str]) -> int:
     if errors:
         _out(_msg('ui.configuration_errors'))
@@ -73,6 +66,4 @@ def cmd_check_deployment(args: argparse.Namespace) -> int:
     _out(f"{_msg('ui.deployment_structure_bindings')} {len(bindings.structures)}")
     _out(f"CDA target defaults: {len(bindings.target_defaults)}")
     _out(f"{_msg('ui.required_unmapped_cda_leaves')} nullFlavor={bindings.required_null_flavor}")
-    _out(f"{_msg('ui.cda_unresolved_templates')} {len(bundle.cda.get('unresolved_templates', []))}")
-    print_build_degradation(bundle.model)
     return report_configuration(errors)

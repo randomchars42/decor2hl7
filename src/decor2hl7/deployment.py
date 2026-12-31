@@ -12,16 +12,16 @@ from typing import Any, Mapping
 
 from .cda.template import PreparedTemplate, read_template
 from .contracts import (
-    CdaModel, CodeMapping, DatasetModel, InputMapping, SiteConfig,
-    cda_model, code_mapping, dataset_model, input_mapping, site_config,
+    CodeMapping, DatasetModel, InputMapping, SiteConfig,
+    code_mapping, dataset_model, input_mapping, site_config,
 )
 from .hashing import sha256_file
 from .i18n import message as _msg
 from .workspace import load_json
-from .portable import PORTABLE_FILES, read_identity, read_portable
+from .portable import PORTABLE_FILES, read_identity, read_constraints
 
 MANIFEST = "deployment.json"
-VERSION = 3
+VERSION = 4
 PRODUCTS = frozenset({
     *PORTABLE_FILES, "csv-mapping.json", "codes-mapping.json", "site.json",
 })
@@ -31,7 +31,6 @@ PRODUCTS = frozenset({
 class Deployment:
     manifest: Mapping[str, Any]
     model: DatasetModel
-    cda: CdaModel
     csv_mapping: InputMapping
     codes_mapping: CodeMapping
     site: SiteConfig
@@ -98,8 +97,8 @@ def read_manifest(directory: Path) -> dict[str, Any]:
 def load_deployment(directory: Path) -> Deployment:
     """Read the exact products and restore the executable plan; do not recompile."""
     manifest = read_manifest(directory)
-    model = dataset_model(load_json(directory / "model.json"), directory / "model.json")
-    cda = cda_model(load_json(directory / "cda.json"), directory / "cda.json")
+    constraints = read_constraints(directory)
+    model = dataset_model(constraints["dataset"], directory / "constraints.json")
     csv_mapping = input_mapping(load_json(directory / "csv-mapping.json"))
     codes_mapping = code_mapping(load_json(directory / "codes-mapping.json"))
     site = site_config(load_json(directory / "site.json"))
@@ -118,8 +117,7 @@ def load_deployment(directory: Path) -> Deployment:
             or not name.startswith("sql/") for name in queries.values()
         ):
             raise ValueError(_msg("ui.deployment_queries_invalid"))
-    portable = read_portable(directory)
-    if any(portable[key] != manifest[key] for key in ("release", "transaction", "mapping_sha256")):
+    if any(constraints[key] != manifest[key] for key in ("release", "transaction", "mapping_sha256")):
         raise ValueError(_msg("ui.template_metadata_invalid"))
-    template = read_template(portable["plans"], model, cda)
-    return Deployment(manifest, model, cda, csv_mapping, codes_mapping, site, template)
+    template = read_template(load_json(directory / "template.json"), model, constraints["placeholders"])
+    return Deployment(manifest, model, csv_mapping, codes_mapping, site, template)

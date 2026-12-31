@@ -177,7 +177,8 @@ Publish the site-independent execution files after mapping review:
 decor2hl7-spec compile-template --output portable
 ```
 
-Share `portable/` containing `model.json`, `cda.json` and `template.json`.
+Share `portable/` containing `constraints.json` and `template.json`. Retain
+the full compiled dataset and CDA models in the specification workspace.
 Record remaining decisions and the site requirements listed by the mapping
 check; review guides may be shared for context. The original workspace
 selection, reviewed mapping, mapping lock, acquisition files and validators
