@@ -21,7 +21,6 @@ from ..bindings import (
     assigned_value_at,
     authorizes_coded_original_text,
     BindingPlan,
-    compile_bindings,
     execute_bindings,
     fallback_if_active_value,
     is_fallback_if_active,
@@ -33,7 +32,7 @@ from ..cooccurrence import (
 )
 from .semantics import units_equivalent
 from .model import ValueRepresentationKind
-from .narrative import NarrativePlan, compile_narratives, execute_narratives, complete_linked_narratives
+from .narrative import NarrativePlan, execute_narratives, complete_linked_narratives
 from .tree import Location, parse_location
 from .terminology import (
     NULL_FLAVOR_CODE_SYSTEM,
@@ -190,7 +189,7 @@ class PreparedNode:
 
 @dataclass(frozen=True)
 class TreePlan:
-    """In-memory indexes over the read-only CDA model; no record data or new format."""
+    """Prepared indexes over the read-only CDA model, without record data."""
 
     cda: Mapping[str, Any]
     nodes: Mapping[Location, PreparedNode]
@@ -212,7 +211,7 @@ def _local_name(value: str) -> str:
 
 
 def compile_tree(cda: Mapping[str, Any]) -> TreePlan:
-    """Prepare physical navigation and construction rules once per run."""
+    """Prepare physical navigation and construction rules at deployment compilation."""
     document = cda.get("document", [])
     if not document:
         raise ValueError("compiled CDA model contains no document element")
@@ -1427,24 +1426,24 @@ def _inject_document_replacement(
 
 def emit(
     record: Mapping[str, Any],
-    model: Mapping[str, Any],
-    cda: Mapping[str, Any],
-    mapping: Mapping[str, Any],
     site: Mapping[str, Any],
     *,
+    binding_plan: BindingPlan,
+    tree_plan: TreePlan,
+    narrative_plan: NarrativePlan,
     document_version: int = 1,
     previous_document: Mapping[str, Any] | None = None,
-    binding_plan: BindingPlan | None = None,
-    tree_plan: TreePlan | None = None,
-    narrative_plan: NarrativePlan | None = None,
+    assigned_targets: set[str] | None = None,
 ) -> tuple[bytes, list[str]]:
-    targets = cda.get("targets", {})
-    plan = binding_plan if binding_plan is not None else compile_bindings(model, cda, mapping)
+    """Render a record using only prepared plans; optionally collect binding evidence."""
+    plan, tree, narrative = binding_plan, tree_plan, narrative_plan
+    cda = tree.cda
+    targets = plan.targets
     assignments, problems = execute_bindings(record, plan, site)
     target_defaults = plan.target_defaults
-    tree = tree_plan if tree_plan is not None else compile_tree(cda)
-    narrative = narrative_plan if narrative_plan is not None else compile_narratives(model, cda, mapping, site)
     explicit_assignment_names = set(assignments)
+    if assigned_targets is not None:
+        assigned_targets.update(explicit_assignment_names)
 
     generation_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     organization = site.get("organization", {})

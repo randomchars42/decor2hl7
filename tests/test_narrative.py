@@ -5,8 +5,8 @@ import unittest
 from typing import Any
 from unittest.mock import patch
 
+from tests.render_helpers import build_section_narratives
 from decor2hl7.cda.narrative import (
-    build_section_narratives,
     compile_narratives,
     complete_linked_narratives,
     execute_narratives,

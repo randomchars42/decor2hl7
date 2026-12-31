@@ -41,6 +41,7 @@ def _extract_source_options(parser: argparse.ArgumentParser, translator: Transla
 def _transform_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     help_text = translator.text
     parser.add_argument("--input", help=help_text("cli.input_help"))
+    parser.add_argument("--report", help=help_text("cli.transform_report_help"))
     _deployment_options(parser, translator)
 
 
@@ -80,3 +81,7 @@ COMMANDS = (
 
 def main(argv: Sequence[str] | None = None) -> int:
     return run_cli("decor2hl7-runtime", COMMANDS, argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

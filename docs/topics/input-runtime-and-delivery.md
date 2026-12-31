@@ -1,7 +1,7 @@
 # Site input, runtime, testing, and delivery
 
 Site input configuration, portable target mapping, and runtime operation have
-different owners. Runtime consumes compiled models and reviewed configuration;
+different owners. Runtime consumes a checked compiled deployment and local connection settings;
 it never accesses ART-DECOR XML or services.
 
 Related decisions: DEC-002, DEC-005, DEC-006, DEC-007, DEC-034, DEC-035,
@@ -311,6 +311,15 @@ same `setId` root and extension, creates a new document `id`, and renders a CDA
 `id`, `setId`, and version. This production role is available only when the
 compiled document admits the root `relatedDocument` slot.
 
+For diagnostic runs, `transform --report PATH` writes a new JSON file outside
+the compiled deployment. It contains the run summary and per-record status,
+normalized field-presence names, validation messages, actual binding target
+names for newly rendered documents (before system/fallback/narrative additions),
+emitted document paths and rendering warnings or errors. Reused/unchanged
+documents are identified without recomputing assignments. This optional evidence
+does not change fingerprints, pending sidecars or delivery state. It contains
+record keys and may include sensitive diagnostic text; keep it private.
+
 Record validation and rendering failures are isolated under
 `state/quarantine/<run-id>/` and do not stop later records. Systemic
 configuration, extraction, and state errors abort the run. The site-owned
@@ -347,9 +356,15 @@ files or site values. Only an admitted plan can copy sources and apply its site
 configuration. The fixture command still stages those files before replacing an
 existing fixture.
 
-`setup-test --scenario` creates an isolated fixture; `test-cda-mapping` runs the
-ordinary ingestion, validation, binding, rendering, and assertion modules
-without production state or transport. The deterministic synthetic generator
+`setup-test --scenario` creates an isolated fixture. `test-cda-mapping` invokes
+`compile-deployment` through the site CLI using the fixture configuration and
+reviewed mapping lock, then invokes `transform --report PATH` through the
+runtime CLI in a new temporary operational root. The verifier checks the actual
+normalized field presence, assigned target names, validation/render outcomes
+and emitted XML against the scenario. It copies XML and writes the existing
+fixture results; it deletes the temporary deployment/state and never sends.
+This exercises the actual deployed path, not a second renderer or direct
+per-record compilation. A compile or runtime failure fails the mapping test. The deterministic synthetic generator
 remains available for broad smoke coverage, but it cannot prove mutually
 exclusive clinical branches.
 

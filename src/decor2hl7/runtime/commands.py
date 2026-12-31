@@ -28,6 +28,7 @@ def cmd_transform(args: argparse.Namespace) -> int:
     return execution.transform_documents(
         workspace_root(args), input_override=args.input,
         deployment_override=args.deployment, site_config_override=args.site_config,
+        report_path=args.report,
     )
 
 

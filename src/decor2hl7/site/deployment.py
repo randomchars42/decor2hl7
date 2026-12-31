@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .. import __version__, validate
-from ..artifact_config import load_runtime_bundle, site_paths
+from ..artifact_config import site_paths
+from .configuration import load_reviewed_bundle
 from ..bindings import compile_bindings
 from ..cda.conformance import (
     VALIDATION_ARCHIVES, cda_core_dir, decor_core_dir, package_archive_path,
@@ -128,7 +129,7 @@ def compile_deployment(
     release, transaction = selected_release(root), selected_transaction(root)
     if not isinstance(transaction.get("effective_date"), str) or not transaction["effective_date"]:
         raise ValueError(_msg("ui.deployment_transaction_date_required"))
-    bundle = load_runtime_bundle(root, cda_mapping_override, site_config_override)
+    bundle = load_reviewed_bundle(root, cda_mapping_override, site_config_override)
     errors = validate.check_compiled_configuration(bundle)
     if errors:
         raise ValueError("\n".join(errors))

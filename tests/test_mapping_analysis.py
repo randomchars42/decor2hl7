@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from decor2hl7 import data, validate
-from decor2hl7.bindings import build_assignments
+from tests.render_helpers import build_assignments
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.compile.artifacts import write_build_diagnostics
 from decor2hl7.specification.compile.cda import compile_cda
-from decor2hl7.cda import render as cda
+from tests.render_helpers import emit
 from decor2hl7.specification.mapping.reports import (
     render_accepted_cda_mappings_markdown,
     render_cda_mapping_markdown,
@@ -174,7 +174,7 @@ class MappingAnalysisTests(unittest.TestCase):
         )
         self.assertTrue(any("physical locations" in error for error in errors))
         with self.assertRaises(ValueError):
-            cda.emit({"key": "1", "values": {"a": "x"}}, {"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}}, {})
+            emit({"key": "1", "values": {"a": "x"}}, {"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}}, {})
 
     def test_possible_targets_are_contextual_typed_and_claim_aware(self) -> None:
         def target(**values: Any) -> dict[str, Any]:
@@ -658,7 +658,7 @@ class MappingAnalysisTests(unittest.TestCase):
                 "key": "P1", "values": {"allergies.agent": raw},
                 "instances": {},
             }
-            payload, problems = cda.emit(
+            payload, problems = emit(
                 record, model, compiled, proposal,
                 {"null_flavor": {"unmapped_code": "UNK"}},
             )
@@ -805,7 +805,7 @@ class MappingAnalysisTests(unittest.TestCase):
 
             field = model["fields"]["referral"]
             internal = data.normalize_value("Internal", field, {}, {})
-            payload, problems = cda.emit(
+            payload, problems = emit(
                 {"key": "P1", "values": {"referral": internal}, "instances": {}},
                 model, compiled, mapping_cfg, {},
             )
@@ -817,7 +817,7 @@ class MappingAnalysisTests(unittest.TestCase):
             self.assertEqual(code.get("codeSystem"), "1.2.3")
 
             other = data.normalize_value("Other", field, {}, {})
-            payload, problems = cda.emit(
+            payload, problems = emit(
                 {"key": "P2", "values": {"referral": other}, "instances": {}},
                 model, compiled, mapping_cfg, {},
             )
@@ -869,7 +869,7 @@ class MappingAnalysisTests(unittest.TestCase):
             with self.assertRaisesRegex(
                 ValueError, "required ART-DECOR binding membership is unavailable",
             ):
-                cda.emit(
+                emit(
                     {
                         "key": "P3",
                         "values": {"referral": internal},

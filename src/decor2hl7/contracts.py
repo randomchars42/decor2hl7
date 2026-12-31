@@ -369,7 +369,7 @@ class NormalizedRecord(TypedDict):
 
 
 @dataclass(frozen=True)
-class RuntimeBundle:
+class ReviewedBundle:
     model: DatasetModel
     cda: CdaModel
     csv_mapping: InputMapping

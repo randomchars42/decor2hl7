@@ -8,7 +8,7 @@ from typing import Any, Mapping
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import xml.etree.ElementTree as ET
 
-from .contracts import NormalizedRecord, RuntimeBundle
+from .contracts import NormalizedRecord, ReviewedBundle
 from .domain import accepted_values, admitted_logical_values
 from .i18n import Translator, message as _msg
 
@@ -676,8 +676,8 @@ def check_config(
     return errors
 
 
-def check_compiled_configuration(bundle: RuntimeBundle) -> list[str]:
-    """Check the configuration admitted by the shared runtime bundle loader."""
+def check_compiled_configuration(bundle: ReviewedBundle) -> list[str]:
+    """Check the configuration admitted by the site configuration loader."""
     errors = verify_compiled_cda(bundle.cda)
     errors.extend(check_config(
         bundle.model, bundle.cda, bundle.csv_mapping, bundle.cda_mapping,

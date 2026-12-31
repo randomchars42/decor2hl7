@@ -82,6 +82,7 @@ WORKSPACE/
 ├── model/<release>/<transaction>/   generated models, audit data, and proposal
 ├── mapping/<release>/<transaction>/ reviewed portable target mapping
 ├── site/<release>/                  deployment and transaction input configuration
+├── deployment/                      checked runtime products
 ├── test/<release>/<transaction>/    isolated mapping verification
 ├── out/<release>/<transaction>/     generated runtime documents
 └── state/                           SQLite lineage, snapshots, runs, quarantine
@@ -170,7 +171,8 @@ The site-owned `compile-deployment` command prepares static CDA assignments,
 physical tree construction and narrative rules, with the existing constraints,
 input/code mappings and active SQL, in a checksummed directory. Runtime loads
 these prepared products and does not compile them again. It needs no source
-ART-DECOR cache or editable mapping. The default is `ROOT/deployment`; pass
+ART-DECOR cache or editable mapping. Mapping-fixture verification uses the
+same site compilation and runtime CLIs in a disposable workspace. The default is `ROOT/deployment`; pass
 `--deployment PATH` on any runtime command to use another directory. Local
 connection settings stay in `site/<release>/site.json` or the explicit
 `--site-config PATH`. Recompile to a new directory when SQL, mappings or

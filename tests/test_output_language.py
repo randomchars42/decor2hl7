@@ -209,6 +209,8 @@ class OutputLanguageTests(unittest.TestCase):
             out = root / "out"
 
             result, _status = run_fixture(
+                root,
+                root / "cda-mapping.json",
                 test_dir,
                 out,
                 {"fields": {}},

@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence, Iterable, Mapping
 
 from decor2hl7 import validate
-from decor2hl7.bindings import build_assignments, validate_structures
+from tests.render_helpers import build_assignments
+from decor2hl7.bindings import validate_structures
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.mapping.structural import (
     boolean_example_discriminator_rules,
@@ -18,7 +19,7 @@ from decor2hl7.specification.mapping.structural import (
     value_set_members,
 )
 from decor2hl7.specification.compile.cda import compile_cda
-from decor2hl7.cda import render as cda
+from tests.render_helpers import emit
 from decor2hl7.cda.datatypes import value_representation
 from decor2hl7.specification.compile.parity import declared_endpoint_parity, endpoint_parity_errors
 from decor2hl7.specification.mapping.reports import render_accepted_cda_mappings_markdown
@@ -451,7 +452,7 @@ class MappingInferenceTests(unittest.TestCase):
                 ["minimumMultiplicity", "mandatory"],
             )
 
-            payload, problems = cda.emit(
+            payload, problems = emit(
                 {"key": "1", "values": {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {"missing_required": "NI"}},
             )
@@ -1224,8 +1225,8 @@ class MappingInferenceTests(unittest.TestCase):
         }}}
         true_record = {"key": "P1", "values": {"contact": True}, "instances": {}}
         false_record = {"key": "P2", "values": {"contact": False}, "instances": {}}
-        true_xml, _ = cda.emit(true_record, model, compiled, mapping_cfg, {})
-        false_xml, _ = cda.emit(false_record, model, compiled, mapping_cfg, {})
+        true_xml, _ = emit(true_record, model, compiled, mapping_cfg, {})
+        false_xml, _ = emit(false_record, model, compiled, mapping_cfg, {})
         true_root = ET.fromstring(true_xml)
         false_root = ET.fromstring(false_xml)
         self.assertEqual(len(true_root), 1)
@@ -1442,7 +1443,7 @@ class MappingInferenceTests(unittest.TestCase):
             ),
             [],
         )
-        payload, problems = cda.emit(record, model, compiled, mapping_cfg, {})
+        payload, problems = emit(record, model, compiled, mapping_cfg, {})
         root = ET.fromstring(payload)
         sections = root.findall("{urn:hl7-org:v3}section")
         self.assertEqual(len(sections), 1)
@@ -1605,7 +1606,7 @@ class MappingInferenceTests(unittest.TestCase):
                     "drug.code": {"nullFlavor": "OTH", "raw": "01234567"},
                 }, "instances": {},
             }
-            payload, problems = cda.emit(record, model, compiled, proposal, {})
+            payload, problems = emit(record, model, compiled, proposal, {})
             self.assertEqual(problems, [])
             root = ET.fromstring(payload)
             code = root.find("{urn:hl7-org:v3}code")
