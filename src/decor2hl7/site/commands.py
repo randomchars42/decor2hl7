@@ -197,3 +197,16 @@ def cmd_check_input(args: argparse.Namespace) -> int:
             key = record.get("key", "?")
             _out(f"  {problem.get('severity', 'error')}: {key}: {problem.get('path', '')}: {problem.get('message', '')}")
     return 0 if summary["errors"] == 0 else 1
+
+
+
+def cmd_compile_deployment(args: argparse.Namespace) -> int:
+    from .deployment import compile_deployment
+
+    destination = Path(args.output).expanduser().resolve()
+    compile_deployment(
+        workspace_root(args), destination,
+        cda_mapping_override=args.cda_mapping, site_config_override=args.site_config,
+    )
+    _out(_msg("cli.deployment_compiled", path=destination))
+    return 0

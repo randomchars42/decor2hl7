@@ -116,6 +116,146 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connect.assert_not_called()
             self.assertIn("model_sha256", error.getvalue())
 
+    def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
+        from decor2hl7 import data, validate
+        from decor2hl7.artifact_config import load_runtime_bundle
+        from decor2hl7.cda.render import emit
+        from decor2hl7.deployment import load_deployment
+        from decor2hl7.hashing import json_digest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.prepare(root)
+            output = root / "deployment"
+            snapshot = root / "snapshot"
+            options = ["--root", str(root)]
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(runtime_main([
+                    *options, "extract-source", "--output", str(snapshot), "--since", "2026-01-01",
+                ]), 0)
+            # Edit the reviewed mapping after the informational creation hash.
+            mapping_path = transaction_mapping_dir(root) / "cda-mapping.json"
+            mapping = load_json(mapping_path)
+            mapping["fields"]["note"] = {"target": "Document.note"}
+            write_json(mapping_path, mapping)
+            bundle = load_runtime_bundle(root)
+            records = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
+            self.assertEqual(validate.validate_records(records, bundle.model)["errors"], 0)
+            expected = emit(records[0], bundle.model, bundle.cda, bundle.cda_mapping, bundle.site)
+            query = transaction_site_dir(root) / "cases.sql"
+            query.write_text(query.read_text(), encoding="utf-8-sig")
+            source_sql = query.read_bytes()
+
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()), patch(
+                "decor2hl7.runtime.source._connect", side_effect=AssertionError("database connection")
+            ):
+                self.assertEqual(site_main([*options, "compile-deployment", "--output", str(output)]), 0)
+                self.assertEqual(main([*options, "compile-deployment", "--output", str(output)]), 2)
+            # The bundle is independent of the original compiled models,
+            # reviewed mappings, site policy and SQL files.
+            for name in ("model", "mapping", "site", "spec"):
+                shutil.rmtree(root / name)
+            with (
+                patch("decor2hl7.cda.render.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
+                patch("decor2hl7.cda.render.compile_narratives", side_effect=AssertionError("compile")),
+            ):
+                deployment = load_deployment(output)
+                template = deployment.template
+                self.assertEqual(deployment.manifest["mapping_sha256"], json_digest(mapping))
+                self.assertEqual(deployment.model, bundle.model)
+                self.assertEqual(deployment.cda, bundle.cda)
+                self.assertEqual(deployment.csv_mapping, bundle.csv_mapping)
+                self.assertEqual(deployment.codes_mapping, bundle.codes_mapping)
+                self.assertEqual(template.bindings, compile_bindings(bundle.model, bundle.cda, bundle.cda_mapping))
+                self.assertEqual(template.tree, compile_tree(bundle.cda))
+                self.assertEqual(template.narratives, compile_narratives(bundle.model, bundle.cda, bundle.cda_mapping, bundle.site))
+                self.assertFalse(deployment.manifest["conformance"])
+                self.assertNotIn("database", deployment.site.get("source") or {})
+                self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
+                restored = data.ingest(snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site)
+                actual = emit(restored[0], deployment.model, deployment.cda, {}, deployment.site,
+                              binding_plan=template.bindings, tree_plan=template.tree,
+                              narrative_plan=template.narratives)
+                self.assertEqual(actual, expected)
+
+    def test_compile_deployment_does_not_copy_connection_values(self) -> None:
+        from decor2hl7.deployment import load_deployment
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site_path = self.prepare(root)
+            site = load_json(site_path)
+            site["source"].pop("database")
+            site["source"].update({
+                "adapter": "odbc", "dsn": "PRIVATE-DSN", "username": "PRIVATE-USER",
+                "password": "PRIVATE-PASSWORD",
+            })
+            site["transport"] = {
+                "adapter": "http-post", "url": "https://example.invalid/PRIVATE-TOKEN",
+                "headers": {"Authorization": "PRIVATE-HEADER"}, "timeout": 17,
+            }
+            write_json(site_path, site)
+            # Explicit override includes SQL and mappings beside the site JSON.
+            config = transaction_site_dir(root)
+            path = config / "site.json"
+            write_json(path, site)
+            output = root / "deployment"
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(main([
+                    "--root", str(root), "compile-deployment", "--site-config", str(path),
+                    "--output", str(output),
+                ]), 0)
+            deployment = load_deployment(output)
+            self.assertEqual(deployment.site["transport"], {"adapter": "http-post", "timeout": 17})
+            self.assertEqual((deployment.site.get("source") or {}).get("adapter"), "odbc")
+            for file in output.rglob("*"):
+                if file.is_file():
+                    self.assertNotIn(b"PRIVATE-", file.read_bytes())
+            self.assertEqual(load_json(path), site)
+
+    def test_deployment_rejects_tampering_and_incomplete_compilation(self) -> None:
+        from decor2hl7.deployment import load_deployment
+        from decor2hl7.site.deployment import compile_deployment
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.prepare(root)
+            output = root / "deployment"
+            query = transaction_site_dir(root) / "cases.sql"
+            sql = query.read_bytes()
+            query.unlink()
+            with self.assertRaisesRegex(ValueError, "query file does not exist"):
+                compile_deployment(root, output)
+            self.assertFalse(output.exists())
+            query.write_bytes(sql)
+            lock_path = transaction_mapping_dir(root) / "mapping-lock.json"
+            lock = load_json(lock_path)
+            write_json(lock_path, {**lock, "model_sha256": "wrong"})
+            with self.assertRaisesRegex(ValueError, "model_sha256"):
+                compile_deployment(root, output)
+            self.assertFalse(output.exists())
+            write_json(lock_path, lock)
+            compile_deployment(root, output)
+            manifest_path = output / "deployment.json"
+            manifest = load_json(manifest_path)
+            write_json(manifest_path, {**manifest, "version": 2})
+            with self.assertRaisesRegex(ValueError, "unsupported deployment format"):
+                load_deployment(output)
+            write_json(manifest_path, manifest)
+            target = output / "sql/0000.sql"
+            target.write_bytes(b"SELECT 1")
+            with self.assertRaisesRegex(ValueError, "checksum.*sql/0000.sql"):
+                load_deployment(output)
+            target.write_bytes(sql)
+            (output / "extra.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "membership.*extra.json"):
+                load_deployment(output)
+            (output / "extra.json").unlink()
+            (output / "template.json").unlink()
+            with self.assertRaisesRegex(ValueError, "membership.*template.json"):
+                load_deployment(output)
+
     def test_runtime_prepares_all_three_plans_once_for_multiple_records(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

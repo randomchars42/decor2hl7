@@ -45,6 +45,72 @@ primary row. Source order alone never selects a scalar clinical fact. Repeated
 group minima and maxima are checked independently within every parent occurrence;
 required children of inactive optional groups remain inactive.
 
+### Compile a deployment
+
+After reviewing the site inputs, compile a new site-owned deployment:
+
+```bash
+decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
+```
+
+The combined entry point exposes the same command. It accepts the existing
+`--cda-mapping` and `--site-config` overrides. Admission checks the selected
+mapping lock and all compiled configuration with the existing validators. This
+is a static operation: it does not connect to a database, execute SQL, inspect
+a patient snapshot, send documents or touch state. Query files for an active
+ODBC or SQLite adapter must exist and be valid UTF-8 (with or without BOM).
+
+The new directory is published atomically and must not already exist. To
+change the reviewed policy, edit the original setup files and compile to a
+new directory, rather than editing the generated products:
+
+```text
+DEPLOYMENT/
+├── deployment.json      format version, identity, reviewed mapping digest, checksums
+├── model.json           existing target-neutral dataset and constraints
+├── cda.json             existing physical CDA tree, targets and constraints
+├── template.json        prepared element, binding and narrative plans
+├── csv-mapping.json     query/CSV columns to dataset paths
+├── codes-mapping.json   source values to dataset values
+├── site.json            frozen input, CDA and operation policy, without connection settings
+├── sql/                 configured active SQL files, copied byte-for-byte
+├── validation/          pinned packages and package lock (when available)
+└── conformance-validation/   exact generated XSLT, manifest and relative dependencies
+```
+
+The original SQL file paths are resolved using the same transaction-site
+directory or explicit override as extraction. Files keep their exact bytes;
+only their paths in the compiled site policy are rewritten to numbered
+relative filenames. The source-to-query association is unchanged. For CSV-only
+input no SQL is copied. Query content is not generated, rewritten or validated
+against a database at compile time.
+
+The JSON template stores the existing prepared plans; dataset and CDA
+constraints stay in their respective models, referenced by field, target and
+physical location. The manifest is format version 1 and identifies the actual
+reviewed mapping by its semantic digest, not by the informational mapping hash
+at lock creation. It pins the byte checksums and membership of all products.
+The reader checks those products and reconstructs the existing plan types
+without compiling the mapping or physical/narrative rules again. These checks
+detect corruption or accidental changes, not malicious replacement of the
+manifest itself; distribute only trusted compiled deployments.
+
+Private connection fields (ODBC DSN/server/driver/database/login and
+environment-variable selector, SQLite database filename, HTTP URL/headers,
+and spool destination) remain in the local original site configuration; no
+credential file, connection-setting digest or source database is generated.
+The artifact still contains local identifiers, site data mappings and SQL, so
+keep it access-controlled and do not embed credentials in those fields or SQL.
+Where the generated validator and pinned validation packages are available,
+their existing integrity and transaction identity are checked before copying
+the packages, XSLT and dependencies for the independent conformance gate.
+The manifest records whether that optional gate is packaged; in-process
+validation is always represented in the compiled models.
+
+Phase 4 produces and verifies the deployment contract. The existing runtime
+CLI still reads the original admitted bundle until its Phase 5 switchover.
+No existing command, fingerprint, or state format changes.
+
 ### Optional database source stage
 
 An ODBC or SQLite deployment configures `site.json:source` and one reviewed SQL
@@ -174,8 +240,9 @@ and narrative relationships are resolved once. The existing renderer uses those
 plans to select and render actual occurrences and record-specific narrative
 contributions and references.
 Configuration errors remain systemic; patient-specific
-assignment and rendering failures remain isolated to the record. No serialized
-deployment format or state migration is introduced by this preparation.
+assignment and rendering failures remain isolated to the record. The explicit
+site compilation command persists the same plans; runtime does not consume
+them yet. There is no state migration.
 
 The runtime sequence is:
 

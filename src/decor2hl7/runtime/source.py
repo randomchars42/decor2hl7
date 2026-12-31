@@ -21,7 +21,7 @@ from typing import Any, Mapping
 
 from ..workspace import load_json, write_json
 from ..i18n import Translator
-from ..source_config import _uses_odbc_login, _uses_odbc_server, odbc_config_error
+from ..source_config import _uses_odbc_login, _uses_odbc_server, odbc_config_error, query_path
 
 
 MANIFEST = ".decor2hl7-snapshot.json"
@@ -91,12 +91,6 @@ def _required_source_columns(value: Any) -> set[str]:
     if isinstance(primary, Mapping) and primary.get("column"):
         result.add(str(primary["column"]))
     return result
-
-
-def _query_path(site_dir: Path, name: str, configured: Any) -> Path:
-    value = str(configured or f"sql/{name}.sql")
-    path = Path(value).expanduser()
-    return path.resolve() if path.is_absolute() else (site_dir / path).resolve()
 
 
 def _odbc_value(value: str) -> str:
@@ -277,7 +271,7 @@ def query_errors(site: Mapping[str, Any], site_dir: Path) -> list[str]:
         if name not in queries:
             errors.append(f"site source.queries is missing {name!r}")
             continue
-        path = _query_path(site_dir, str(name), queries[name])
+        path = query_path(site_dir, str(name), queries[name])
         if not path.is_file():
             errors.append(f"source query file does not exist: {path}")
     return errors
@@ -340,7 +334,7 @@ def extract(
         ordered_names = [case_source, *sorted(str(name) for name in sources if str(name) != case_source)]
         for source_name in ordered_names:
             source_spec = sources[source_name]
-            path = _query_path(site_dir, source_name, queries[source_name])
+            path = query_path(site_dir, source_name, queries[source_name])
             if not path.is_file():
                 raise ValueError(f"source query file does not exist: {path}")
             sql = path.read_text(encoding="utf-8-sig")

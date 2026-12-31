@@ -50,7 +50,8 @@ src/decor2hl7/
 ├── site/                    deployment-specific setup and input verification
 │   ├── cli.py                decor2hl7-site
 │   ├── proposals.py          CSV inspection and local code suggestions
-│   └── commands.py           site initialization and input checks
+│   ├── commands.py           site initialization and input checks
+│   └── deployment.py         compile and publish deployment products
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
 │   ├── preflight.py          compiled bundle, site and configured source checks
@@ -63,6 +64,7 @@ src/decor2hl7/
 │   └── conformance.py        execution of pinned XSD and compiled Schematron
 ├── contracts.py              checked artifact and normalized record shapes
 ├── artifact_config.py        model, mapping and site paths and bundle loading
+├── deployment.py             checked compiled deployment contract
 ├── bundle.py                 shared exact mapping-lock admission
 ├── code_mapping.py           model-derived input aliases and guide rendering
 ├── source_config.py          ODBC configuration contract
@@ -94,6 +96,7 @@ Artifact-producing commands own their output paths:
 | `init-cda-mapping` | reviewed mapping bundle and lock |
 | `propose-input` | site-local CSV/code proposals |
 | `init-site-config` | reviewed site bundle |
+| `compile-deployment` | checked executable plans, compiled constraints, site policy, mappings and SQL in a new directory |
 | `setup-test` | isolated generated or authored fixture |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
 
@@ -254,19 +257,27 @@ physical entry-to-section reference relationships. The existing presentation
 and reference completion functions select the actual contributions, winners,
 occurrences and fragment IDs for each record.
 
-Single-record callers use the same preparation and execution functions. The
-artifact and runtime-state formats, fingerprint inputs, and CLI remain unchanged.
+Single-record callers use the same preparation and execution functions.
 
-Further separation proceeds incrementally (Phases 1–3 are the in-memory
-preparation above):
+Phase 4 adds the site-owned command
+`compile-deployment --output PATH`. It admits the exact reviewed mapping,
+validates configuration and compiles the three plans to a JSON executable
+template, referencing the existing compiled dataset fields, CDA targets and
+physical node locations. A manifest pins release/transaction identity, the
+actual reviewed mapping digest and checksums of the complete product set.
+No separate constraint schema is introduced. The new directory includes
+active SQL files and non-connection site policy, and can carry the already
+generated conformance validator and pinned packages. The shared
+`deployment.load_deployment()` checks the manifest and restores plans without
+running their compilers. See
+[`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md#compile-a-deployment)
+for the file and credential boundaries.
 
-4. Add an explicit site-owned deployment compilation command. Validate the
-   exact reviewed mapping and site policy, then persist an executable template
-   derived from the existing CDA model, together with the target-neutral model,
-   input/code mappings, SQL, site policy, and any needed validation assets.
-   Pin identities and checksums; do not copy credentials into shareable generated
-   artifacts. Do not duplicate dataset or CDA validation constraints in a
-   separate schema. The serialized format and CLI are not yet finalized.
+Existing runtime commands still use their admitted in-memory preparation;
+runtime-state formats, existing artifact formats and fingerprint inputs are
+unchanged.
+
+Further separation proceeds incrementally (Phases 1–4 are implemented):
 5. Switch runtime to checked deployment artifacts, not editable mapping-review
    files or acquisition sources. Keep full configuration/mapping checks in
    setup and retain runtime integrity, per-record validation, lineage,

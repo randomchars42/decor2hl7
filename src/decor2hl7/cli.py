@@ -92,6 +92,7 @@ _LEGACY_ORDER = {name: index for index, name in enumerate((
         "test-cda-mapping",
         "validate-cda",
         "check-input",
+    "compile-deployment",
         "extract-source",
         "transform",
         "send",

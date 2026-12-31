@@ -339,3 +339,21 @@ occurrence, or source behavior, consult the
 
 For local delivery, unchanged replay, corrections, and rejected records, continue
 with the [runtime rehearsal](testing.md#3-test-runtime-and-delivery).
+
+
+## Compile the reviewed configuration
+
+When the site files and portable CDA mapping have been reviewed, produce a
+checked deployment in a new directory:
+
+```bash
+decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
+```
+
+The same `--site-config` and `--cda-mapping` overrides are available. The command
+copies the active, reviewed SQL files unchanged and includes a prepared CDA
+template, model constraints, input and value mappings, and a checksum manifest.
+Connection details remain in the private site configuration. The command does
+not execute queries or create CDA instances; keep using the existing runtime
+commands until deployment consumption is implemented. Keep the generated
+deployment private and recompile to a new directory when configuration changes.

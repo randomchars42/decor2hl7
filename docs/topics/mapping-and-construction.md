@@ -153,8 +153,9 @@ locations. The plan holds read-only configuration references and no patient
 values. The existing presentation functions select and format contributions,
 choose coalesce winners, preserve sparse occurrence identity, and generate
 record/version-local fragment IDs for each actual record. This introduces no
-new narrative syntax or serialized artifact; direct single-record calls use the
-same preparation and execution functions.
+new narrative syntax. Site deployment compilation persists the prepared plan
+with references to the dataset field definitions and CDA model; direct
+single-record calls use the same preparation and execution functions.
 
 Every present executable field mapping is also presented in the narrative of
 its owning CDA section. Direct mappings to the section text remain paragraphs;
