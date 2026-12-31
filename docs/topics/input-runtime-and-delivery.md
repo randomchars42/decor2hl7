@@ -55,7 +55,8 @@ decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
 
 The combined entry point exposes the same command. It accepts the existing
 `--cda-mapping` and `--site-config` overrides. Admission checks the selected
-mapping lock and all compiled configuration with the existing validators. This
+mapping lock and site-owned input/configuration requirements. Full model and
+portable mapping validation is specification-owned. This
 is a static operation: it does not connect to a database, execute SQL, inspect
 a patient snapshot, send documents or touch state. Query files for an active
 ODBC or SQLite adapter must exist and be valid UTF-8 (with or without BOM).
@@ -73,9 +74,7 @@ DEPLOYMENT/
 ├── csv-mapping.json     query/CSV columns to dataset paths
 ├── codes-mapping.json   source values to dataset values
 ├── site.json            frozen input, CDA and operation policy, without connection settings
-├── sql/                 configured active SQL files, copied byte-for-byte
-├── validation/          pinned packages and package lock (when available)
-└── conformance-validation/   exact generated XSLT, manifest and relative dependencies
+└── sql/                 configured active SQL files, copied byte-for-byte
 ```
 
 The original SQL file paths are resolved using the same transaction-site
@@ -87,7 +86,7 @@ against a database at compile time.
 
 The JSON template stores the existing prepared plans; dataset and CDA
 constraints stay in their respective models, referenced by field, target and
-physical location. The manifest is format version 1 and identifies the actual
+physical location. The manifest is format version 2 and identifies the actual
 reviewed mapping by its semantic digest, not by the informational mapping hash
 at lock creation. It pins the byte checksums and membership of all products.
 The reader checks those products and reconstructs the existing plan types
@@ -101,11 +100,8 @@ and spool destination) remain in the local original site configuration; no
 credential file, connection-setting digest or source database is generated.
 The artifact still contains local identifiers, site data mappings and SQL, so
 keep it access-controlled and do not embed credentials in those fields or SQL.
-Where the generated validator and pinned validation packages are available,
-their existing integrity and transaction identity are checked before copying
-the packages, XSLT and dependencies for the independent conformance gate.
-The manifest records whether that optional gate is packaged; in-process
-validation is always represented in the compiled models.
+Conformance packages, XSLT and validator manifests remain in the specification
+workspace. They are never copied into the runtime deployment.
 
 Runtime consumes this contract directly. Put it at `ROOT/deployment` or pass
 `--deployment PATH` to each runtime command. The manifest determines the
@@ -199,7 +195,8 @@ Validation is layered:
 3. portable mapping validity;
 4. site/input configuration validity;
 5. normalized record validity;
-6. target construction, assertions, XSD, and Schematron.
+6. executable target construction;
+7. independent CDA assertions, compound datatype/co-occurrence checks, XSD and Schematron.
 
 Configuration validation coordinates separate checks for mapping shapes and
 identity, field assignments, construction requirements, input aliases and site
@@ -209,7 +206,11 @@ part of the existing contract.
 
 Mapping review can therefore run without site input, while actual
 transformation requires the selected site bundle and its declared construction
-values.
+values. Site checks cover local configuration, relationships, and normalization
+problems. Formal dataset and CDA record validation run only in the specification
+workflow. Runtime retains normalization, value conversion and placeholder
+construction checks; a successful runtime result does not imply full
+specification conformance.
 
 ## Runtime
 
@@ -255,10 +256,9 @@ The runtime sequence is:
 ```text
 optional database extraction -> immutable external input snapshot
   -> ingest and join
-  -> normalize and validate
+  -> normalize and check conversion
   -> classify the record and execute prepared occurrence-aware assignments
   -> render CDA from the prepared physical tree and narrative rules
-  -> evaluate assertions
   -> optionally publish/send
   -> atomically commit delivery and lineage state
 ```
@@ -313,14 +313,20 @@ compiled document admits the root `relatedDocument` slot.
 
 For diagnostic runs, `transform --report PATH` writes a new JSON file outside
 the compiled deployment. It contains the run summary and per-record status,
-normalized field-presence names, validation messages, actual binding target
-names for newly rendered documents (before system/fallback/narrative additions),
-emitted document paths and rendering warnings or errors. Reused/unchanged
+normalized records and field-presence names, conversion diagnostics, actual
+binding target names for newly rendered documents (before system/fallback/narrative
+additions), emitted document paths, rendering warnings or errors, actual CDA
+assignments/defaults and the XML preorder indices and compiled node locations
+of assertion contexts. `decor2hl7-spec validate-dataset REPORT` validates the
+normalized records; `decor2hl7-spec validate-transformation REPORT` also
+checks the actual emitted CDA's compound datatype requirements, co-occurrence
+and assertions. Use a fresh operational root for the latter, because reused
+or unchanged XML does not carry new assignment evidence. Reused/unchanged
 documents are identified without recomputing assignments. This optional evidence
 does not change fingerprints, pending sidecars or delivery state. It contains
-record keys and may include sensitive diagnostic text; keep it private.
+clinical values and record keys; keep it private and use synthetic cases for tests.
 
-Record validation and rendering failures are isolated under
+Normalization and rendering failures are isolated under
 `state/quarantine/<run-id>/` and do not stop later records. Systemic
 configuration, extraction, and state errors abort the run. The site-owned
 `operation.failure_threshold` controls whether the final process result accepts
@@ -359,8 +365,10 @@ existing fixture.
 `setup-test --scenario` creates an isolated fixture. `test-cda-mapping` invokes
 `compile-deployment` through the site CLI using the fixture configuration and
 reviewed mapping lock, then invokes `transform --report PATH` through the
-runtime CLI in a new temporary operational root. The verifier checks the actual
-normalized field presence, assigned target names, validation/render outcomes
+runtime CLI in a new temporary operational root, then invokes
+`validate-transformation` through the specification CLI. The verifier checks
+formal dataset and compiled CDA outcomes as well as actual
+normalized field presence, assigned target names, conversion/render outcomes
 and emitted XML against the scenario. It copies XML and writes the existing
 fixture results; it deletes the temporary deployment/state and never sends.
 This exercises the actual deployed path, not a second renderer or direct

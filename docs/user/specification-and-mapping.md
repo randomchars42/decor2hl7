@@ -146,16 +146,15 @@ fields and review warnings about unassigned target branches. Use `results.json`
 for configuration errors, render warnings, and per-document details. Open the
 XML and compare values and repeated occurrences with the fixture CSVs.
 The mapping test compiles the reviewed mapping and fixture site configuration
-into a temporary deployment and invokes the runtime CLI. It checks actual
+into a temporary deployment and invokes the runtime CLI, then validates the
+actual normalized records and compiled CDA evidence through the specification
+CLI. It checks actual
 coverage and emitted XML without production state or transport. Mapping-test
 success and complete CDA conformance are separate results.
 
 ```bash
 decor2hl7 test-cda-mapping
-decor2hl7-site compile-deployment \
-  --site-config test/2026.1.2/notaufnahmeregister--60/config \
-  --output test/2026.1.2/notaufnahmeregister--60/deployment
-decor2hl7-runtime validate-cda --deployment test/2026.1.2/notaufnahmeregister--60/deployment \
+decor2hl7-spec validate-cda \
   test/2026.1.2/notaufnahmeregister--60/out/*.xml \
   --report test/2026.1.2/notaufnahmeregister--60/out/conformance
 ```

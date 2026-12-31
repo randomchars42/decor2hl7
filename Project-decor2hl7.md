@@ -74,12 +74,15 @@ constraints, reviewed input policy and SQL, without connection credentials.
 Runtime combines one immutable input snapshot, a checked compiled deployment,
 and local connection settings. An optional bounded database stage creates that
 snapshot without clinical normalization. The common runtime then ingests,
-normalizes, validates, maps, renders, delivers, and commits SQLite change and
+normalizes, checks value conversion and construction, maps, renders, delivers, and commits SQLite change and
 lineage state. Runtime does not perform specification discovery or compilation.
 It restores static binding relationships, physical tree construction and
 narrative rules from the deployment without recompilation. It must never
 import the specification or site workflow packages. Setup-only integration
-verification uses the runtime CLI in isolated workspaces.
+verification uses the runtime CLI in isolated workspaces. Formal dataset record,
+compiled CDA assertion/companion, XSD and Schematron validation belongs to the
+specification workflow, not runtime. A successful transform is not a conformance
+result; the specification CLI validates the output independently.
 
 ## Workspace boundary
 

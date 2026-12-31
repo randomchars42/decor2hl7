@@ -5,7 +5,8 @@ import unittest
 from codecs import BOM_UTF8
 from pathlib import Path
 
-from decor2hl7 import validate, workspace
+from decor2hl7 import workspace
+from decor2hl7.specification import validation as validate
 from decor2hl7.workspace import (
     init_workspace,
     input_dir,

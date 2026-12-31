@@ -20,7 +20,7 @@ from decor2hl7.specification.mapping.reports import (
     write_readable_cda,
 )
 from decor2hl7.site.proposals import csv_mapping_proposal
-from decor2hl7.cda.conformance import write_conformance_report
+from decor2hl7.specification.cda_validation import write_conformance_report
 from decor2hl7.specification.mapping.fixtures import run_fixture
 from decor2hl7.workspace import load_json, write_json
 

@@ -20,7 +20,7 @@ from .i18n import message as _msg
 from .workspace import load_json
 
 MANIFEST = "deployment.json"
-VERSION = 1
+VERSION = 2
 PRODUCTS = frozenset({
     "model.json", "cda.json", "csv-mapping.json", "codes-mapping.json",
     "site.json", "template.json",
@@ -94,13 +94,8 @@ def read_manifest(directory: Path) -> dict[str, Any]:
     files = manifest.get("files")
     if not isinstance(files, dict) or not PRODUCTS <= files.keys():
         raise ValueError(_msg("ui.deployment_products_missing"))
-    if type(manifest.get("conformance")) is not bool or not isinstance(manifest.get("compiler"), str):
+    if not isinstance(manifest.get("compiler"), str):
         raise ValueError(_msg("ui.deployment_manifest_invalid"))
-    if manifest["conformance"] and not {
-        "validation/package-lock.json", "conformance-validation/cda-template.xsl",
-        "conformance-validation/validator-manifest.json",
-    } <= files.keys():
-        raise ValueError(_msg("ui.deployment_products_missing"))
     for name, digest in files.items():
         if name == MANIFEST or not _digest(digest):
             raise ValueError(_msg("ui.deployment_checksum_invalid", name=repr(name)))

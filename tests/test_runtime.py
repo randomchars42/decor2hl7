@@ -123,7 +123,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertNotIn("model_sha256", error.getvalue())
 
     def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
-        from decor2hl7 import data, validate
+        from decor2hl7 import data
+        from decor2hl7.specification import validation as validate
         from decor2hl7.site.configuration import load_reviewed_bundle
         from decor2hl7.cda.render import emit
         from tests.render_helpers import emit as prepare_and_emit
@@ -177,7 +178,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(template.bindings, compile_bindings(bundle.model, bundle.cda, bundle.cda_mapping))
                 self.assertEqual(template.tree, compile_tree(bundle.cda))
                 self.assertEqual(template.narratives, compile_narratives(bundle.model, bundle.cda, bundle.cda_mapping, bundle.site))
-                self.assertFalse(deployment.manifest["conformance"])
+                self.assertNotIn("conformance", deployment.manifest)
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
                 restored = data.ingest(snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site)
@@ -246,7 +247,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             compile_deployment(root, output)
             manifest_path = output / "deployment.json"
             manifest = load_json(manifest_path)
-            write_json(manifest_path, {**manifest, "version": 2})
+            write_json(manifest_path, {**manifest, "version": 1})
             with self.assertRaisesRegex(ValueError, "unsupported deployment format"):
                 load_deployment(output)
             write_json(manifest_path, manifest)
@@ -318,6 +319,40 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertNotIn("assigned_targets", reused)
             self.assertEqual((document.read_bytes(), document.with_suffix(".json").read_bytes()), before)
             self.assertEqual(state.load_state(root / "state")["documents"], {})
+
+    def test_formal_dataset_validation_is_specification_only(self) -> None:
+        from decor2hl7.specification.cli import main as spec_main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.prepare(root, compile=False)
+            model_path = transaction_model_dir(root) / "model.json"
+            model = load_json(model_path)
+            model["fields"]["note"]["max_length"] = 2
+            write_json(model_path, model)
+            write_json(transaction_mapping_dir(root) / "mapping-lock.json", mapping_lock(
+                selected_release(root), selected_transaction(root), model,
+                load_json(transaction_model_dir(root) / "cda.json"),
+                load_json(transaction_mapping_dir(root) / "cda-mapping.json"),
+            ))
+            self.compile(root)
+            snapshot = root / "input"
+            snapshot.mkdir()
+            (snapshot / "cases.csv").write_text("case_id,note\ncase,First note\n")
+            report = root / "report.json"
+            args = ["--root", str(root)]
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(site_main([*args, "check-input", "--input", str(snapshot)]), 0)
+                self.assertEqual(runtime_main([*args, "transform", "--input", str(snapshot), "--report", str(report)]), 0)
+            output = StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(spec_main([*args, "validate-dataset", str(report)]), 1)
+            self.assertIn("longer than maximum length", output.getvalue())
+            self.assertEqual(load_json(report)["records"][0]["status"], "emitted")
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(spec_main([*args, "validate-transformation", str(report)]), 1)
+            from decor2hl7.runtime.cli import COMMANDS
+            self.assertNotIn("validate-cda", {command.name for command in COMMANDS})
 
     def test_predeployment_fingerprints_and_pending_identity_are_preserved(self) -> None:
         from datetime import date

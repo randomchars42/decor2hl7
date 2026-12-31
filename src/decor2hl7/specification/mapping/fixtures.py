@@ -493,15 +493,26 @@ def run_fixture(
                 errors.append(transformed.stderr.strip() or transformed.stdout.strip() or f"transform exited {transformed.returncode} without a report")
             else:
                 evidence = load_json(report)
-                summary = {key: evidence["summary"][key] for key in summary}
                 records = evidence["records"]
+                checked = _stage_cli(
+                    "specification", root, output_language, "validate-transformation", str(report),
+                )
+                validation_rows: dict[str, Any] = {}
+                try:
+                    validation = json.loads(checked.stdout)
+                    summary = validation["summary"]
+                    validation_rows = {row["key"]: row for row in validation["records"]}
+                except (ValueError, KeyError, TypeError):
+                    errors.append(checked.stderr.strip() or checked.stdout.strip() or _msg("ui.validation_report_invalid"))
+                if checked.returncode:
+                    errors.append(_msg("ui.fixture_validation_failed", status=checked.returncode))
                 actual_cases = [row["key"] for row in records]
                 expected_cases = [str(item) for item in expected.get("cases", [])]
                 if actual_cases != expected_cases:
                     errors.append(f"expected cases {expected_cases!r}, ingested {actual_cases!r}")
                 if transformed.returncode:
                     errors.append(_msg("ui.fixture_runtime_failed", status=transformed.returncode))
-                if not summary["errors"] and actual_cases == expected_cases:
+                if not summary["errors"] and actual_cases == expected_cases and validation_rows:
                     for row in records:
                         key = row["key"]
                         raw_expectation = expected.get("case_fields", {}).get(key, {})
@@ -518,12 +529,14 @@ def run_fixture(
                         filename = f"{case_filename_key(key)}.xml"
                         (out_dir / filename).write_bytes(payload)
                         documents.append(filename)
-                        render_warnings[key] = row["render_warnings"]
+                        checked_row = validation_rows[key]
+                        errors.extend(f"{key}: {message}" for message in checked_row["cda_errors"])
+                        render_warnings[key] = [*row["render_warnings"], *checked_row["cda_warnings"]]
                 else:
                     for row in records:
                         errors.extend(
                             f"{row['key']}: {problem.get('message', problem)}"
-                            for problem in row["validation"] if problem.get("severity") == "error"
+                            for problem in validation_rows.get(row["key"], {}).get("dataset", row["validation"]) if problem.get("severity") == "error"
                         )
 
     expected_count = int(expected.get("expected_documents") or 0)

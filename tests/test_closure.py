@@ -20,7 +20,7 @@ from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.artifacts import compiler_inputs, selected_closure_templates
 from decor2hl7.specification.mapping.analysis import mapping_field_delta
 from decor2hl7.specification.compile.schematron import read_datatype_cooccurrences
-from decor2hl7.cooccurrence import unavoidable_targets_problems
+from decor2hl7.specification.cooccurrence import unavoidable_targets_problems
 from decor2hl7.hashing import json_digest
 from decor2hl7.transforms import cda_target_name, mapping_rules
 
@@ -107,7 +107,7 @@ class ReferenceClosureTests(unittest.TestCase):
 
             def run(*arguments: str) -> None:
                 with redirect_stdout(output), redirect_stderr(output), patch.dict(sys.modules, {"pyodbc": None}):
-                    result = main(["--root", str(root), *arguments, *(["--site-config", str(root / "connections.json")] if (root / "connections.json").exists() and arguments[0] != "validate-cda" else [])])
+                    result = main(["--root", str(root), *arguments, *(["--site-config", str(root / "connections.json")] if (root / "connections.json").exists() else [])])
                 report = root / "validation.md"
                 detail = report.read_text(encoding="utf-8") if report.exists() else ""
                 self.assertEqual(result, 0, output.getvalue() + detail)
@@ -213,7 +213,12 @@ class ReferenceClosureTests(unittest.TestCase):
             sidecar = load_json(Path(changed[0]["file"]).with_suffix(".json"))
             self.assertEqual(sidecar["source_snapshot"]["adapter"], "sqlite")
             documents = sorted(out_dir.glob("*.xml"))
-            run("validate-cda", *(str(path) for path in documents), "--report", str(root / "validation"))
+            from decor2hl7.specification.mapping.fixtures import _stage_cli
+            validation = _stage_cli(
+                "specification", self.workspace, "en", "validate-cda",
+                *(str(path) for path in documents), "--report", str(root / "validation"),
+            )
+            self.assertEqual(validation.returncode, 0, validation.stdout + validation.stderr)
 
     def test_compiler_covers_every_declared_ig_endpoint(self) -> None:
         cda = self._load(self.model_dir / "cda.json")

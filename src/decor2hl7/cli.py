@@ -32,7 +32,8 @@ def cmd_setup_integration_test(args: argparse.Namespace) -> int:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    from . import validate
+    from .specification import validation as validate
+    from .site_checks import check_site
     from .artifact_config import site_paths
     from .site.configuration import load_reviewed_bundle
     from .bindings import required_unmapped_null_flavor
@@ -56,7 +57,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     query_dir, _, _, site_path = site_paths(root, release, selected_transaction(root), args.site_config)
     errors.extend(configured_source_errors(
         bundle.site, query_dir, site_path.parent, output_language=args.output_language,
-        connection_allowed=not validate.check_site(bundle.site, bundle.cda),
+        connection_allowed=not check_site(bundle.site, bundle.cda),
     ))
     model, cda = bundle.model, bundle.cda
     csv_mapping, cda_mapping = bundle.csv_mapping, bundle.cda_mapping
@@ -90,37 +91,7 @@ _COMBINED_COMMANDS = (
     Command("setup-integration-test", "cli.integration_help", cmd_setup_integration_test, _setup_integration_test_options),
 )
 
-# Retain the published command order in combined help and usage errors.
-_LEGACY_ORDER = {name: index for index, name in enumerate((
-        "init",
-        "list-versions",
-        "set-version",
-        "list-transactions",
-        "set-transaction",
-        "fetch",
-        "build",
-        "propose-input",
-        "init-cda-mapping",
-        "init-site-config",
-        "check",
-        "check-cda-mapping",
-        "setup-test",
-        "setup-integration-test",
-        "test-cda-mapping",
-        "validate-cda",
-        "check-input",
-    "compile-deployment",
-        "extract-source",
-        "transform",
-        "send",
-        "run",
-        "run-source",
-        "status",
-))}
-_COMMANDS = sorted(
-    (*SPECIFICATION_COMMANDS, *SITE_COMMANDS, *RUNTIME_COMMANDS, *_COMBINED_COMMANDS),
-    key=lambda command: _LEGACY_ORDER.get(command.name, len(_LEGACY_ORDER)),
-)
+_COMMANDS = (*SPECIFICATION_COMMANDS, *SITE_COMMANDS, *RUNTIME_COMMANDS, *_COMBINED_COMMANDS)
 
 
 def parser(output_language: str = "en") -> argparse.ArgumentParser:

@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Collection, Iterable, Mapping, Sequence
 
-from ..cda.conformance import (
+from .cda_validation import (
     CDA_CORE, DECOR_CORE, HL7_NAMESPACE, SCHEMATRON, VALIDATION_ARCHIVES,
     _run_xslt, _safe_member, cda_core_dir, decor_core_dir,
     package_archive_path, validate_schematron, validate_xsd,

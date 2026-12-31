@@ -13,7 +13,7 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 from decor2hl7.runtime import source
-from decor2hl7 import validate
+from decor2hl7.site_checks import check_site
 
 
 class _Cursor:
@@ -93,7 +93,7 @@ class SourceTests(unittest.TestCase):
         site["source"]["window_days"] = 0
         site["source"]["queries"] = {"unknown": "sql/unknown.sql"}
         site["operation"] = {"failure_threshold": -1}
-        errors = validate.check_site(site)
+        errors = check_site(site)
         self.assertTrue(any("positive integer" in error for error in errors))
         self.assertTrue(any("missing 'cases'" in error for error in errors))
         self.assertTrue(any("unknown input source" in error for error in errors))
@@ -103,16 +103,16 @@ class SourceTests(unittest.TestCase):
         site = _site()
         config = site["source"]
         config.update(dsn="Test DSN", username="test user", password="test password")
-        self.assertIn("source.dsn_env cannot be combined", validate.check_site(site)[0])
+        self.assertIn("source.dsn_env cannot be combined", check_site(site)[0])
         del config["dsn_env"]
-        self.assertEqual(validate.check_site(site), [])
+        self.assertEqual(check_site(site), [])
         for field in ("dsn", "username", "password"):
             with self.subTest(field=field):
                 value = config.pop(field)
-                self.assertIn(f"source.{field}", validate.check_site(site)[0])
+                self.assertIn(f"source.{field}", check_site(site)[0])
                 config[field] = value
         config["password"] = "test\0password"
-        self.assertIn("source.password", validate.check_site(site)[0])
+        self.assertIn("source.password", check_site(site)[0])
 
     def test_odbc_local_login_quotes_values_and_hides_driver_error_details(self) -> None:
         site = _site()
@@ -136,16 +136,16 @@ class SourceTests(unittest.TestCase):
         site = _site()
         config = site["source"]
         config.update(server="sql.example.org", username="test user", password="test password")
-        self.assertIn("source.dsn_env cannot be combined", validate.check_site(site)[0])
+        self.assertIn("source.dsn_env cannot be combined", check_site(site)[0])
         del config["dsn_env"]
-        self.assertIn("source.database", validate.check_site(site)[0])
+        self.assertIn("source.database", check_site(site)[0])
         config["database"] = "test database"
-        self.assertEqual(validate.check_site(site), [])
+        self.assertEqual(check_site(site), [])
         config["dsn"] = "Test DSN"
-        self.assertIn("source.dsn cannot be combined", validate.check_site(site)[0])
+        self.assertIn("source.dsn cannot be combined", check_site(site)[0])
         del config["dsn"]
         config["driver"] = ""
-        self.assertIn("source.driver", validate.check_site(site)[0])
+        self.assertIn("source.driver", check_site(site)[0])
 
     def test_odbc_server_login_uses_the_configured_or_default_driver(self) -> None:
         site = _site()
@@ -445,11 +445,11 @@ class SQLiteSourceTests(unittest.TestCase):
         site = _site()
         site["source"]["adapter"] = "sqlite"
         site["source"].pop("dsn_env")
-        self.assertTrue(any("source.database" in error for error in validate.check_site(site)))
+        self.assertTrue(any("source.database" in error for error in check_site(site)))
         site["source"]["database"] = "source.sqlite"
-        self.assertEqual(validate.check_site(site), [])
+        self.assertEqual(check_site(site), [])
         site["source"]["database"] = []
-        self.assertTrue(any("source.database" in error for error in validate.check_site(site)))
+        self.assertTrue(any("source.database" in error for error in check_site(site)))
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ class _ReviewedCodedMapAuthorization:
 
 
 _REVIEWED_CODED_MAP_AUTHORIZATION = _ReviewedCodedMapAuthorization()
-_REVIEWED_CODED_MAP_MARKER = "__decor2hl7_reviewed_coded_map__"
+REVIEWED_CODED_MAP_MARKER = "__decor2hl7_reviewed_coded_map__"
 
 
 def mapping_rules(value: object) -> list[MappingRule]:
@@ -197,7 +197,7 @@ def _reviewed_coded_map(value: Any, transform: Mapping[str, Any]) -> Any:
         str(result.get("code") or ""),
         str(result.get("codeSystem") or ""),
     )
-    result[_REVIEWED_CODED_MAP_MARKER] = {
+    result[REVIEWED_CODED_MAP_MARKER] = {
         "authorization": _REVIEWED_CODED_MAP_AUTHORIZATION,
         "binding": binding_key,
         "payload": payload,
@@ -214,7 +214,7 @@ def reviewed_coded_map_binding(value: Any) -> str:
     """
     if not isinstance(value, Mapping):
         return ""
-    marker = value.get(_REVIEWED_CODED_MAP_MARKER)
+    marker = value.get(REVIEWED_CODED_MAP_MARKER)
     if (
         not isinstance(marker, Mapping)
         or marker.get("authorization") is not _REVIEWED_CODED_MAP_AUTHORIZATION

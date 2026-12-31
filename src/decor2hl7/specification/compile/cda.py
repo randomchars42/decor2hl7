@@ -32,7 +32,7 @@ from ..retrieval.xml import (
     parse_text,
     template_namespace_maps,
 )
-from ...assertions import schematron
+from ..assertions import schematron
 from ...workspace import write_json
 from ...xmlnames import KNOWN_PREFIXES
 from .art_decor import inspect_template_constructs, require_supported_constructs

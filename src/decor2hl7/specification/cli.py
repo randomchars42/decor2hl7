@@ -8,6 +8,7 @@ from typing import Sequence
 from ..cli_support import Command, add_configuration_overrides, run_cli
 from ..i18n import Translator
 from .build import cmd_build
+from .validation_commands import cmd_validate_cda, cmd_validate_dataset, cmd_validate_transformation
 from .mapping.commands import (
     cmd_check_cda_mapping, cmd_init_cda_mapping, cmd_setup_test, cmd_test_cda_mapping,
 )
@@ -110,6 +111,15 @@ def _test_cda_mapping_options(parser: argparse.ArgumentParser, translator: Trans
     add_configuration_overrides(parser, translator, site=False)
 
 
+def _validate_transformation_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    parser.add_argument("file", help=translator.text("cli.transformation_file_help"))
+
+
+def _validate_cda_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    parser.add_argument("files", nargs="+", help=translator.text("cli.files_help"))
+    parser.add_argument("--report", help=translator.text("cli.report_help"))
+
+
 COMMANDS = (
     Command("init", "cli.init_help", cmd_init, _init_options),
     Command("list-versions", "cli.list_versions_help", cmd_list_versions, _list_options),
@@ -121,9 +131,16 @@ COMMANDS = (
     Command("init-cda-mapping", "cli.init_mapping_help", cmd_init_cda_mapping, _init_cda_mapping_options),
     Command("check-cda-mapping", "cli.check_mapping_help", cmd_check_cda_mapping, _check_cda_mapping_options),
     Command("setup-test", "cli.setup_test_help", cmd_setup_test, _setup_test_options),
+    Command("validate-dataset", "cli.validate_dataset_help", cmd_validate_dataset, _validate_transformation_options),
+    Command("validate-transformation", "cli.validate_transformation_help", cmd_validate_transformation, _validate_transformation_options),
+    Command("validate-cda", "cli.validate_cda_help", cmd_validate_cda, _validate_cda_options),
     Command("test-cda-mapping", "cli.test_mapping_help", cmd_test_cda_mapping, _test_cda_mapping_options),
 )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     return run_cli("decor2hl7-spec", COMMANDS, argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

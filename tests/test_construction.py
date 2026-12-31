@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any, Mapping
 from unittest.mock import patch
 
-from decor2hl7 import data, validate
+from decor2hl7 import data
+from decor2hl7.specification import validation as validate
 from decor2hl7.bindings import (
     compile_bindings, execute_bindings, target_default_values,
 )

@@ -122,8 +122,7 @@ changes. For either packaged or custom cases, run:
 ```bash
 decor2hl7 check-cda-mapping
 decor2hl7 test-cda-mapping --test-dir test/mapping
-decor2hl7-site compile-deployment --site-config test/mapping/config --output test/mapping/deployment
-decor2hl7-runtime validate-cda --deployment test/mapping/deployment test/mapping/out/*.xml --report test/mapping/out/conformance
+decor2hl7-spec validate-cda test/mapping/out/*.xml --report test/mapping/out/conformance
 ```
 
 Expect `PASS` in `test/mapping/out/results.md`. In `results.json`, examine
@@ -133,9 +132,10 @@ complete diagnostics. Compare actual values and occurrence placement in the XML
 with the source CSVs; presence expectations alone do not check every value.
 
 The mapping test compiles the fixture into a disposable deployment and invokes
-the runtime CLI without sending or touching production state. It retains only
-the fixture XML and results. The separate compilation above keeps validator
-assets available for the independent conformance gate. The fixture uses its
+the runtime CLI without sending or touching production state, then validates
+its report through the specification CLI. It retains only the fixture XML and
+results. The independent conformance gate reads validation assets directly
+from the selected specification workspace. The fixture uses its
 own CSV mappings and site values. To verify your site's
 configuration, continue with level 2. Generated input from `setup-test` without
 `--scenario` is useful for smoke testing but may conflict with mutually exclusive
@@ -281,7 +281,7 @@ Start with a fresh test workspace history and run the following sequence:
 ```bash
 decor2hl7 run-source --since 2026-06-01 --dry-run
 decor2hl7 run-source --since 2026-06-01
-decor2hl7 validate-cda out/2026.1.2/notaufnahmeregister--60/*.xml \
+decor2hl7-spec validate-cda out/2026.1.2/notaufnahmeregister--60/*.xml \
   --report test/runtime/conformance
 decor2hl7 send
 decor2hl7 status
@@ -320,7 +320,7 @@ send the correction:
 
 ```bash
 decor2hl7 run-source --since 2026-06-01
-decor2hl7 validate-cda out/2026.1.2/notaufnahmeregister--60/*-v2.xml \
+decor2hl7-spec validate-cda out/2026.1.2/notaufnahmeregister--60/*-v2.xml \
   --report test/runtime/correction
 decor2hl7 send
 decor2hl7 status

@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 import xml.etree.ElementTree as ET
 
-from decor2hl7 import validate
+from decor2hl7.specification import validation as validate
+from decor2hl7.specification.validation import non_null_requirement_problems
 from decor2hl7.contracts import JsonObject
 from tests.render_helpers import emit
 from decor2hl7.cda import render as cda
@@ -21,7 +22,6 @@ from decor2hl7.cda.core import index_definitions
 from decor2hl7.specification.compile.parity import verify_compiled_against_artdecor
 from decor2hl7.specification.mapping.analysis import cda_mapping_audit
 from decor2hl7.bindings import (
-    non_null_requirement_problems,
     validate_target_defaults,
 )
 from decor2hl7.specification.mapping.structural import value_set_members
@@ -162,16 +162,14 @@ class CdaDatatypeTests(unittest.TestCase):
                 for error in parent_errors
             ))
 
-            with self.assertRaisesRegex(
-                ValueError, "datatype co-occurrence requirements",
-            ):
-                emit(
-                    {
-                        "key": "P1", "instances": {},
-                        "values": {"event": "2026-09-05T12:00:00Z"},
-                    },
-                    model, compiled, {"fields": {"event": parent_name}}, {},
-                )
+            evidence: dict[str, Any] = {}
+            invalid_xml, _ = emit(
+                {"key": "P1", "instances": {}, "values": {"event": "2026-09-05T12:00:00Z"}},
+                model, compiled, {"fields": {"event": parent_name}}, {},
+                validation_evidence=evidence,
+            )
+            errors, _ = validate.validate_render_evidence(ET.fromstring(invalid_xml), compiled, evidence["cda_evidence"])
+            self.assertTrue(any("not(@value and hl7:*)" in error for error in errors))
             payload, problems = emit(
                 {
                     "key": "P1", "instances": {},
@@ -470,14 +468,13 @@ class CdaDatatypeTests(unittest.TestCase):
                     model, compiled, {"fields": {"timing.offset": None}}, manual,
                 ),
             )
-            with self.assertRaisesRegex(ValueError, "without required companion"):
-                emit(
-                    {
-                        "key": "P1", "instances": {},
-                        "values": {"timing.offset": {"value": "30", "unit": "min"}},
-                    },
-                    model, compiled, manual, {},
-                )
+            evidence: dict[str, Any] = {}
+            invalid_xml, _ = emit(
+                {"key": "P1", "instances": {}, "values": {"timing.offset": {"value": "30", "unit": "min"}}},
+                model, compiled, manual, {}, validation_evidence=evidence,
+            )
+            errors, _ = validate.validate_render_evidence(ET.fromstring(invalid_xml), compiled, evidence["cda_evidence"])
+            self.assertTrue(any("without required companion" in error for error in errors))
 
             paired_model = {
                 **model,

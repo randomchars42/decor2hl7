@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from decor2hl7 import assertions
+from decor2hl7.specification import assertions
 from decor2hl7.specification.compile.art_decor import (
     inspect_template_constructs,
     require_supported_constructs,
@@ -16,7 +16,7 @@ from decor2hl7.cda.render import _validate_compiled_value
 from decor2hl7.cda.semantics import required_value_set_ids
 from decor2hl7.specification.mapping.structural import members_for_target
 from decor2hl7.specification.compile.transaction import compile_model
-from decor2hl7.validate import verify_compiled_cda
+from decor2hl7.specification.validation import verify_compiled_cda
 
 
 class ArtDecorRuleInventoryTests(unittest.TestCase):

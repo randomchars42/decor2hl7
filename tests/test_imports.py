@@ -33,12 +33,22 @@ class ImportTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_runtime_validation_does_not_import_art_decor_xml_parser(self) -> None:
+    def test_specification_validation_does_not_import_art_decor_xml_parser(self) -> None:
         result = self._run_isolated(
             "import sys; "
-            "from decor2hl7 import validate; "
-            "assert validate.__name__ == 'decor2hl7.validate'; "
+            "from decor2hl7.specification import validation as validate; "
+            "assert validate.__name__ == 'decor2hl7.specification.validation'; "
             "assert 'decor2hl7.specification.retrieval.xml' not in sys.modules"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_render_and_deployment_compiler_do_not_import_formal_validation(self) -> None:
+        result = self._run_isolated(
+            "import sys; "
+            "from decor2hl7.cda import render; "
+            "from decor2hl7.site import deployment; "
+            "assert not any(name.startswith('decor2hl7.specification') "
+            "for name in sys.modules)"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 

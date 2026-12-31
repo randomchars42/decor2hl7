@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from decor2hl7 import data, validate
+from decor2hl7 import data
+from decor2hl7.specification import validation as validate
 from decor2hl7.cda.semantics import direct_compatibility
 from decor2hl7.transforms import OMIT, apply_transform
 

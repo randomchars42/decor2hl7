@@ -204,7 +204,7 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
 
 def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     """Validate the shareable dataset-to-CDA bundle without site CSV input."""
-    from ... import validate
+    from .. import validation as validate
     from ...bindings import required_unmapped_null_flavor
     from ...code_mapping import code_mapping_defaults
     from ...cda.narrative import narrative_blocks

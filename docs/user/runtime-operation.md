@@ -87,8 +87,9 @@ For a configured database source, first create a snapshot with
 ## 2. Prepare and inspect the documents
 
 Transform the snapshot without sending. Optionally add `--report PATH` to
-write a new JSON report with actual record, binding and rendering evidence;
-keep the report private. Changed valid records produce paired
+write a new JSON report with normalized clinical values, binding and rendering
+evidence; keep the report private. Formal dataset and CDA checks run separately
+through the specification CLI, using its own selected workspace. Changed valid records produce paired
 files under `out/2026.1.2/notaufnahmeregister--60/`:
 
 ```text
@@ -112,11 +113,13 @@ identifies the original case. Inspect these in order:
    overall status and validation stages; the adjacent JSON contains complete
    diagnostics, including affected files and locations.
 
-Prepare, validate, and check pending status:
+Prepare and check pending status. Run the independent CDA validation from the
+matching specification workspace, with explicit XML paths if the runtime is
+deployed elsewhere:
 
 ```bash
 decor2hl7 transform --input /data/decor2hl7-test-input
-decor2hl7 validate-cda out/2026.1.2/notaufnahmeregister--60/*.xml \
+decor2hl7-spec validate-cda out/2026.1.2/notaufnahmeregister--60/*.xml \
   --report out/2026.1.2/notaufnahmeregister--60/validation/first-run
 decor2hl7 status
 ```
