@@ -71,14 +71,13 @@ constraints, reviewed input policy and SQL, without connection credentials.
 
 ### Runtime and operation
 
-Runtime combines one immutable input snapshot, compiled models, the reviewed
-mapping, and site configuration. An optional bounded database stage creates that
+Runtime combines one immutable input snapshot, a checked compiled deployment,
+and local connection settings. An optional bounded database stage creates that
 snapshot without clinical normalization. The common runtime then ingests,
 normalizes, validates, maps, renders, delivers, and commits SQLite change and
 lineage state. Runtime does not perform specification discovery or compilation.
-It prepares static binding relationships, physical tree construction and
-narrative rules once per run. Site setup can persist these plans; runtime will
-switch to the checked deployment products in the next phase. It must never
+It restores static binding relationships, physical tree construction and
+narrative rules from the deployment without recompilation. It must never
 import the specification or site workflow packages. Setup-only integration
 verification should use the runtime CLI in isolated workspaces.
 
@@ -97,6 +96,7 @@ WORKSPACE/
 ├── model/                         generated compiled models and evidence
 ├── mapping/                       portable reviewed target mapping
 ├── site/                          deployment-specific input configuration
+├── deployment/                    compiled, immutable runtime products
 ├── test/                          disposable mapping verification
 ├── out/                           generated runtime output
 └── state/                         SQLite lineage, run ledger, snapshots, quarantine

@@ -1,18 +1,15 @@
 from __future__ import annotations
 
-from contextlib import redirect_stderr, redirect_stdout
 import datetime as dt
-from io import StringIO
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
 
-from decor2hl7.cli import main
-from decor2hl7.runtime import source, state
+from decor2hl7.runtime import source
 from decor2hl7.specification.mapping.fixtures import synthetic_site
-from decor2hl7.workspace import init_workspace, set_release, set_transaction, write_json
+from decor2hl7.workspace import write_json
 from decor2hl7.sqlite_fixture import create_source
 
 
@@ -38,7 +35,7 @@ class SQLiteFixtureTests(unittest.TestCase):
         write_json(fixture / "expected.json", {"scenario": manifest, "cases": ["A", "B"]})
         return fixture
 
-    def test_authored_fixture_becomes_a_replayable_source_through_the_cli(self) -> None:
+    def test_authored_fixture_becomes_a_replayable_source(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fixture = self.prepare(root)
@@ -48,19 +45,10 @@ class SQLiteFixtureTests(unittest.TestCase):
             site = json.loads((bundle / "site.json").read_text(encoding="utf-8"))
             self.assertEqual(site["source"]["database"], "source.sqlite")
             self.assertFalse(site["source"]["require_snapshot_advance"])
-            workspace = root / "workspace"
-            init_workspace(workspace)
-            set_release(workspace, {"key": "release-v1", "date": "2024-01-02T03:04:05"})
-            set_transaction(workspace, result["scenario"]["transaction"])
-            output = StringIO()
-            with redirect_stdout(output), redirect_stderr(output):
-                status = main([
-                    "--root", str(workspace), "extract-source", "--site-config", str(bundle),
-                    "--output", str(root / "snapshot"), "--since", "2026-01-01",
-                ])
-            self.assertEqual(status, 0, output.getvalue())
+            # This fixture has no reviewed CDA model. Test the source adapter
+            # directly; deployed CLI extraction is covered in runtime/closure tests.
+            source.extract(site, bundle, root / "snapshot", since=dt.date(2026, 1, 1))
             self.assertEqual(source.load_manifest(root / "snapshot")["row_counts"], result["row_counts"])
-            self.assertEqual(state.load_state(workspace / "state")["documents"], {})
             source.extract(site, bundle, root / "empty", since=dt.date(2027, 1, 1))
             self.assertTrue(all(count == 0 for count in source.load_manifest(root / "empty")["row_counts"].values()))
             with self.assertRaisesRegex(ValueError, "already exists"):

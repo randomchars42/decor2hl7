@@ -87,6 +87,8 @@ def read_manifest(directory: Path) -> dict[str, Any]:
             isinstance(selected.get(key), str) and selected[key] for key in keys
         ):
             raise ValueError(_msg("ui.deployment_identity", identity=identity))
+        if selected["key"] in (".", "..") or any(char in selected["key"] for char in ("/", "\\", ":")):
+            raise ValueError(_msg("ui.deployment_identity", identity=identity))
     if not _digest(manifest.get("mapping_sha256")):
         raise ValueError(_msg("ui.deployment_mapping_digest"))
     files = manifest.get("files")

@@ -122,7 +122,8 @@ changes. For either packaged or custom cases, run:
 ```bash
 decor2hl7 check-cda-mapping
 decor2hl7 test-cda-mapping --test-dir test/mapping
-decor2hl7 validate-cda test/mapping/out/*.xml --report test/mapping/out/conformance
+decor2hl7-site compile-deployment --site-config test/mapping/config --output test/mapping/deployment
+decor2hl7-runtime validate-cda --deployment test/mapping/deployment test/mapping/out/*.xml --report test/mapping/out/conformance
 ```
 
 Expect `PASS` in `test/mapping/out/results.md`. In `results.json`, examine
@@ -185,7 +186,8 @@ decor2hl7 check-input --site-config test/site --input /data/site-test-input
 For a database, extract into a fresh directory and validate its CSVs instead:
 
 ```bash
-decor2hl7 extract-source --site-config test/site \
+decor2hl7-site compile-deployment --site-config test/site --output test/site-deployment
+decor2hl7-runtime extract-source --deployment test/site-deployment --site-config test/site \
   --output test/snapshots/site-1 --since 2026-01-01
 decor2hl7 check-input --site-config test/site --input test/snapshots/site-1
 ```
@@ -235,7 +237,8 @@ The result separates source data from runtime:
     ├── spec/                  exact release evidence and validation tools
     ├── model/                 selected compiled models and validator
     ├── mapping/               reviewed CDA mapping and lock
-    └── site/                  scenario-specific values, mappings and SQL
+    ├── site/                  scenario-specific values, mappings and SQL
+    └── deployment/            checked compiled runtime products
 ```
 
 Setup uses `valid-reference-cases` for the exact selected identity. To use custom
@@ -259,10 +262,13 @@ Use the [SQLite baseline](#build-a-runnable-sqlite-baseline) in the separate
 `/tmp/decor2hl7-integration/workspace`, with its own output and history. Run the
 commands below from that directory. To test your own site, use the
 [copied test workspace](#prepare-a-test-workspace) instead and add
-`--site-config test/site` to each command that consumes site configuration.
-For CSV input, prepare with
-`transform --site-config test/site --input /data/site-test-input` and replay with
-`run` using those options plus `--send`.
+`--deployment test/site-deployment --site-config test/site` to runtime commands
+that use connections, and only `--deployment test/site-deployment` to
+`status` and `validate-cda`. First compile the reviewed test site with
+`compile-deployment --site-config test/site --output test/site-deployment`
+if you have not already done so. For CSV input, use `transform --deployment
+test/site-deployment --site-config test/site --input /data/site-test-input`
+and replay with `run` using those options plus `--send`.
 
 ### Prepare, validate, deliver, and replay
 

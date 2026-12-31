@@ -131,7 +131,8 @@ closure. Fixed structural attributes and reviewed branch replacements are
 classified separately; an unexpected missing endpoint is an error. Runtime
 validation does not import the ART-DECOR parser.
 
-`validate-cda` verifies package and validator identity, validates against the
+`validate-cda` reads the compiled deployment with packaged conformance assets
+(and writes reports outside it). It verifies package and validator identity, validates against the
 complete CDA/SDTC schema graph, and runs the exact generated Schematron. For a
 reviewed foreign-namespace profile extension, it first checks compiled physical
 paths and applies the base XSD to a projection with only those foreign nodes

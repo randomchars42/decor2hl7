@@ -10,14 +10,14 @@ from typing import Any, Mapping, Sequence
 from .. import __version__
 from ..hashing import json_digest as _json_digest
 from .pending import DocumentIdentity, read_pending
-from ..contracts import RuntimeBundle, SiteConfig, site_config
+from ..contracts import SiteConfig
 from ..i18n import message as _msg, Translator, OUTPUT_LANGUAGE as _OUTPUT_LANGUAGE
 from ..transport_config import configuration_error, configured_name
 from ..ui import say as _say
-from ..artifact_config import (
-    require_path, explicit_path, site_paths, load_runtime_bundle,
-)
-from ..workspace import (selected_release, selected_transaction, state_dir, transaction_out_dir,
+from ..artifact_config import explicit_path
+from ..deployment import read_manifest
+from .configuration import RuntimeDeployment, admit_deployment, deployment_directory, outside_deployment
+from ..workspace import (state_dir, transaction_out_dir,
                         input_dir, load_json, write_json, write_bytes)
 
 def _safe_document_key(value: str) -> str:
@@ -87,7 +87,7 @@ def _prune_absent_pending(out_dir: Path, current_keys: set[str], state_path: Pat
 
 def _transformation_context(
     release: Mapping[str, Any], transaction: Mapping[str, Any], model: Mapping[str, Any],
-    cda: Mapping[str, Any], cda_mapping: Mapping[str, Any], site: Mapping[str, Any],
+    cda: Mapping[str, Any], mapping_sha256: str, site: Mapping[str, Any],
 ) -> dict[str, Any]:
     relevant_site = {
         "identifiers": site.get("identifiers", {}),
@@ -99,7 +99,7 @@ def _transformation_context(
         "release": {"key": release.get("key"), "date": release.get("date")},
         "transaction": {"id": transaction.get("id"), "effective_date": transaction.get("effective_date")},
         "model": _json_digest(model), "cda": _json_digest(cda),
-        "cda_mapping": _json_digest(cda_mapping), "site": _json_digest(relevant_site),
+        "cda_mapping": mapping_sha256, "site": _json_digest(relevant_site),
     }
 
 
@@ -116,13 +116,19 @@ def _document_identity(
     }
 
 
+def _same_transaction(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    return all(left.get(key) == right.get(key) for key in ("key", "id", "effective_date"))
+
+
 def _reuse_pending_document(path: Path, expected: Mapping[str, Any]) -> bool:
     """Preserve the exact handover bytes until delivery has been committed."""
     sidecar = path.with_suffix(".json")
     if not path.is_file() or not sidecar.is_file():
         return False
     info = read_pending(path)
-    if any(info.get(key) != value for key, value in expected.items()):
+    if not _same_transaction(info["transaction"], expected["transaction"]) or any(
+        info.get(key) != value for key, value in expected.items() if key != "transaction"
+    ):
         raise ValueError(Translator(_OUTPUT_LANGUAGE.get()).text(
             "cli.pending_metadata_inconsistent", path=path,
         ))
@@ -131,9 +137,7 @@ def _reuse_pending_document(path: Path, expected: Mapping[str, Any]) -> bool:
 
 def _recover_spool_publications(
     root: Path, out_dir: Path, site: Mapping[str, Any],
-    site_config_override: str | Path | None,
-    cda_mapping_override: str | Path | None,
-    runtime_bundle: RuntimeBundle,
+    runtime_bundle: RuntimeDeployment,
 ) -> int:
     from . import state, transport
 
@@ -153,8 +157,7 @@ def _recover_spool_publications(
             # This records a handover that already happened. Do it before
             # pruning, even if today's source changed or the case is absent.
             sent, failed = _send_paths(
-                root, [path], site_config_override, cda_mapping_override,
-                runtime_bundle=runtime_bundle,
+                root, runtime_bundle, [path],
             )
             if failed:
                 raise ValueError(Translator(_OUTPUT_LANGUAGE.get()).text(
@@ -182,38 +185,25 @@ def _quarantine_record(
 
 def _transform(
     root: Path,
+    runtime_bundle: RuntimeDeployment,
     input_override: str | Path | None = None,
-    cda_mapping_override: str | Path | None = None,
-    site_config_override: str | Path | None = None,
     *,
     run_id: str | None = None,
     limit: int | None = None,
     dry_run: bool = False,
     source_snapshot: Mapping[str, Any] | None = None,
     prune_absent: bool = True,
-    runtime_bundle: RuntimeBundle | None = None,
 ) -> tuple[list[Path], dict[str, int]]:
-    from ..bindings import compile_bindings
-    from ..cda.narrative import compile_narratives
-    from ..cda.render import compile_tree, emit
+    from ..cda.render import emit
     from .. import data, validate
     from . import state
 
-    release = selected_release(root)
-    transaction = selected_transaction(root)
-    bundle = runtime_bundle or load_runtime_bundle(
-        root, cda_mapping_override, site_config_override
-    )
+    release, transaction = runtime_bundle.release, runtime_bundle.transaction
+    bundle = runtime_bundle.compiled
     model, cda = bundle.model, bundle.cda
     csv_mapping, codes_mapping = bundle.csv_mapping, bundle.codes_mapping
-    cda_mapping, site = bundle.cda_mapping, bundle.site
-    config_errors = validate.verify_compiled_cda(cda)
-    config_errors.extend(validate.check_config(model, cda, csv_mapping, cda_mapping, codes_mapping, site))
-    if config_errors:
-        raise ValueError("configuration is invalid:\n" + "\n".join("  " + item for item in config_errors))
-    binding_plan = compile_bindings(model, cda, cda_mapping)
-    tree_plan = compile_tree(cda)
-    narrative_plan = compile_narratives(model, cda, cda_mapping, site)
+    site = runtime_bundle.site
+    template = bundle.template
     source_root = input_dir(root, input_override, required=True)
     records = data.ingest(source_root, model, csv_mapping, codes_mapping, site)
     if limit is not None:
@@ -230,7 +220,7 @@ def _transform(
     state_path = state_dir(root)
     recovered = (
         _recover_spool_publications(
-            root, out_dir, site, site_config_override, cda_mapping_override, bundle
+            root, out_dir, site, runtime_bundle
         )
         if not dry_run else 0
     )
@@ -238,7 +228,9 @@ def _transform(
     current_keys = {_state_key(transaction, str(record["key"])) for record in records}
     if not dry_run and prune_absent and limit is None:
         _prune_absent_pending(out_dir, current_keys, state_path)
-    transformation_context = _transformation_context(release, transaction, model, cda, cda_mapping, site)
+    transformation_context = _transformation_context(
+        release, transaction, model, cda, str(bundle.manifest["mapping_sha256"]), site,
+    )
     for record in records:
         raw_key = str(record["key"])
         stream_key = _state_key(transaction, raw_key)
@@ -288,12 +280,12 @@ def _transform(
             continue
         try:
             payload, render_problems = emit(
-                record, model, cda, cda_mapping, site,
+                record, model, cda, {}, site,
                 document_version=document_version,
                 previous_document=previous if disposition == "CHANGED" else None,
-                binding_plan=binding_plan,
-                tree_plan=tree_plan,
-                narrative_plan=narrative_plan,
+                binding_plan=template.bindings,
+                tree_plan=template.tree,
+                narrative_plan=template.narratives,
             )
         except ValueError as error:
             skipped_invalid += 1
@@ -337,22 +329,17 @@ def _failure_threshold(site: SiteConfig) -> int:
 
 def transform_documents(
     root: Path, *, input_override: str | Path | None = None,
-    cda_mapping_override: str | Path | None = None,
+    deployment_override: str | Path | None = None,
     site_config_override: str | Path | None = None,
 ) -> int:
     from . import state
 
+    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="transform")
         try:
-            runtime_bundle = load_runtime_bundle(
-                root, cda_mapping_override, site_config_override
-            )
-            emitted, summary = _transform(
-                root, input_override, cda_mapping_override, site_config_override,
-                run_id=run_id, runtime_bundle=runtime_bundle,
-            )
+            emitted, summary = _transform(root, runtime_bundle, input_override, run_id=run_id)
             threshold = _failure_threshold(runtime_bundle.site)
             ok = int(summary["invalid"]) <= threshold
             state.finish_run(
@@ -371,19 +358,12 @@ def transform_documents(
 
 
 def _send_paths(
-    root: Path, paths: list[Path] | None = None,
-    site_config_override: str | Path | None = None,
-    cda_mapping_override: str | Path | None = None,
-    *, runtime_bundle: RuntimeBundle | None = None,
+    root: Path, runtime_bundle: RuntimeDeployment, paths: list[Path] | None = None,
 ) -> tuple[int, int]:
     from . import state, transport
 
-    release = selected_release(root)
-    transaction = selected_transaction(root)
-    bundle = runtime_bundle or load_runtime_bundle(
-        root, cda_mapping_override, site_config_override
-    )
-    site = bundle.site
+    release, transaction = runtime_bundle.release, runtime_bundle.transaction
+    site = runtime_bundle.site
     error = configuration_error(site)
     if error:
         raise ValueError(error)
@@ -403,7 +383,7 @@ def _send_paths(
             _say(str(error))
             failed += 1
             continue
-        if info["transaction"] != transaction or info["release"] != release["key"]:
+        if not _same_transaction(info["transaction"], transaction) or info["release"] != release["key"]:
             _say(_msg("ui.pending_bundle_mismatch", path=path))
             failed += 1
             continue
@@ -462,17 +442,18 @@ def _send_paths(
 
 def send_documents(
     root: Path, *, files: Sequence[str] = (),
+    deployment_override: str | Path | None = None,
     site_config_override: str | Path | None = None,
 ) -> int:
     from . import state
 
+    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="send")
         try:
             sent, failed = _send_paths(
-                root, [Path(value) for value in files] if files else None,
-                site_config_override,
+                root, runtime_bundle, [Path(value) for value in files] if files else None,
             )
             state.finish_run(
                 state_dir(root), run_id,
@@ -490,33 +471,27 @@ def send_documents(
 
 def run_documents(
     root: Path, *, input_override: str | Path | None = None,
-    cda_mapping_override: str | Path | None = None,
+    deployment_override: str | Path | None = None,
     site_config_override: str | Path | None = None, send: bool = False,
 ) -> int:
     from . import state
 
+    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="run")
         try:
-            runtime_bundle = load_runtime_bundle(
-                root, cda_mapping_override, site_config_override
-            )
             if send:
                 site = runtime_bundle.site
                 error = configuration_error(site)
                 if error:
                     raise ValueError(error)
-            emitted, summary = _transform(
-                root, input_override, cda_mapping_override, site_config_override,
-                run_id=run_id, runtime_bundle=runtime_bundle,
-            )
+            emitted, summary = _transform(root, runtime_bundle, input_override, run_id=run_id)
             print(json.dumps(summary, ensure_ascii=False))
             failed = 0
             if send:
                 sent, failed = _send_paths(
-                    root, emitted, site_config_override, cda_mapping_override,
-                    runtime_bundle=runtime_bundle,
+                    root, runtime_bundle, emitted,
                 )
                 print(json.dumps({"sent": sent, "failed": failed}))
             threshold = _failure_threshold(runtime_bundle.site)
@@ -538,40 +513,25 @@ def run_documents(
     return 0 if ok else 2
 
 
-def _source_site(
-    root: Path,
-    site_config_override: str | Path | None, *,
-    admitted_site: SiteConfig | None = None,
-) -> tuple[Path, Path, SiteConfig]:
+def _check_source(runtime_bundle: RuntimeDeployment) -> None:
     from . import source
-    from .. import validate
 
-    release = selected_release(root)
-    transaction = selected_transaction(root)
-    bundle, _, _, site_path = site_paths(
-        root, release, transaction, site_config_override
-    )
-    site = admitted_site if admitted_site is not None else site_config(
-        load_json(require_path(site_path, "run `decor2hl7 init-site-config`")), site_path,
-    )
-    errors = validate.check_site(site)
-    errors.extend(source.query_errors(site, bundle))
+    errors = source.query_errors(runtime_bundle.site, runtime_bundle.directory)
     if errors:
-        raise ValueError(
-            "source runtime configuration is invalid:\n"
-            + "\n".join("  " + item for item in errors)
-        )
-    return bundle, site_path.parent, site
+        raise ValueError("\n".join(errors))
 
 
 def extract_source_snapshot(
     root: Path, *, output_path: str | Path, since: dt.date | None = None,
+    deployment_override: str | Path | None = None,
     site_config_override: str | Path | None = None, output_language: str = "en",
 ) -> int:
     from . import source, state
 
-    bundle, config_dir, site = _source_site(root, site_config_override)
+    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    _check_source(runtime_bundle)
     output = explicit_path(output_path)
+    outside_deployment(output, runtime_bundle.directory)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(
@@ -580,8 +540,8 @@ def extract_source_snapshot(
         )
         try:
             manifest = source.extract(
-                site, bundle, output, since=since,
-                config_dir=config_dir, output_language=output_language,
+                runtime_bundle.site, runtime_bundle.directory, output, since=since,
+                config_dir=runtime_bundle.connection_dir, output_language=output_language,
             )
             state.finish_run(
                 state_dir(root), run_id, status="extracted",
@@ -604,7 +564,7 @@ def extract_source_snapshot(
 def run_source(
     root: Path, *, since: dt.date | None = None,
     snapshot_output: str | Path | None = None,
-    cda_mapping_override: str | Path | None = None,
+    deployment_override: str | Path | None = None,
     site_config_override: str | Path | None = None, limit: int | None = None,
     dry_run: bool = False, send: bool = False, output_language: str = "en",
 ) -> int:
@@ -612,12 +572,9 @@ def run_source(
 
     if dry_run and send:
         raise ValueError(_msg('ui.source_preview_send_conflict'))
-    runtime_bundle = load_runtime_bundle(
-        root, cda_mapping_override, site_config_override
-    )
-    bundle, config_dir, site = _source_site(
-        root, site_config_override, admitted_site=runtime_bundle.site,
-    )
+    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    _check_source(runtime_bundle)
+    site = runtime_bundle.site
     if send:
         error = configuration_error(site)
         if error:
@@ -627,6 +584,7 @@ def run_source(
         explicit_path(snapshot_output)
         if snapshot_output else state_dir(root) / "snapshots" / run_id
     )
+    outside_deployment(snapshot, runtime_bundle.directory)
     with state.workspace_lock(state_dir(root)):
         state.start_run(
             state_dir(root), run_id, kind="run-source",
@@ -636,8 +594,8 @@ def run_source(
         source_stream: str | None = None
         try:
             manifest = source.extract(
-                site, bundle, snapshot, since=since,
-                config_dir=config_dir, output_language=output_language,
+                site, runtime_bundle.directory, snapshot, since=since,
+                config_dir=runtime_bundle.connection_dir, output_language=output_language,
             )
             source_config = site.get("source", {})
             require_advance = (
@@ -645,7 +603,7 @@ def run_source(
                 if isinstance(source_config, Mapping) else True
             )
             maximum = manifest.get("snapshot_max_ts")
-            transaction = selected_transaction(root)
+            transaction = runtime_bundle.transaction
             source_stream = _json_digest({
                 "transaction": {
                     "id": transaction["id"],
@@ -663,17 +621,15 @@ def run_source(
 
             snapshot_evidence = {"path": str(snapshot), **manifest}
             emitted, summary = _transform(
-                root, snapshot, cda_mapping_override, site_config_override,
+                root, runtime_bundle, snapshot,
                 run_id=run_id, limit=limit, dry_run=dry_run,
-                source_snapshot=snapshot_evidence,
-                prune_absent=False, runtime_bundle=runtime_bundle,
+                source_snapshot=snapshot_evidence, prune_absent=False,
             )
             print(json.dumps(summary, ensure_ascii=False))
             sent = failed = 0
             if send:
                 sent, failed = _send_paths(
-                    root, emitted, site_config_override, cda_mapping_override,
-                    runtime_bundle=runtime_bundle,
+                    root, runtime_bundle, emitted,
                 )
                 print(json.dumps({"sent": sent, "failed": failed}))
             threshold = _failure_threshold(site)
@@ -713,19 +669,22 @@ def run_source(
 
 
 def runtime_status(
-    root: Path,
+    root: Path, *, deployment_override: str | Path | None = None,
 ) -> int:
     from . import state
 
-    release = selected_release(root)
-    transaction = selected_transaction(root)
+    directory = deployment_directory(root, deployment_override)
+    manifest = read_manifest(directory)
+    outside_deployment(state_dir(root), directory)
+    release, transaction = manifest["release"], manifest["transaction"]
     current = state.load_state(state_dir(root))
     out_dir = transaction_out_dir(root, release, transaction)
+    outside_deployment(out_dir, directory)
     pending = 0
     committed = state.delivered_artifacts(state_dir(root))
     for sidecar_path in out_dir.glob("*.json") if out_dir.exists() else []:
         info = read_pending(sidecar_path.with_suffix(".xml"))
-        if info["transaction"] != transaction or info["release"] != release["key"]:
+        if not _same_transaction(info["transaction"], transaction) or info["release"] != release["key"]:
             raise ValueError(_msg("ui.pending_bundle_mismatch", path=sidecar_path))
         if (info["state_key"], info["document_version"], info["fingerprint"]) in committed:
             continue

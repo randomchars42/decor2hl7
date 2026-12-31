@@ -146,7 +146,7 @@ decor2hl7 init-site-config
 decor2hl7 check-input --input /data/clinical-export
 
 # Compile the reviewed site into a new deployment directory
-decor2hl7 compile-deployment --output /data/deployment-2026.1.2
+decor2hl7 compile-deployment --output deployment
 
 # Isolated mapping verification with matching packaged cases
 decor2hl7 setup-test --scenario valid-reference-cases
@@ -159,23 +159,25 @@ decor2hl7 setup-integration-test --output /tmp/decor2hl7-integration
 # Stage 3: runtime operation
 #
 
-decor2hl7 check-deployment
-decor2hl7 extract-source --output /data/snapshots/review-1
-decor2hl7 transform --input /data/clinical-export
-decor2hl7 send
-decor2hl7 status
+decor2hl7-runtime check-deployment
+decor2hl7-runtime extract-source --output /data/snapshots/review-1
+decor2hl7-runtime transform --input /data/clinical-export
+decor2hl7-runtime send
+decor2hl7-runtime status
 ```
 
-Runtime prepares static CDA assignments, physical tree construction and
-narrative rules once per transforming run and reuses them for the individual
-records. The site-owned `compile-deployment` command now also persists
-these plans with the existing constraints, input/code mappings and active SQL,
-in a checksummed directory without database or transport connection settings.
-It does not run queries or change existing runtime commands; the runtime
-switch to these artifacts is a subsequent phase. See
+The site-owned `compile-deployment` command prepares static CDA assignments,
+physical tree construction and narrative rules, with the existing constraints,
+input/code mappings and active SQL, in a checksummed directory. Runtime loads
+these prepared products and does not compile them again. It needs no source
+ART-DECOR cache or editable mapping. The default is `ROOT/deployment`; pass
+`--deployment PATH` on any runtime command to use another directory. Local
+connection settings stay in `site/<release>/site.json` or the explicit
+`--site-config PATH`. Recompile to a new directory when SQL, mappings or
+transformation policy change. See
 [Compile a deployment](docs/topics/input-runtime-and-delivery.md#compile-a-deployment).
 
-`check-deployment` checks the compiled and reviewed artifacts and any configured
+`check-deployment` checks compiled deployment integrity and any configured
 source connection. Use `decor2hl7 check` where the fetched ART-DECOR cache is
 available to also verify release integrity and compiled-to-source parity.
 

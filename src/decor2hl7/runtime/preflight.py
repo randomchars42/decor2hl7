@@ -1,4 +1,4 @@
-"""Check a deployment using compiled models and reviewed configuration."""
+"""Check compiled deployment integrity and local source access."""
 
 from __future__ import annotations
 
@@ -6,39 +6,31 @@ import argparse
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from .. import validate
-from ..artifact_config import load_runtime_bundle, site_paths
-from ..bindings import required_unmapped_null_flavor
-from ..cda.narrative import narrative_blocks
 from ..cli_support import workspace_root
-from ..contracts import RuntimeBundle
+from ..contracts import SiteConfig
 from ..i18n import Translator, message as _msg
 from ..ui import out as _out
-from ..workspace import selected_release, selected_transaction
+from .configuration import admit_deployment
 from . import source
 
 
 def configured_source_errors(
-    root: Path,
-    release: Mapping[str, Any],
-    bundle: RuntimeBundle,
-    site_override: str | None,
+    site: SiteConfig,
+    query_dir: Path,
+    config_dir: Path,
     *,
     output_language: str,
+    connection_allowed: bool = True,
 ) -> list[str]:
     errors: list[str] = []
-    site = bundle.site
     source_config = site.get("source", {})
     if isinstance(source_config, Mapping) and source_config.get("adapter") in ("odbc", "sqlite"):
-        site_dir, _, _, site_path = site_paths(
-            root, release, selected_transaction(root), site_override
-        )
-        query_problems = source.query_errors(site, site_dir)
+        query_problems = source.query_errors(site, query_dir)
         errors.extend(query_problems)
-        if not query_problems and not validate.check_site(site, bundle.cda):
+        if not query_problems and connection_allowed:
             try:
                 source.check_connection(
-                    site, site_path.parent, output_language=output_language,
+                    site, config_dir, output_language=output_language,
                 )
                 _out(Translator(output_language).text(
                     "cli.source_connection_ok", adapter=source_config["adapter"],
@@ -48,24 +40,7 @@ def configured_source_errors(
     return errors
 
 
-def print_bundle_summary(bundle: RuntimeBundle) -> None:
-    model, cda = bundle.model, bundle.cda
-    csv_mapping, cda_mapping = bundle.csv_mapping, bundle.cda_mapping
-    _out(f"{_msg('ui.model_datapoints')} {len(model.get('fields', {}))}")
-    _out(f"CSV mapped: {sum(value is not None for value in csv_mapping.get('fields', {}).values())}")
-    _out(f"CDA mapped: {sum(value is not None for value in cda_mapping.get('fields', {}).values())}")
-    _out(f"CDA narrative-only mapped: {len(narrative_blocks(cda_mapping))}")
-    _out(f"CDA target defaults: {len(cda_mapping.get('target_defaults', {}))}")
-    try:
-        completion_flavor = required_unmapped_null_flavor(cda_mapping)
-    except ValueError:
-        completion_flavor = "invalid"
-    _out(f"{_msg('ui.required_unmapped_cda_leaves')} nullFlavor={completion_flavor}")
-    _out(f"{_msg('ui.cda_unresolved_templates')} {len(cda.get('unresolved_templates', []))}")
-
-
-def print_build_degradation(bundle: RuntimeBundle) -> None:
-    model = bundle.model
+def print_build_degradation(model: Mapping[str, Any]) -> None:
     closure = model.get("meta", {}).get("artifact_closure", {})
     unavailable = closure.get("unavailable_artifacts", []) if isinstance(closure, Mapping) else []
     if isinstance(unavailable, list) and unavailable:
@@ -84,12 +59,20 @@ def report_configuration(errors: Sequence[str]) -> int:
 
 def cmd_check_deployment(args: argparse.Namespace) -> int:
     root = workspace_root(args)
-    bundle = load_runtime_bundle(root, args.cda_mapping, args.site_config)
-    errors = validate.check_compiled_configuration(bundle)
-    errors.extend(configured_source_errors(
-        root, selected_release(root), bundle,
-        args.site_config, output_language=args.output_language,
-    ))
-    print_bundle_summary(bundle)
-    print_build_degradation(bundle)
+    runtime = admit_deployment(root, args.deployment, args.site_config)
+    bundle = runtime.compiled
+    errors = configured_source_errors(
+        runtime.site, runtime.directory, runtime.connection_dir,
+        output_language=args.output_language,
+    )
+    _out(f"{runtime.release['key']} / {runtime.transaction['key']}")
+    _out(f"{_msg('ui.model_datapoints')} {len(bundle.model.get('fields', {}))}")
+    _out(f"CSV mapped: {sum(value is not None for value in bundle.csv_mapping.get('fields', {}).values())}")
+    bindings = bundle.template.bindings
+    _out(f"{_msg('ui.deployment_field_bindings')} {len(bindings.fields)}")
+    _out(f"{_msg('ui.deployment_structure_bindings')} {len(bindings.structures)}")
+    _out(f"CDA target defaults: {len(bindings.target_defaults)}")
+    _out(f"{_msg('ui.required_unmapped_cda_leaves')} nullFlavor={bindings.required_null_flavor}")
+    _out(f"{_msg('ui.cda_unresolved_templates')} {len(bundle.cda.get('unresolved_templates', []))}")
+    print_build_degradation(bundle.model)
     return report_configuration(errors)

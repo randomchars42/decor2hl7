@@ -321,7 +321,8 @@ into a **new** directory, then validate that exact snapshot:
 
 ```bash
 decor2hl7 check
-decor2hl7 extract-source --output /data/snapshots/acceptance-1
+decor2hl7-site compile-deployment --output /data/acceptance-deployment
+decor2hl7-runtime extract-source --deployment /data/acceptance-deployment --output /data/snapshots/acceptance-1
 decor2hl7 check-input --input /data/snapshots/acceptance-1
 ```
 
@@ -330,8 +331,9 @@ directory. The manifest records the window, row counts, and maximum case write
 timestamp; compare these with the intended export. Extraction does not advance
 document lineage.
 
-Hand over the reviewed `site/2026.1.2/` directory, matching compiled setup and
-mapping, input location or database queries, and credential instructions.
+Compile the reviewed configuration as directed below and hand over the compiled
+deployment, input location or private database connection settings, and receiver
+connection instructions. Keep the reviewed setup for future recompilation.
 Continue with a transformation and output inspection in
 [Operate document generation](runtime-operation.md). For unresolved join,
 occurrence, or source behavior, consult the
@@ -354,6 +356,9 @@ The same `--site-config` and `--cda-mapping` overrides are available. The comman
 copies the active, reviewed SQL files unchanged and includes a prepared CDA
 template, model constraints, input and value mappings, and a checksum manifest.
 Connection details remain in the private site configuration. The command does
-not execute queries or create CDA instances; keep using the existing runtime
-commands until deployment consumption is implemented. Keep the generated
-deployment private and recompile to a new directory when configuration changes.
+not execute queries or create CDA instances. Use `decor2hl7-runtime
+check-deployment --deployment /data/deployment-2026.1.2`, and the same
+`--deployment` option for other runtime commands. Alternatively compile to
+`deployment/` in the workspace for the default location. Keep generated
+products private and recompile to a new directory when mappings, SQL or policy
+change. Connection settings remain editable without recompilation.
