@@ -166,11 +166,13 @@ also validate their complete transport contract before extraction or rendering.
 
 
 Before ingestion, a transforming command validates the admitted configuration
-and prepares one in-memory binding plan from its model, CDA model and mapping.
-The plan contains no patient values: static targets, occurrence alignment,
-structural source rules, reviewed target defaults and the missing-value policy
-are resolved once. The existing renderer still interprets the compiled CDA
-tree and narrative rules. Configuration errors remain systemic; patient-specific
+and prepares in-memory binding and physical tree plans from its model, CDA
+model and mapping. These contain no patient values: static targets, occurrence
+alignment, structural source rules, reviewed target defaults, missing-value
+policy and physical navigation/construction metadata are resolved once. The
+existing renderer uses those plans to select and render actual occurrences;
+narrative preparation still interprets the reviewed narrative rules per record.
+Configuration errors remain systemic; patient-specific
 assignment and rendering failures remain isolated to the record. No serialized
 deployment format or state migration is introduced by this preparation.
 
@@ -181,7 +183,7 @@ optional database extraction -> immutable external input snapshot
   -> ingest and join
   -> normalize and validate
   -> classify the record and execute prepared occurrence-aware assignments
-  -> render CDA from compiled representations
+  -> render CDA from the prepared physical tree
   -> evaluate assertions
   -> optionally publish/send
   -> atomically commit delivery and lineage state

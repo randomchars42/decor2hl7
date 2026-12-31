@@ -1121,17 +1121,17 @@ class ConstructionTests(unittest.TestCase):
             },
             "document": [{
                 "kind": "element", "name": "hl7:ClinicalDocument", "min": 1, "max": 1,
-                "mandatory": True, "attributes": [], "codes": [], "fixed": {}, "targets": [],
+                "mandatory": True, "attributes": [], "codes": [], "fixed": {"classCode": "DOCCLIN"}, "targets": [],
                 "children": [{
                     "kind": "element", "name": "hl7:entry", "min": 0, "max": None,
                     "mandatory": False, "attributes": [], "codes": [], "fixed": {}, "targets": [],
                     "children": [
                         {"kind": "element", "name": "hl7:value", "datatype": "ST", "min": 0, "max": 1,
                          "mandatory": False, "attributes": [], "codes": [], "fixed": {}, "children": [],
-                         "targets": ["Drug.value"], "target": "Drug.value"},
+                         "targets": ["Drug.value"], "target": "Drug.value", "render_order": 2},
                         {"kind": "element", "name": "hl7:text", "datatype": "ST", "min": 0, "max": 1,
                          "mandatory": False, "attributes": [], "codes": [], "fixed": {}, "children": [],
-                         "targets": ["Route.value"], "target": "Route.value"},
+                         "targets": ["Route.value"], "target": "Route.value", "render_order": 1},
                     ],
                 }],
             }],
@@ -1147,18 +1147,42 @@ class ConstructionTests(unittest.TestCase):
             ]},
         }
         complete_fixture_value_targets(compiled)
-        payload, problems = cda.emit(
-            record, model, compiled,
-            {"fields": {"med.drug": "Drug.value", "med.route": "Route.value"}},
-            {"null_flavor": {"missing_required": "NI"}},
-        )
+        mapping = {"fields": {"med.drug": "Drug.value", "med.route": "Route.value"}}
+        site = {"null_flavor": {"missing_required": "NI"}}
+        bindings = compile_bindings(model, compiled, mapping)
+        tree = cda.compile_tree(compiled)
+        # The same rendering algorithm serves single-record and prepared calls.
+        expected = cda.emit(record, model, compiled, mapping, site)
+        with (
+            patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError),
+            patch("decor2hl7.cda.render._ordered_children", side_effect=AssertionError),
+            patch("decor2hl7.cda.render.parse_location", side_effect=AssertionError),
+            patch("decor2hl7.cda.render._qname", side_effect=AssertionError),
+        ):
+            payload, problems = cda.emit(
+                record, model, compiled, mapping, site,
+                binding_plan=bindings, tree_plan=tree,
+            )
+            self.assertEqual((payload, problems), expected)
+            empty, empty_problems = cda.emit(
+                {"key": "P2", "values": {}, "instances": {}},
+                model, compiled, mapping, site, binding_plan=bindings, tree_plan=tree,
+            )
+            self.assertEqual(list(ET.fromstring(empty)), [])
+            self.assertEqual(empty_problems, [])
+            self.assertEqual(cda.emit(
+                record, model, compiled, mapping, site,
+                binding_plan=bindings, tree_plan=tree,
+            ), expected)
         root = ET.fromstring(payload)
+        self.assertEqual(root.get("classCode"), "DOCCLIN")
         entries = list(root)
         self.assertEqual(len(entries), 2)
         self.assertEqual(entries[0][0].text, "A")
         self.assertEqual(len(entries[0]), 1)
-        self.assertEqual(entries[1][0].text, "B")
-        self.assertEqual(entries[1][1].text, "oral")
+        # Render order is separate from the physical source-index locations.
+        self.assertEqual(entries[1][0].text, "oral")
+        self.assertEqual(entries[1][1].text, "B")
         self.assertEqual(problems, [])
 
     def test_fixed_text_and_np_constraints_are_executable(self) -> None:

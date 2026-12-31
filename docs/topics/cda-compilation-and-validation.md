@@ -157,3 +157,20 @@ well as on disk. Typed CDA metadata serialization does not depend on generic
 Rendering coordinates separate attribute assignment, scalar representation and
 required-value completion steps. These steps consume compiled representations and
 occurrence context; they do not select clinical mappings or re-read ART-DECOR.
+
+
+Before transforming records, `cda.render.compile_tree()` indexes the existing
+compiled physical tree in memory. The plan resolves dotted target locations,
+repeat dependencies, subtree target membership, XML particle order and names,
+fixed attributes and single-code constraints, representation targets, system
+roles, datatype companion relationships, and the admitted replacement position.
+It holds read-only compiled model references, not clinical or delivery state.
+The original physical source indices remain distinct from render order,
+including within transparent includes and selected choice branches.
+
+Rendering keeps the same ElementTree traversal and per-occurrence checks.
+Assignments determine activation, repeat counts, choice selection and
+conditional values; the prepared metadata never activates a branch itself.
+Required-value completion and assertions still evaluate each actual document.
+The tree plan is not a serialized CDA template or a new format. Single-record
+callers prepare it through the same entry point.

@@ -163,7 +163,7 @@ INPUT/
   -> validate records and configuration
   -> state fingerprints relevant semantics and selects the next version
   -> bindings execute a once-per-run prepared binding plan
-  -> cda.render consumes compiled representations
+  -> cda.render executes a once-per-run prepared physical tree
   -> assertions evaluate the complete tree
   -> transport optionally publishes or sends the document
   -> SQLite commits delivery state and CDA lineage
@@ -238,16 +238,21 @@ The first boundary is in memory: `bindings.compile_bindings()` prepares the
 admitted model and mapping once per transforming run; `execute_bindings()` uses
 that plan for record-specific transforms and assignments. The renderer consumes
 the resolved target defaults and required-value policy from the same plan.
-Single-record callers use the same executor. The artifact and runtime-state
-formats, fingerprint inputs, and CLI remain unchanged.
+Phase 2, `cda.render.compile_tree()`, prepares physical target locations,
+repeat dependencies, subtree target membership, child order, XML names, fixed
+attributes and coded values, system roles, datatype companions, namespace
+prefixes and the replacement slot. The plan retains the existing compiled
+nodes by reference and preserves their source indices independently from XML
+particle order. The renderer still selects actual occurrences, alternatives,
+values, defaults, and assertion contexts for each record. ElementTree remains
+the only construction mechanism.
 
-Further separation proceeds incrementally (Phase 1 is the in-memory binding
+Single-record callers use the same executor and tree preparation. The artifact
+and runtime-state formats, fingerprint inputs, and CLI remain unchanged.
+
+Further separation proceeds incrementally (Phases 1 and 2 are the in-memory
 preparation above):
 
-2. Prepare static CDA traversal, target ancestry, repeat dependencies, fixed
-   values, content roles and datatype-companion relationships using the
-   existing compiled tree. Preserve physical occurrence identities and the
-   current ElementTree rendering implementation.
 3. Prepare static narrative ownership, source labels and target relationships;
    keep the actual narrative and occurrence selection data-dependent.
 4. Add an explicit site-owned deployment compilation command. Validate the

@@ -139,7 +139,9 @@ point delegates to that same executor.
 Preparation does not infer a new mapping, select a clinical alternative, change
 the approved transforms, or alter `cda.json` or `cda-mapping.json`. Static
 configuration checks remain required before production execution. Physical
-tree rendering and narrative preparation retain their current semantics.
+tree rendering uses a separate in-memory tree plan (see
+[`cda-compilation-and-validation.md`](cda-compilation-and-validation.md));
+narrative preparation retains its current implementation.
 
 ## Narrative presentation
 

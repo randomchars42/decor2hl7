@@ -725,6 +725,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 compiled, "/hl7:value/hl7:originalText"
             )
             self.assertEqual(text_target["content_role"], "coded_original_text")
+            tree = cda.compile_tree(compiled)
 
             record: dict[str, Any] = {
                 "key": "P1",
@@ -737,7 +738,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 "instances": {},
             }
             payload, problems = cda.emit(
-                record, model, compiled, {"fields": {"coded": value_name}}, {},
+                record, model, compiled, {"fields": {"coded": value_name}}, {}, tree_plan=tree,
             )
             self.assertEqual(problems, [])
             original = ET.fromstring(payload).find(
@@ -748,7 +749,7 @@ class CdaDatatypeTests(unittest.TestCase):
             record["values"]["wording"] = "Reviewed wording"
             payload, _ = cda.emit(
                 record, model, compiled,
-                {"fields": {"coded": value_name, "wording": text_name}}, {},
+                {"fields": {"coded": value_name, "wording": text_name}}, {}, tree_plan=tree,
             )
             original = ET.fromstring(payload).find(
                 f".//{{{HL7}}}value/{{{HL7}}}originalText"
@@ -767,7 +768,7 @@ class CdaDatatypeTests(unittest.TestCase):
                     record["values"]["coded"] = coded
                     payload, problems = cda.emit(
                         record, model, compiled,
-                        {"fields": {"coded": value_name}}, {},
+                        {"fields": {"coded": value_name}}, {}, tree_plan=tree,
                     )
                     self.assertEqual(problems, [])
                     value = find_required(ET.fromstring(payload), f".//{{{HL7}}}value")
@@ -779,7 +780,7 @@ class CdaDatatypeTests(unittest.TestCase):
             record["values"]["wording"] = "Example"
             payload, problems = cda.emit(
                 record, model, compiled,
-                {"fields": {"coded": value_name, "wording": text_name}}, {},
+                {"fields": {"coded": value_name, "wording": text_name}}, {}, tree_plan=tree,
             )
             self.assertEqual(problems, [])
             self.assertEqual(
