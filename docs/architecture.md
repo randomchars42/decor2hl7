@@ -163,7 +163,7 @@ INPUT/
   -> validate records and configuration
   -> state fingerprints relevant semantics and selects the next version
   -> bindings execute a once-per-run prepared binding plan
-  -> cda.render executes a once-per-run prepared physical tree
+  -> cda.render executes once-per-run prepared physical tree and narrative rules
   -> assertions evaluate the complete tree
   -> transport optionally publishes or sends the document
   -> SQLite commits delivery state and CDA lineage
@@ -247,14 +247,19 @@ particle order. The renderer still selects actual occurrences, alternatives,
 values, defaults, and assertion contexts for each record. ElementTree remains
 the only construction mechanism.
 
-Single-record callers use the same executor and tree preparation. The artifact
-and runtime-state formats, fingerprint inputs, and CLI remain unchanged.
+Phase 3, `cda.narrative.compile_narratives()`, prepares section ownership,
+section titles and language, mapped and reviewed narrative source labels,
+source-to-section occurrence projections, coalesce source rules, and exact
+physical entry-to-section reference relationships. The existing presentation
+and reference completion functions select the actual contributions, winners,
+occurrences and fragment IDs for each record.
 
-Further separation proceeds incrementally (Phases 1 and 2 are the in-memory
+Single-record callers use the same preparation and execution functions. The
+artifact and runtime-state formats, fingerprint inputs, and CLI remain unchanged.
+
+Further separation proceeds incrementally (Phases 1–3 are the in-memory
 preparation above):
 
-3. Prepare static narrative ownership, source labels and target relationships;
-   keep the actual narrative and occurrence selection data-dependent.
 4. Add an explicit site-owned deployment compilation command. Validate the
    exact reviewed mapping and site policy, then persist an executable template
    derived from the existing CDA model, together with the target-neutral model,

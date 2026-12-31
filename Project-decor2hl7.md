@@ -74,8 +74,8 @@ mapping, and site configuration. An optional bounded database stage creates that
 snapshot without clinical normalization. The common runtime then ingests,
 normalizes, validates, maps, renders, delivers, and commits SQLite change and
 lineage state. Runtime does not perform specification discovery or compilation.
-It prepares static binding relationships and physical tree navigation and
-construction rules once per run. The deployment boundary should progressively
+It prepares static binding relationships, physical tree construction and
+narrative rules once per run. The deployment boundary should progressively
 move that preparation into site setup; the runtime must never
 import the specification or site workflow packages. Setup-only integration
 verification should use the runtime CLI in isolated workspaces.

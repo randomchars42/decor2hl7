@@ -3,9 +3,13 @@ from __future__ import annotations
 import copy
 import unittest
 from typing import Any
+from unittest.mock import patch
 
 from decor2hl7.cda.narrative import (
     build_section_narratives,
+    compile_narratives,
+    complete_linked_narratives,
+    execute_narratives,
     narrative_blocks,
     narrative_source_rules,
     validate_narratives,
@@ -170,6 +174,108 @@ class NarrativeTests(unittest.TestCase):
         self.assertEqual(narrative["facts"], [{
             "source": "note", "label": "Note", "value": "Ja"
         }])
+        plan = compile_narratives(model, cda, mapping, {"cda": {"values": {"document.languageCode": "de-DE"}}})
+        _, other = execute_narratives({"values": {"note": False}}, plan, {}, set())
+        self.assertEqual(other["section.text"]["facts"], [{
+            "source": "note", "label": "Note", "value": "Nein",
+        }])
+        self.assertEqual(execute_narratives({}, plan, {}, set()), ({}, {}))
+
+
+    def test_prepared_narratives_preserve_section_and_sparse_local_occurrences(self) -> None:
+        model = {"fields": {
+            "visits.note": {"name": "Note", "repeat_chain": ["visits"]},
+            "items.a": {"name": "A", "repeat_chain": ["visits", "items"]},
+            "items.b": {"name": "B", "repeat_chain": ["visits", "items"]},
+        }}
+        cda: dict[str, Any] = {
+            "targets": {
+                "section": {"locations": ["0.0"], "template_name": "Visit"},
+                "title": {"content_role": "section_title", "fixed_text": "Visit title"},
+                "text": {"content_role": "section_narrative", "repeat_ancestors": ["0.0"]},
+                "entry": {"locations": ["0.0.2"]},
+                "value": {"repeat_ancestors": ["0.0", "0.0.2"]},
+            },
+            "document": [{"kind": "element", "name": "hl7:ClinicalDocument", "children": [
+                {"kind": "element", "name": "hl7:section", "targets": ["section"], "children": [
+                    {"kind": "element", "name": "hl7:title", "targets": ["title"]},
+                    {"kind": "element", "name": "hl7:text", "targets": ["text"]},
+                    {"kind": "element", "name": "hl7:entry", "targets": ["entry"], "children": [
+                        {"kind": "element", "name": "hl7:value", "targets": ["value"]},
+                    ]},
+                ]},
+            ]}],
+        }
+        mapping = {"fields": {
+            "visits.note": "text",
+            "items.a": {"target": "value", "structure": "choose"},
+            "items.b": {"target": "value", "structure": "choose"},
+        }, "structures": {
+            "visits": {"type": "for_each", "source_group": "visits", "target_repeat": "section"},
+            "items": {"type": "for_each", "source_group": "items", "target_repeat": "entry"},
+            "choose": {"type": "coalesce", "target": "value", "policy": "earliest", "sources": ["items.a", "items.b"]},
+        }}
+        original = copy.deepcopy((model, cda, mapping))
+        plan = compile_narratives(model, cda, mapping, {})
+        record = {"instances": {"visits": [
+            {"values": {"visits.note": "First visit"}, "instances": {"items": [
+                {"values": {"items.a": "B", "items.b": "A"}},
+                {"values": {}},
+                {"values": {"items.a": "C"}},
+            ]}},
+            {"values": {"visits.note": "Second visit"}, "instances": {"items": [
+                {"values": {"items.b": "D"}},
+            ]}},
+        ]}}
+        assignments = {"text": ["First visit", "Second visit"], "value": [["A", None, "C"], ["D"]]}
+        with (
+            patch("decor2hl7.cda.narrative._section_index", side_effect=AssertionError),
+            patch("decor2hl7.cda.narrative.physical_target_name", side_effect=AssertionError),
+            patch("decor2hl7.cda.narrative.for_each_target_positions", side_effect=AssertionError),
+            patch("decor2hl7.cda.narrative.structure_rules", side_effect=AssertionError),
+            patch("decor2hl7.cda.narrative.narrative_blocks", side_effect=AssertionError),
+        ):
+            titles, narratives = execute_narratives(record, plan, assignments, set(assignments))
+            self.assertEqual(titles, {"title": ["Visit title", "Visit title"]})
+            first, second = narratives["text"]
+            self.assertEqual(first["paragraphs"], [{"source": "visits.note", "text": "First visit"}])
+            self.assertEqual(first["repeated_facts"], [
+                {"source": "items.a", "occurrence": [2], "repeat_chain": ["items"], "label": "A", "value": "C"},
+                {"source": "items.b", "occurrence": [0], "repeat_chain": ["items"], "label": "B", "value": "A"},
+            ])
+            self.assertEqual(second["repeated_facts"], [
+                {"source": "items.b", "occurrence": [0], "repeat_chain": ["items"], "label": "B", "value": "D"},
+            ])
+            self.assertEqual(execute_narratives({}, plan, {}, set()), ({}, {}))
+            self.assertEqual(execute_narratives(record, plan, assignments, set(assignments)), (titles, narratives))
+        self.assertEqual((model, cda, mapping), original)
+
+    def test_prepared_entry_links_use_exact_owner_and_fresh_record_identity(self) -> None:
+        cda = {"targets": {
+            "entry.text": {"locations": ["0.1.2.0"], "narrative_link": {
+                "reference_target": "entry.reference", "section_narrative_target": "section.text",
+                "owner_location": "0.1.2", "occurrence_depth": 1,
+                "section_occurrence_depth": 0,
+            }},
+            "entry.code": {"locations": ["0.1.2.1"]},
+            "entry.attribute": {"locations": ["0.1.2.100000"]},
+            "entry.reference": {"locations": ["0.1.2.0.0"], "system_value": "generated_narrative_reference"},
+            "sibling.code": {"locations": ["0.1.20.1"]},
+        }}
+        plan = compile_narratives({}, cda, {}, {})
+        first: dict[str, Any] = {"entry.text": ["First", None, None], "entry.code": ["A", None, "C"]}
+        complete_linked_narratives(plan, first, set(first), "case-1", 1)
+        references = first["entry.reference"]
+        self.assertIsNone(references[1])
+        self.assertEqual([link["text"] for link in first["section.text"]["entry_links"]], ["First", "C"])
+        self.assertEqual([link["occurrence"] for link in first["section.text"]["entry_links"]], [[0], [2]])
+        sibling = {"sibling.code": "unrelated", "entry.reference": "system"}
+        complete_linked_narratives(plan, sibling, set(sibling), "case-2", 1)
+        self.assertNotIn("section.text", sibling)
+        second: dict[str, Any] = {"entry.attribute": ["Other"]}
+        complete_linked_narratives(plan, second, set(second), "case-2", 2)
+        self.assertEqual([link["text"] for link in second["section.text"]["entry_links"]], ["Other"])
+        self.assertNotEqual(second["entry.reference"][0], references[0])
 
 
 if __name__ == "__main__":
