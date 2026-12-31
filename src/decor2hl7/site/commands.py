@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 from ..artifact_config import require_path, site_paths
 from .configuration import load_site_bundle
-from ..portable import portable_directory, read_portable
+from ..portable import portable_directory, read_constraints
 from ..cli_support import workspace_root
 from ..contracts import dataset_model
 from ..i18n import Translator, message as _msg
@@ -23,9 +23,9 @@ def cmd_propose_input(args: argparse.Namespace) -> int:
 
     root = workspace_root(args)
     portable = portable_directory(root, args.portable)
-    template = read_portable(portable)
-    release, transaction = template["release"], template["transaction"]
-    model = dataset_model(load_json(require_path(portable / "model.json")))
+    constraints = read_constraints(portable)
+    release, transaction = constraints["release"], constraints["transaction"]
+    model = dataset_model(constraints["dataset"])
     source_root = input_dir(root, args.input, required=True)
     proposal_dir, _, _, _ = site_paths(
         root, release, transaction, getattr(args, "site_config", None)
@@ -97,7 +97,7 @@ def _site_scaffold(
             "values": {name: None for name, channel in (requirements or {}).items() if channel == "values"},
             "fallback_if_active": {name: None for name, channel in (requirements or {}).items() if channel == "fallback_if_active"},
             "note": (
-                "Site/static values keyed by names in portable/cda.json; required entries start with null; "
+                "Site/static values keyed by names in portable/constraints.json; required entries start with null; "
                 "strings may use {key} and {document_version}."
             ),
         },
@@ -133,8 +133,8 @@ def _merge_code_mapping_defaults(source: Path, destination: Path) -> int:
 
 def cmd_init_site_config(args: argparse.Namespace) -> int:
     root = workspace_root(args)
-    template = read_portable(portable_directory(root, args.portable))
-    release, transaction = template["release"], template["transaction"]
+    constraints = read_constraints(portable_directory(root, args.portable))
+    release, transaction = constraints["release"], constraints["transaction"]
     proposal_dir, csv_destination, codes_destination, site = site_paths(
         root, release, transaction, getattr(args, "site_config", None)
     )
@@ -162,7 +162,7 @@ def cmd_init_site_config(args: argparse.Namespace) -> int:
         )
     if not site.exists():
         csv_proposal = load_json(proposal_dir / "csv-mapping.proposed.json")
-        write_json(site, _site_scaffold(root, release, csv_proposal, template["site_requirements"]), bom=True)
+        write_json(site, _site_scaffold(root, release, csv_proposal, constraints["site_requirements"]), bom=True)
         _say(f"{_msg('ui.created')}{site}")
     else:
         _say(f"{_msg('ui.kept')}{site}")
@@ -179,7 +179,7 @@ def cmd_check_input(args: argparse.Namespace) -> int:
     model = bundle.model
     csv_mapping, codes_mapping = bundle.csv_mapping, bundle.codes_mapping
     site = bundle.site
-    errors = check_site_configuration(model, bundle.cda, csv_mapping, codes_mapping, site, bundle.template["site_requirements"])
+    errors = check_site_configuration(model, bundle.placeholders, csv_mapping, codes_mapping, site, bundle.constraints["site_requirements"])
     if errors:
         _out((_msg('ui.configuration_errors')))
         for error in errors:

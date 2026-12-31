@@ -1,7 +1,7 @@
 """Persist the prepared ElementTree execution plans as ordinary JSON.
 
-The existing compiled model owns constraints; plan entries refer to fields,
-targets and physical source indices instead of copying those definitions.
+The separate constraints file owns field and placeholder definitions; the
+plan includes only executable tree particles and references to those definitions.
 Only static preparation is serialized, never a record or XML instance.
 """
 
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from ..bindings import BindingPlan, FieldBinding, FieldRule, StructureBinding, StructureSource
+from ..contracts import cda_model
 from ..hashing import json_digest
 from ..i18n import message as _msg
 from .narrative import NarrativeLink, NarrativePlan, NarrativeSection, NarrativeSource
@@ -58,6 +59,7 @@ def template_json(template: PreparedTemplate) -> dict[str, Any]:
             "required_null_flavor": binding.required_null_flavor,
         },
         "tree": {
+            "document": tree.cda["document"],
             "nodes": {
                 _location_key(location): {
                     **vars(node),
@@ -107,12 +109,11 @@ def template_json(template: PreparedTemplate) -> dict[str, Any]:
 
 
 def read_template(
-    value: Mapping[str, Any], model: Mapping[str, Any], cda: Mapping[str, Any],
+    value: Mapping[str, Any], model: Mapping[str, Any], placeholders: Mapping[str, Any],
 ) -> PreparedTemplate:
     """Restore the plans from an integrity-checked deployment, without compiling."""
     fields = model.get("fields", {})
-    targets = cda.get("targets", {})
-    document, _ = document_index(cda)
+    targets = placeholders.get("targets", {})
 
     def structure_source(row: Mapping[str, Any]) -> StructureSource:
         return StructureSource(row["path"], fields.get(row["path"], {}), row["transform"])
@@ -127,6 +128,8 @@ def read_template(
         return targets[name] if name is not None else None
 
     try:
+        cda = cda_model({**placeholders, "document": value["tree"]["document"]})
+        document, _ = document_index(cda)
         binding = value["bindings"]
         binding_plan = BindingPlan(
             tuple(

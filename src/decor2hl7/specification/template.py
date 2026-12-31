@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 import tempfile
 from typing import Any, Mapping
@@ -19,6 +20,7 @@ from ..i18n import message as _msg
 from ..portable import read_identity
 from ..workspace import load_json, selected_release, selected_transaction, transaction_model_dir, write_json
 from ..ui import out as _out
+from .execution_projection import execution_document, input_constraints, placeholder_constraints
 
 
 def portable_mapping_errors(
@@ -44,7 +46,7 @@ def portable_mapping_errors(
 def compile_template(
     root: Path, destination: Path, *, cda_mapping_override: str | Path | None = None,
 ) -> None:
-    """Validate the portable mapping and publish model, CDA and prepared template."""
+    """Validate the portable mapping, then publish only execution constraints and the template."""
     if destination.exists() or destination.is_symlink():
         raise ValueError(_msg("ui.deployment_output_exists", path=destination))
     release, transaction = selected_release(root), selected_transaction(root)
@@ -57,7 +59,7 @@ def compile_template(
     errors = portable_mapping_errors(release, model, cda, mapping)
     if errors:
         raise ValueError("\n".join(errors))
-    template = {
+    constraints = {
         "release": {key: release.get(key) for key in ("key", "date")},
         "transaction": {key: transaction.get(key) for key in ("key", "id", "effective_date")},
         "mapping_sha256": json_digest(mapping),
@@ -65,16 +67,19 @@ def compile_template(
             name: channel for channel in sorted(SITE_REQUIREMENT_CHANNELS)
             for name in sorted(site_requirement_targets(cda, mapping, channels={channel}))
         },
-        "plans": template_json(PreparedTemplate(
-            compile_bindings(model, cda, mapping), compile_tree(cda),
-            compile_narratives(model, cda, mapping),
-        )),
+        "dataset": input_constraints(model),
+        "placeholders": placeholder_constraints(cda),
     }
-    read_identity(template)
+    read_identity(constraints)
+    tree = replace(compile_tree(cda), cda={"document": execution_document(cda)})
+    template = template_json(PreparedTemplate(
+        compile_bindings(model, cda, mapping), tree,
+        compile_narratives(model, cda, mapping),
+    ))
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{destination.name}-", dir=destination.parent) as temp:
         staging = Path(temp)
-        for name, value in (("model.json", model), ("cda.json", cda), ("template.json", template)):
+        for name, value in (("constraints.json", constraints), ("template.json", template)):
             write_json(staging / name, value)
         if destination.exists() or destination.is_symlink():
             raise ValueError(_msg("ui.deployment_output_exists", path=destination))

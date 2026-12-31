@@ -11,9 +11,6 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
-from decor2hl7.bindings import compile_bindings
-from decor2hl7.cda.narrative import compile_narratives
-from decor2hl7.cda.render import compile_tree
 from decor2hl7.runtime import state
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
@@ -33,7 +30,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
         set_release(root, {"key": "example-release", "date": "2024-01-01T00:00:00"})
         set_transaction(root, {"key": "example", "id": "1.2.3", "effective_date": "2024-01-01T00:00:00"})
         write_json(transaction_model_dir(root) / "model.json", {
-            "groups": {}, "fields": {"note": {"type": "text", "repeat_chain": []}},
+            "groups": {}, "fields": {"note": {
+                "type": "text", "repeat_chain": [], "description": "Review evidence",
+            }},
         })
         write_json(transaction_model_dir(root) / "cda.json", {
             "document": [{
@@ -41,6 +40,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 "children": [{
                     "kind": "element", "name": "hl7:text", "datatype": "ST",
                     "min": 0, "max": 1, "attributes": [], "children": [], "targets": ["Document.note"],
+                    "provenance": [{"source": "review evidence"}],
                 }, {
                     "kind": "element", "name": "hl7:relatedDocument", "min": 0, "max": None,
                     "content_role": "document_replacement", "attributes": [], "children": [], "targets": [],
@@ -51,6 +51,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 "locations": ["0.0"], "logical_types": ["text"], "datatype": "ST",
                 "value_representation": {"kind": "element_text", "logical_types": ["text"]},
                 "path": "hl7:ClinicalDocument/hl7:text", "repeat_ancestors": [],
+                "provenance": [{"source": "review evidence"}],
             }}, "validation_rules": [], "unresolved_templates": [],
         })
         write_json(transaction_mapping_dir(root) / "cda-mapping.json", {
@@ -113,6 +114,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(runtime_main([
                     *options, "extract-source", "--output", str(snapshot), "--since", "2026-01-01",
                 ]), 0)
+                (root / "portable/template.json").unlink()
                 self.assertEqual(site_main([*options, "check-input", "--input", str(snapshot)]), 0)
                 self.assertEqual(runtime_main([*options, "transform", "--input", str(snapshot)]), 0)
                 self.assertNotEqual(main([*options, "check"]), 0)
@@ -172,7 +174,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             ):
                 self.assertEqual(site_main([*options, "compile-deployment", "--output", str(output)]), 0)
                 self.assertEqual(main([*options, "compile-deployment", "--output", str(output)]), 2)
-            for name in ("model.json", "cda.json", "template.json"):
+            for name in ("constraints.json", "template.json"):
                 self.assertEqual((output / name).read_bytes(), (root / "portable" / name).read_bytes())
             # The bundle is independent of the original compiled models,
             # reviewed mappings, site policy and SQL files.
@@ -186,17 +188,23 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 deployment = load_deployment(output)
                 template = deployment.template
                 self.assertEqual(deployment.manifest["mapping_sha256"], json_digest(mapping))
-                self.assertEqual(deployment.model, bundle.model)
-                self.assertEqual(deployment.cda, bundle.cda)
+                self.assertFalse((output / "model.json").exists())
+                self.assertFalse((output / "cda.json").exists())
+                constraints = load_json(output / "constraints.json")
+                self.assertEqual(deployment.model, constraints["dataset"])
+                self.assertEqual(template.bindings.targets, constraints["placeholders"]["targets"])
+                self.assertNotIn("validation_rules", template.tree.cda)
+                self.assertNotIn("unresolved_templates", template.tree.cda)
+                self.assertNotIn("description", deployment.model["fields"]["note"])
+                self.assertNotIn("provenance", template.bindings.targets["Document.note"])
+                self.assertNotIn("provenance", template.tree.cda["document"][0]["children"][0])
                 self.assertEqual(deployment.csv_mapping, bundle.csv_mapping)
                 self.assertEqual(deployment.codes_mapping, bundle.codes_mapping)
-                self.assertEqual(template.bindings, compile_bindings(bundle.model, bundle.cda, bundle.cda_mapping))
-                self.assertEqual(template.tree, compile_tree(bundle.cda))
-                self.assertEqual(template.narratives, compile_narratives(bundle.model, bundle.cda, bundle.cda_mapping))
                 self.assertNotIn("conformance", deployment.manifest)
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
                 restored = data.ingest(snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site)
+                self.assertEqual(restored, records)
                 actual = emit(restored[0], deployment.site,
                               binding_plan=template.bindings, tree_plan=template.tree,
                               narrative_plan=template.narratives)
@@ -367,13 +375,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
             with redirect_stdout(output):
                 self.assertEqual(spec_main([*args, "validate-dataset", str(report)]), 1)
             self.assertIn("longer than maximum length", output.getvalue())
+            self.assertNotIn("max_length", load_json(root / "portable/constraints.json")["dataset"]["fields"]["note"])
             self.assertEqual(load_json(report)["records"][0]["status"], "emitted")
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 self.assertEqual(spec_main([*args, "validate-transformation", str(report)]), 1)
             from decor2hl7.runtime.cli import COMMANDS
             self.assertNotIn("validate-cda", {command.name for command in COMMANDS})
 
-    def test_predeployment_fingerprints_and_pending_identity_are_preserved(self) -> None:
+    def test_execution_products_determine_fingerprint_and_pending_identity(self) -> None:
         from datetime import date
         from decor2hl7 import __version__, data
         from decor2hl7.specification.configuration import load_reviewed_bundle
@@ -393,17 +402,19 @@ class RuntimeRecoveryTests(unittest.TestCase):
             )
             release = selected_release(root)
             record, = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
-            # Exact fingerprint context used before the compiled deployment.
+            self.compile(root)
+            from decor2hl7.hashing import sha256_file
             context = {
                 "decor2hl7": __version__,
                 "release": {key: release.get(key) for key in ("key", "date")},
                 "transaction": {key: transaction.get(key) for key in ("id", "effective_date")},
-                "model": json_digest(bundle.model), "cda": json_digest(bundle.cda),
-                "cda_mapping": json_digest(bundle.cda_mapping),
+                "constraints": sha256_file(root / "deployment/constraints.json"),
+                "template": sha256_file(root / "deployment/template.json"),
                 "site": json_digest({key: bundle.site.get(key, {}) for key in ("identifiers", "null_flavor", "cda")}),
             }
             fingerprint = state.fingerprint(record, context)
-            self.compile(root)
+            for artifact in ("constraints", "template"):
+                self.assertNotEqual(fingerprint, state.fingerprint(record, {**context, artifact: "modified"}))
             status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
             document = next(transaction_out_dir(root).glob("*.xml"))
@@ -412,10 +423,6 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(info["fingerprint"], fingerprint)
             for key in ("source_identity_sha256", "query_sha256"):
                 self.assertEqual(info["source_snapshot"][key], old_source[key])
-            # Pending metadata previously also included display-only transaction
-            # properties: these do not change document or transaction identity.
-            info["transaction"] = transaction
-            write_json(sidecar, info)
             before = (document.read_bytes(), sidecar.read_bytes())
             self.assertEqual(self.run_source(root, send=False)[0], 0)
             self.assertEqual((document.read_bytes(), sidecar.read_bytes()), before)

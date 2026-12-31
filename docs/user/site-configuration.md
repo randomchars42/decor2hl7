@@ -4,8 +4,8 @@ Connect your source export to the reviewed dataset model.
 
 ## Workspace for site configuration
 
-Start with the `portable/` directory published in guide 1 (three files:
-`model.json`, `cda.json`, `template.json`). Put it at the root of your site
+Start with the `portable/` directory published in guide 1 (two files:
+`constraints.json`, `template.json`). Put it at the root of your site
 workspace or pass `--portable PATH` to each site command. Neither
 `decor2hl7.json` nor the original mapping/lock or specification is needed.
 The practice workspace includes the original specification only for testing:
@@ -23,14 +23,14 @@ The practice workspace includes the original specification only for testing:
     ├── spec/                                exact evidence and validation tools
     ├── model/2026.1.2/notaufnahmeregister--60/ compiled models and validator
     ├── mapping/2026.1.2/notaufnahmeregister--60/ reviewed mapping and lock (test only)
-    ├── portable/                            three portable execution files
+    ├── portable/                            two portable execution files
     └── site/2026.1.2/
         ├── site.json                        input relationships and test-site values
         └── notaufnahmeregister--60/          CSV/code mappings and extraction SQL
 ```
 
-Read field names from `portable/model.json` and site placeholder requirements
-from `portable/template.json`. Record local filenames, columns, codes, and
+Read field names and site placeholder requirements from
+`portable/constraints.json`. The site does not read or modify the template. Record local filenames, columns, codes, and
 joins in `site/`.
 
 Store deployment-specific SQL and input mappings in a private repository or

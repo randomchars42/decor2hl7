@@ -75,10 +75,10 @@ def compile_deployment(
         raise ValueError(_msg("ui.deployment_output_exists", path=destination))
     portable = portable_directory(root, portable_override)
     bundle = load_site_bundle(root, portable, site_config_override)
-    release, transaction = bundle.template["release"], bundle.template["transaction"]
+    release, transaction = bundle.constraints["release"], bundle.constraints["transaction"]
     errors = check_site_configuration(
-        bundle.model, bundle.cda, bundle.csv_mapping, bundle.codes_mapping,
-        bundle.site, bundle.template["site_requirements"],
+        bundle.model, bundle.placeholders, bundle.csv_mapping, bundle.codes_mapping,
+        bundle.site, bundle.constraints["site_requirements"],
     )
     if errors:
         raise ValueError("\n".join(errors))
@@ -98,7 +98,7 @@ def compile_deployment(
             "compiler": __version__,
             "release": release,
             "transaction": transaction,
-            "mapping_sha256": bundle.template["mapping_sha256"],
+            "mapping_sha256": bundle.constraints["mapping_sha256"],
             "files": file_checksums(staging),
         }
         write_json(staging / MANIFEST, manifest)
