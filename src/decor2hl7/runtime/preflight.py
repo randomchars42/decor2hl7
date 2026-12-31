@@ -1,4 +1,4 @@
-"""Check compiled deployment integrity and local source access."""
+"""Load the execution products and check local source access."""
 
 from __future__ import annotations
 

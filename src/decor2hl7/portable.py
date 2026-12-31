@@ -27,11 +27,6 @@ def read_identity(value: Mapping[str, Any]) -> None:
             raise ValueError(_msg("ui.deployment_identity", identity=identity))
         if selected["key"] in (".", "..") or any(char in selected["key"] for char in ("/", "\\", ":")):
             raise ValueError(_msg("ui.deployment_identity", identity=identity))
-    digest = value.get("mapping_sha256")
-    if not isinstance(digest, str) or len(digest) != 64 or any(
-        c not in "0123456789abcdef" for c in digest
-    ):
-        raise ValueError(_msg("ui.deployment_mapping_digest"))
 
 
 def read_constraints(directory: Path) -> dict[str, Any]:
@@ -52,4 +47,11 @@ def read_constraints(directory: Path) -> dict[str, Any]:
         )
     ):
         raise ValueError(_msg("ui.template_metadata_invalid"))
+    meta = dataset["meta"]
+    for key, identity_key in (
+        ("transaction_id", "id"),
+        ("transaction_effective_date", "effective_date"),
+    ):
+        if key in meta and meta[key] != value["transaction"][identity_key]:
+            raise ValueError(_msg("ui.deployment_model_mismatch", key=key))
     return value

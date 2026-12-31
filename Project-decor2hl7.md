@@ -72,11 +72,12 @@ keys, identifiers, timezone, and other deployment policy.
 Its reviewed inputs live under `site/`. They may not modify the reviewed portable
 target mapping. The site-owned `compile-deployment` command copies the portable
 execution files unchanged and adds reviewed input policy and SQL to a new
-checksummed deployment directory, without connection credentials.
+deployment directory, without connection credentials, a deployment manifest
+or product checksums.
 
 ### Runtime and operation
 
-Runtime combines one immutable input snapshot, a checked compiled deployment,
+Runtime combines one immutable input snapshot, a compiled deployment,
 and local connection settings. An optional bounded database stage creates that
 snapshot without clinical normalization. The common runtime then ingests,
 normalizes, checks value conversion and construction, maps, renders, delivers, and commits SQLite change and

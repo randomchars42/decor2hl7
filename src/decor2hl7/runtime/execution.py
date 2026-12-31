@@ -15,7 +15,7 @@ from ..i18n import message as _msg, Translator, OUTPUT_LANGUAGE as _OUTPUT_LANGU
 from ..transport_config import configuration_error, configured_name
 from ..ui import say as _say
 from ..artifact_config import explicit_path
-from ..deployment import read_manifest
+from ..portable import read_constraints
 from .configuration import RuntimeDeployment, admit_deployment, deployment_directory, outside_deployment
 from ..workspace import (state_dir, transaction_out_dir,
                         input_dir, load_json, write_json, write_bytes)
@@ -86,7 +86,7 @@ def _prune_absent_pending(out_dir: Path, current_keys: set[str], state_path: Pat
 
 
 def _transformation_context(
-    release: Mapping[str, Any], transaction: Mapping[str, Any], files: Mapping[str, str],
+    release: Mapping[str, Any], transaction: Mapping[str, Any], execution_digest: str,
     site: Mapping[str, Any],
 ) -> dict[str, Any]:
     relevant_site = {
@@ -98,7 +98,7 @@ def _transformation_context(
         "decor2hl7": __version__,
         "release": {"key": release.get("key"), "date": release.get("date")},
         "transaction": {"id": transaction.get("id"), "effective_date": transaction.get("effective_date")},
-        "constraints": files["constraints.json"], "template": files["template.json"],
+        "execution": execution_digest,
         "site": _json_digest(relevant_site),
     }
 
@@ -234,7 +234,7 @@ def _transform(
     if not dry_run and prune_absent and limit is None:
         _prune_absent_pending(out_dir, current_keys, state_path)
     transformation_context = _transformation_context(
-        release, transaction, bundle.manifest["files"], site,
+        release, transaction, bundle.execution_digest, site,
     )
     for record in records:
         raw_key = str(record["key"])
@@ -715,9 +715,9 @@ def runtime_status(
     from . import state
 
     directory = deployment_directory(root, deployment_override)
-    manifest = read_manifest(directory)
+    constraints = read_constraints(directory)
     outside_deployment(state_dir(root), directory)
-    release, transaction = manifest["release"], manifest["transaction"]
+    release, transaction = constraints["release"], constraints["transaction"]
     current = state.load_state(state_dir(root))
     out_dir = transaction_out_dir(root, release, transaction)
     outside_deployment(out_dir, directory)

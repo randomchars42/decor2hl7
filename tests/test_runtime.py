@@ -134,8 +134,6 @@ class RuntimeRecoveryTests(unittest.TestCase):
         from decor2hl7.cda.render import emit
         from tests.render_helpers import emit as prepare_and_emit
         from decor2hl7.deployment import load_deployment
-        from decor2hl7.hashing import json_digest
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.prepare(root, compile=False)
@@ -187,10 +185,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
             ):
                 deployment = load_deployment(output)
                 template = deployment.template
-                self.assertEqual(deployment.manifest["mapping_sha256"], json_digest(mapping))
-                self.assertFalse((output / "model.json").exists())
-                self.assertFalse((output / "cda.json").exists())
+                self.assertEqual(
+                    {path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()},
+                    {"constraints.json", "template.json", "csv-mapping.json", "codes-mapping.json", "site.json", "sql/0000.sql"},
+                )
                 constraints = load_json(output / "constraints.json")
+                self.assertNotIn("mapping_sha256", constraints)
+                self.assertEqual(deployment.release, constraints["release"])
+                self.assertEqual(deployment.transaction, constraints["transaction"])
                 self.assertEqual(deployment.model, constraints["dataset"])
                 self.assertEqual(template.bindings.targets, constraints["placeholders"]["targets"])
                 self.assertNotIn("validation_rules", template.tree.cda)
@@ -200,7 +202,6 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertNotIn("provenance", template.tree.cda["document"][0]["children"][0])
                 self.assertEqual(deployment.csv_mapping, bundle.csv_mapping)
                 self.assertEqual(deployment.codes_mapping, bundle.codes_mapping)
-                self.assertNotIn("conformance", deployment.manifest)
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
                 restored = data.ingest(snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site)
@@ -247,7 +248,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                     self.assertNotIn(b"PRIVATE-", file.read_bytes())
             self.assertEqual(load_json(path), site)
 
-    def test_deployment_rejects_tampering_and_incomplete_compilation(self) -> None:
+    def test_deployment_requires_execution_products_not_an_inventory(self) -> None:
         from decor2hl7.deployment import load_deployment
         from decor2hl7.site.deployment import compile_deployment
 
@@ -272,23 +273,41 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertFalse((root / "bad-portable").exists())
             write_json(lock_path, lock)
             compile_deployment(root, output)
-            manifest_path = output / "deployment.json"
-            manifest = load_json(manifest_path)
-            write_json(manifest_path, {**manifest, "version": 2})
-            with self.assertRaisesRegex(ValueError, "unsupported deployment format"):
-                load_deployment(output)
-            write_json(manifest_path, manifest)
+            self.assertFalse((output / "deployment.json").exists())
             target = output / "sql/0000.sql"
-            target.write_bytes(b"SELECT 1")
-            with self.assertRaisesRegex(ValueError, "checksum.*sql/0000.sql"):
+            target.write_bytes(sql + b" -- revised query")
+            (output / "README.txt").write_text("Local notes")
+            # No checksum or inventory check: the actual files are used.
+            deployment = load_deployment(output)
+            template_path = output / "template.json"
+            template_path.write_bytes(template_path.read_bytes() + b"\n")
+            self.assertEqual(load_deployment(output).execution_digest, deployment.execution_digest)
+            constraints_path = output / "constraints.json"
+            constraints = load_json(constraints_path)
+            altered = {**constraints, "dataset": {**constraints["dataset"], "meta": {"transaction_id": "wrong"}}}
+            write_json(constraints_path, altered)
+            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+                load_deployment(output)
+            write_json(constraints_path, constraints)
+            site_path = output / "site.json"
+            site = load_json(site_path)
+            site["source"]["queries"]["cases"] = "sql/../site.json"
+            write_json(site_path, site)
+            with self.assertRaisesRegex(ValueError, "SQL files inside the deployment"):
+                load_deployment(output)
+            site["source"]["queries"]["cases"] = "sql/0000.sql"
+            write_json(site_path, site)
+            target.unlink()
+            with self.assertRaisesRegex(ValueError, "query file does not exist"):
                 load_deployment(output)
             target.write_bytes(sql)
-            (output / "extra.json").write_text("{}")
-            with self.assertRaisesRegex(ValueError, "membership.*extra.json"):
+            template = load_json(template_path)
+            del template["tree"]["nodes"]["0"]
+            write_json(template_path, template)
+            with self.assertRaisesRegex(ValueError, "invalid prepared CDA template"):
                 load_deployment(output)
-            (output / "extra.json").unlink()
-            (output / "template.json").unlink()
-            with self.assertRaisesRegex(ValueError, "membership.*template.json"):
+            template_path.unlink()
+            with self.assertRaisesRegex(FileNotFoundError, "template.json"):
                 load_deployment(output)
 
     def test_runtime_restores_all_three_plans_once_for_multiple_records(self) -> None:
@@ -403,18 +422,17 @@ class RuntimeRecoveryTests(unittest.TestCase):
             release = selected_release(root)
             record, = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
             self.compile(root)
-            from decor2hl7.hashing import sha256_file
             context = {
                 "decor2hl7": __version__,
                 "release": {key: release.get(key) for key in ("key", "date")},
                 "transaction": {key: transaction.get(key) for key in ("id", "effective_date")},
-                "constraints": sha256_file(root / "deployment/constraints.json"),
-                "template": sha256_file(root / "deployment/template.json"),
+                "execution": json_digest({
+                    "constraints": load_json(root / "deployment/constraints.json"),
+                    "template": load_json(root / "deployment/template.json"),
+                }),
                 "site": json_digest({key: bundle.site.get(key, {}) for key in ("identifiers", "null_flavor", "cda")}),
             }
             fingerprint = state.fingerprint(record, context)
-            for artifact in ("constraints", "template"):
-                self.assertNotEqual(fingerprint, state.fingerprint(record, {**context, artifact: "modified"}))
             status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
             document = next(transaction_out_dir(root).glob("*.xml"))
@@ -429,6 +447,20 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(self.run_source(root)[0], 0)
             self.assertEqual(self.run_source(root)[0], 0)
             self.assertEqual(len(state.load_state(root / "state")["documents"]), 1)
+            # Changing the template is not an integrity failure; it is a
+            # new document revision for the same unchanged source record.
+            template_path = root / "deployment/template.json"
+            template = load_json(template_path)
+            template["bindings"]["fields"][0]["rules"][0]["transform"] = {
+                "type": "enum", "map": {"First note": "Revised binding"},
+            }
+            write_json(template_path, template)
+            status, output = self.run_source(root)
+            self.assertEqual(status, 0, output)
+            revised = next(path for path in transaction_out_dir(root).glob("*.xml") if path != document)
+            self.assertIn("Revised binding", "".join(ET.parse(revised).getroot().itertext()))
+            self.assertNotEqual(load_json(revised.with_suffix(".json"))["fingerprint"], fingerprint)
+            self.assertEqual(load_json(revised.with_suffix(".json"))["document_version"], 2)
 
     def test_retry_after_publication_preserves_bytes_and_commits_once(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -631,11 +663,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 root = Path(tmp)
                 self.prepare(root, compile=not missing)
                 if not missing:
-                    (root / "deployment/sql/0000.sql").write_text("SELECT 1")
+                    (root / "deployment/sql/0000.sql").unlink()
                 with patch("decor2hl7.runtime.source.extract") as extract:
                     status, output = self.run_source(root)
                 self.assertEqual(status, 2, output)
-                self.assertIn("deployment.json" if missing else "checksum", output)
+                self.assertIn("constraints.json" if missing else "query file does not exist", output)
                 extract.assert_not_called()
                 with patch("decor2hl7.runtime.transport.send") as send, redirect_stderr(StringIO()):
                     self.assertEqual(runtime_main(["--root", str(root), "send"]), 2)

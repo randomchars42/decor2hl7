@@ -486,7 +486,7 @@ def run_fixture(
         )
         if compiled.returncode:
             errors.append(compiled.stderr.strip() or compiled.stdout.strip() or f"compile-deployment exited {compiled.returncode}")
-        elif load_json(deployment / "deployment.json")["mapping_sha256"] != mapping_digest:
+        elif json_digest(load_json(mapping_path)) != mapping_digest:
             errors.append(_msg("ui.fixture_mapping_changed_during_test"))
         else:
             transformed = _stage_cli(

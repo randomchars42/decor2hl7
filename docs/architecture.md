@@ -61,7 +61,7 @@ src/decor2hl7/
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
 │   ├── configuration.py      checked deployment and local connections
-│   ├── preflight.py          deployment integrity and configured source checks
+│   ├── preflight.py          execution product and configured source checks
 │   ├── source.py             bounded ODBC/SQLite extraction and snapshot publication
 │   ├── execution.py          run orchestration and delivery recovery
 │   ├── pending.py            checked pending document metadata
@@ -268,18 +268,18 @@ and prepares three execution plans:
 
 The portable directory contains `template.json` (the executable construction
 tree and plans) and `constraints.json` (input and placeholder definitions,
-release/transaction identity, the reviewed mapping digest and required site
+release/transaction identity and required site
 placeholder channels). The site workflow reads only the constraints; no
 selection, full model, mapping, mapping lock or acquisition artifacts are
 needed. `compile-deployment` checks local configuration, copies both files
-byte-for-byte, and adds site mappings, policy, SQL and the deployment manifest. Narrative language is selected from site policy
-at execution, not during portable compilation. A manifest still pins the
-complete deployment product set.
+byte-for-byte, and adds site mappings, policy and SQL. Narrative language is
+selected from site policy at execution, not during portable compilation. No
+deployment manifest or file inventory is produced.
 No duplicate constraint schema or renderer is introduced. The directory
 contains active SQL files and non-connection site policy. Generated conformance
 validators and pinned packages stay in the specification workspace.
 
-`deployment.load_deployment()` checks the manifest and restores plans without
+`deployment.load_deployment()` reads the named execution products and restores plans without
 running their compilers. The renderer requires all three prepared plans; it
 has no implicit preparation path. Unit tests can prepare plans directly using
 the same compilation and execution functions. Extraction, normalization,

@@ -238,8 +238,10 @@ the current proposal. Reviewed target names are never migrated automatically;
 a renamed or removed target requires an explicit reviewed mapping change.
 Structure type names are neither aliased nor translated. `mapping-lock.json`
 pins the exact release, transaction, model and CDA identity and records the
-mapping digest at creation as informational provenance. Site compilation enforces the same lock admission as mapping checks; runtime
-checks the deployment manifest instead.
+mapping digest at creation as informational provenance. Specification-stage
+template compilation enforces the same lock admission as mapping checks.
+Site configuration and runtime use the portable execution products directly;
+neither reads the mapping lock.
 The bundle's `cda-mapping.md` is a strictly unresolved work queue; resolved
 structured mappings, narrative-only decisions, and intentional nulls are
 retained in the other reports instead of appearing as open decision cards.

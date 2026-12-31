@@ -12,7 +12,6 @@ from typing import Any, Mapping
 
 from ..bindings import BindingPlan, FieldBinding, FieldRule, StructureBinding, StructureSource
 from ..contracts import cda_model
-from ..hashing import json_digest
 from ..i18n import message as _msg
 from .narrative import NarrativeLink, NarrativePlan, NarrativeSection, NarrativeSource
 from .render import PreparedNode, TreePlan
@@ -111,7 +110,7 @@ def template_json(template: PreparedTemplate) -> dict[str, Any]:
 def read_template(
     value: Mapping[str, Any], model: Mapping[str, Any], placeholders: Mapping[str, Any],
 ) -> PreparedTemplate:
-    """Restore the plans from an integrity-checked deployment, without compiling."""
+    """Restore the prepared execution plans without compiling."""
     fields = model.get("fields", {})
     targets = placeholders.get("targets", {})
 
@@ -202,11 +201,6 @@ def read_template(
             tuple(NarrativeLink(**{**row, "owner_targets": frozenset(row["owner_targets"])})
                   for row in narrative["links"]),
         )
-        result = PreparedTemplate(binding_plan, tree_plan, narrative_plan)
-        # Reject unknown entries, dangling references and noncanonical set/order
-        # representations rather than silently dropping or migrating them.
-        if json_digest(template_json(result)) != json_digest(value):
-            raise ValueError(_msg("ui.template_metadata_invalid"))
-        return result
+        return PreparedTemplate(binding_plan, tree_plan, narrative_plan)
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
         raise ValueError(_msg("ui.template_invalid", error=error)) from error

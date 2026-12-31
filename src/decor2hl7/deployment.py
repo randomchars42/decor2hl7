@@ -1,13 +1,9 @@
-"""Checked on-disk contract for a site-compiled deployment.
-
-Loading needs neither editable mapping review files nor setup packages.
-Checksums establish integrity, not authenticity; use a trusted deployment.
-"""
+"""Load the named execution products of a trusted site deployment."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Mapping
 
 from .cda.template import PreparedTemplate, read_template
@@ -15,109 +11,52 @@ from .contracts import (
     CodeMapping, DatasetModel, InputMapping, SiteConfig,
     code_mapping, dataset_model, input_mapping, site_config,
 )
-from .hashing import sha256_file
+from .hashing import json_digest
 from .i18n import message as _msg
+from .portable import read_constraints
+from .source_config import query_path
 from .workspace import load_json
-from .portable import PORTABLE_FILES, read_identity, read_constraints
-
-MANIFEST = "deployment.json"
-VERSION = 4
-PRODUCTS = frozenset({
-    *PORTABLE_FILES, "csv-mapping.json", "codes-mapping.json", "site.json",
-})
 
 
 @dataclass(frozen=True)
 class Deployment:
-    manifest: Mapping[str, Any]
+    release: Mapping[str, Any]
+    transaction: Mapping[str, Any]
     model: DatasetModel
     csv_mapping: InputMapping
     codes_mapping: CodeMapping
     site: SiteConfig
     template: PreparedTemplate
-
-
-def deployment_file(path: Path, name: str) -> Path:
-    """Resolve a portable, in-bundle filename without following symlinks."""
-    relative = PurePosixPath(name)
-    if (
-        not name or relative.is_absolute() or "\\" in name or ":" in name
-        or ".." in relative.parts or relative.as_posix() != name
-    ):
-        raise ValueError(_msg("ui.deployment_path_invalid", name=repr(name)))
-    candidate = path
-    for part in relative.parts:
-        candidate = candidate / part
-        if candidate.is_symlink():
-            raise ValueError(_msg("ui.deployment_symlink", name=name))
-    return candidate
-
-
-def file_checksums(directory: Path) -> dict[str, str]:
-    files: dict[str, str] = {}
-    for path in sorted(directory.rglob("*")):
-        name = path.relative_to(directory).as_posix()
-        if path.is_symlink():
-            raise ValueError(_msg("ui.deployment_symlink", name=name))
-        if path.is_file() and name != MANIFEST:
-            files[name] = sha256_file(path)
-        elif not path.is_dir() and name != MANIFEST:
-            raise ValueError(_msg("ui.deployment_not_regular", name=name))
-    return files
-
-
-def _digest(value: object) -> bool:
-    return (
-        isinstance(value, str) and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
-
-
-def read_manifest(directory: Path) -> dict[str, Any]:
-    manifest = load_json(deployment_file(directory, MANIFEST))
-    if type(manifest.get("version")) is not int or manifest["version"] != VERSION:
-        raise ValueError(_msg("ui.deployment_version"))
-    read_identity(manifest)
-    files = manifest.get("files")
-    if not isinstance(files, dict) or not PRODUCTS <= files.keys():
-        raise ValueError(_msg("ui.deployment_products_missing"))
-    if not isinstance(manifest.get("compiler"), str):
-        raise ValueError(_msg("ui.deployment_manifest_invalid"))
-    for name, digest in files.items():
-        if name == MANIFEST or not _digest(digest):
-            raise ValueError(_msg("ui.deployment_checksum_invalid", name=repr(name)))
-        deployment_file(directory, name)
-    actual = file_checksums(directory)
-    if files != actual:
-        changed = sorted(name for name in set(files) | set(actual) if files.get(name) != actual.get(name))
-        raise ValueError(_msg("ui.deployment_checksum_mismatch", names=", ".join(changed)))
-    return manifest
+    execution_digest: str
 
 
 def load_deployment(directory: Path) -> Deployment:
-    """Read the exact products and restore the executable plan; do not recompile."""
-    manifest = read_manifest(directory)
+    """Load execution products directly, without recompilation or an inventory."""
     constraints = read_constraints(directory)
     model = dataset_model(constraints["dataset"], directory / "constraints.json")
     csv_mapping = input_mapping(load_json(directory / "csv-mapping.json"))
     codes_mapping = code_mapping(load_json(directory / "codes-mapping.json"))
     site = site_config(load_json(directory / "site.json"))
-    meta: Mapping[str, Any] = model.get("meta", {})
-    for key, selected in (
-        ("transaction_id", manifest["transaction"]["id"]),
-        ("transaction_effective_date", manifest["transaction"]["effective_date"]),
-    ):
-        if key in meta and meta[key] != selected:
-            raise ValueError(_msg("ui.deployment_model_mismatch", key=key))
     source = site.get("source") or {}
     if source.get("adapter") in ("odbc", "sqlite"):
         queries = source.get("queries")
-        if not isinstance(queries, dict) or any(
-            not isinstance(name, str) or name not in manifest["files"]
-            or not name.startswith("sql/") for name in queries.values()
-        ):
+        if not isinstance(queries, dict):
             raise ValueError(_msg("ui.deployment_queries_invalid"))
-    if any(constraints[key] != manifest[key] for key in ("release", "transaction", "mapping_sha256")):
-        raise ValueError(_msg("ui.template_metadata_invalid"))
-    template = read_template(load_json(directory / "template.json"), model, constraints["placeholders"])
-    return Deployment(manifest, model, csv_mapping, codes_mapping, site, template)
+        sql_dir = directory.resolve() / "sql"
+        for name, configured in queries.items():
+            if not isinstance(configured, str) or not configured.startswith("sql/"):
+                raise ValueError(_msg("ui.deployment_queries_invalid"))
+            path = query_path(directory, name, configured)
+            if not path.is_relative_to(sql_dir):
+                raise ValueError(_msg("ui.deployment_queries_invalid"))
+            if not path.is_file():
+                raise ValueError(_msg("ui.deployment_query_missing", path=path))
+    template_data = load_json(directory / "template.json")
+    template = read_template(template_data, model, constraints["placeholders"])
+    # Used only for document change detection, not for admitting or verifying
+    # a deployment. Fingerprint the actual data loaded for execution.
+    execution_digest = json_digest({"constraints": constraints, "template": template_data})
+    return Deployment(
+        constraints["release"], constraints["transaction"], model, csv_mapping,
+        codes_mapping, site, template, execution_digest,
+    )

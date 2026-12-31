@@ -12,14 +12,14 @@ writes documents and delivery history to an independent operational workspace:
 ```text
 /data/decor2hl7-test-input/                 external input snapshot
 WORKSPACE/
-├── deployment/                            compiled products and deployment.json
+├── deployment/                            compiled execution products
 ├── site/2026.1.2/site.json                 private connections (optional)
 ├── out/2026.1.2/notaufnahmeregister--60/     XML documents and JSON sidecars
 ├── spool/                                 local test handover
 └── state/                                 SQLite history, snapshots, quarantine
 ```
 
-The manifest selects the release and transaction. Neither the specification
+`constraints.json` selects the release and transaction. Neither the specification
 cache nor the reviewed mapping or original model is needed. Use
 `--deployment PATH` to choose another compiled deployment directory. Use
 `--site-config PATH` for local connection settings if stored elsewhere; the
@@ -205,7 +205,7 @@ Configuration, extraction, locking, and SQLite failures abort the run.
 
 | Finding | Inspect or return to |
 |---|---|
-| Missing artifact, checksum, or selected identity | Specification setup and build diagnostics |
+| Missing execution product or selected identity | Specification/site setup and build diagnostics |
 | File, column, join, parsing, alias, identifier, or timezone error | Site JSON and the original snapshot |
 | Unresolved clinical correspondence | Mapping decision card and clinical review |
 | XSD or Schematron failure | Validation Markdown/JSON, affected XML, and mapping reviewer |

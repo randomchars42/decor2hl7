@@ -81,7 +81,6 @@ new directory, rather than editing the generated products:
 
 ```text
 DEPLOYMENT/
-├── deployment.json      format version, identity, reviewed mapping digest, checksums
 ├── constraints.json     identity, input and physical placeholder constraints
 ├── template.json        prepared element, binding and narrative plans
 ├── csv-mapping.json     query/CSV columns to dataset paths
@@ -102,13 +101,10 @@ referencing executable constraints by field, target and physical location.
 Physical particle order and the diagnostic assertion-context markers survive
 projection so Stage 1 can validate diagnostic output against its full models;
 the assertions themselves are not deployed. The two portable files are copied
-unchanged. The manifest is format version 4 and identifies the actual
-reviewed mapping by its semantic digest, not by the informational mapping hash
-at lock creation. It pins the byte checksums and membership of all products.
-The reader checks those products and reconstructs the existing plan types
-without compiling the mapping or physical/narrative rules again. These checks
-detect corruption or accidental changes, not malicious replacement of the
-manifest itself; distribute only trusted compiled deployments.
+unchanged. There is no deployment manifest, inventory or checksum verification.
+The reader loads the required named products and reconstructs the existing plan
+types without compiling the mapping or physical/narrative rules again.
+Distribute only trusted compiled deployments and keep the files together.
 
 Private connection fields (ODBC DSN/server/driver/database/login and
 environment-variable selector, SQLite database filename, HTTP URL/headers,
@@ -120,8 +116,8 @@ Conformance packages, XSLT and validator manifests remain in the specification
 workspace. They are never copied into the runtime deployment.
 
 Runtime consumes this contract directly. Put it at `ROOT/deployment` or pass
-`--deployment PATH` to each runtime command. The manifest determines the
-release and transaction independently of workspace selection. Runtime
+`--deployment PATH` to each runtime command. The identity in `constraints.json`
+determines the release and transaction independently of workspace selection. Runtime
 `--site-config PATH` reads only local database connection and receiver
 destination settings; without an override it reads `site/<release>/site.json`
 if present. A standalone connection JSON can contain only `source` and
@@ -129,7 +125,8 @@ if present. A standalone connection JSON can contain only `source` and
 that JSON; relative spool paths are anchored at the operational root. Source
 and transport adapters and all other policy are compiled. Changing policy,
 SQL or mappings requires compiling a new deployment; changing connection
-settings does not. No fingerprint or committed state format changes.
+settings does not. Document fingerprints use the actual loaded execution
+constraints and template; there is no migration of prior fingerprints.
 
 ### Optional database source stage
 
@@ -230,7 +227,7 @@ specification conformance.
 
 ## Runtime
 
-`check-deployment` verifies the compiled deployment manifest and products.
+`check-deployment` loads the required execution products and restores the prepared plans.
 It checks a configured ODBC or SQLite source by checking the query files and
 opening a connection. Run it as `decor2hl7 check-deployment` or
 `decor2hl7-runtime check-deployment` in deployed workspaces. The full
@@ -249,9 +246,9 @@ uses a file lock and Windows locks a byte in the same `.runtime.lock` file.
 Both reject an overlapping run and release the lock when the command exits.
 
 Before portable compilation in Stage 1, the mapping lock must match release and
-transaction identity and exact compiled model and CDA digests. Runtime checks the manifest and file
-checksums instead; the execution constraints and template file digests
-contribute to the document fingerprint. Sending commands also
+transaction identity and exact compiled model and CDA digests. Runtime does not
+verify artifact checksums. A digest of the actual loaded constraints and template
+contributes to the document fingerprint for change detection only. Sending commands also
 validate their complete transport contract before extraction or rendering.
 
 

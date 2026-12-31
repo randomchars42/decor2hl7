@@ -15,7 +15,6 @@ from ..cda.render import compile_tree
 from ..cda.template import PreparedTemplate, template_json
 from ..cli_support import workspace_root
 from ..contracts import cda_model, dataset_model, target_mapping
-from ..hashing import json_digest
 from ..i18n import message as _msg
 from ..portable import read_identity
 from ..workspace import load_json, selected_release, selected_transaction, transaction_model_dir, write_json
@@ -62,7 +61,6 @@ def compile_template(
     constraints = {
         "release": {key: release.get(key) for key in ("key", "date")},
         "transaction": {key: transaction.get(key) for key in ("key", "id", "effective_date")},
-        "mapping_sha256": json_digest(mapping),
         "site_requirements": {
             name: channel for channel in sorted(SITE_REQUIREMENT_CHANNELS)
             for name in sorted(site_requirement_targets(cda, mapping, channels={channel}))
