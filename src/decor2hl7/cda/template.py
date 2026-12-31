@@ -102,7 +102,6 @@ def template_json(template: PreparedTemplate) -> dict[str, Any]:
                 {**vars(link), "owner_targets": sorted(link.owner_targets)}
                 for link in narrative.links
             ],
-            "language": narrative.language,
         },
     }
 
@@ -199,7 +198,6 @@ def read_template(
              for name, (policy, sources) in narrative["coalesces"].items()},
             tuple(NarrativeLink(**{**row, "owner_targets": frozenset(row["owner_targets"])})
                   for row in narrative["links"]),
-            narrative["language"],
         )
         result = PreparedTemplate(binding_plan, tree_plan, narrative_plan)
         # Reject unknown entries, dangling references and noncanonical set/order

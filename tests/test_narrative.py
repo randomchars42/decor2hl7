@@ -174,12 +174,12 @@ class NarrativeTests(unittest.TestCase):
         self.assertEqual(narrative["facts"], [{
             "source": "note", "label": "Note", "value": "Ja"
         }])
-        plan = compile_narratives(model, cda, mapping, {"cda": {"values": {"document.languageCode": "de-DE"}}})
-        _, other = execute_narratives({"values": {"note": False}}, plan, {}, set())
+        plan = compile_narratives(model, cda, mapping)
+        _, other = execute_narratives({"values": {"note": False}}, plan, {}, set(), "de-DE")
         self.assertEqual(other["section.text"]["facts"], [{
             "source": "note", "label": "Note", "value": "Nein",
         }])
-        self.assertEqual(execute_narratives({}, plan, {}, set()), ({}, {}))
+        self.assertEqual(execute_narratives({}, plan, {}, set(), "en"), ({}, {}))
 
 
     def test_prepared_narratives_preserve_section_and_sparse_local_occurrences(self) -> None:
@@ -216,7 +216,7 @@ class NarrativeTests(unittest.TestCase):
             "choose": {"type": "coalesce", "target": "value", "policy": "earliest", "sources": ["items.a", "items.b"]},
         }}
         original = copy.deepcopy((model, cda, mapping))
-        plan = compile_narratives(model, cda, mapping, {})
+        plan = compile_narratives(model, cda, mapping)
         record = {"instances": {"visits": [
             {"values": {"visits.note": "First visit"}, "instances": {"items": [
                 {"values": {"items.a": "B", "items.b": "A"}},
@@ -235,7 +235,7 @@ class NarrativeTests(unittest.TestCase):
             patch("decor2hl7.cda.narrative.structure_rules", side_effect=AssertionError),
             patch("decor2hl7.cda.narrative.narrative_blocks", side_effect=AssertionError),
         ):
-            titles, narratives = execute_narratives(record, plan, assignments, set(assignments))
+            titles, narratives = execute_narratives(record, plan, assignments, set(assignments), "en")
             self.assertEqual(titles, {"title": ["Visit title", "Visit title"]})
             first, second = narratives["text"]
             self.assertEqual(first["paragraphs"], [{"source": "visits.note", "text": "First visit"}])
@@ -246,8 +246,8 @@ class NarrativeTests(unittest.TestCase):
             self.assertEqual(second["repeated_facts"], [
                 {"source": "items.b", "occurrence": [0], "repeat_chain": ["items"], "label": "B", "value": "D"},
             ])
-            self.assertEqual(execute_narratives({}, plan, {}, set()), ({}, {}))
-            self.assertEqual(execute_narratives(record, plan, assignments, set(assignments)), (titles, narratives))
+            self.assertEqual(execute_narratives({}, plan, {}, set(), "en"), ({}, {}))
+            self.assertEqual(execute_narratives(record, plan, assignments, set(assignments), "en"), (titles, narratives))
         self.assertEqual((model, cda, mapping), original)
 
     def test_prepared_entry_links_use_exact_owner_and_fresh_record_identity(self) -> None:
@@ -262,7 +262,7 @@ class NarrativeTests(unittest.TestCase):
             "entry.reference": {"locations": ["0.1.2.0.0"], "system_value": "generated_narrative_reference"},
             "sibling.code": {"locations": ["0.1.20.1"]},
         }}
-        plan = compile_narratives({}, cda, {}, {})
+        plan = compile_narratives({}, cda, {})
         first: dict[str, Any] = {"entry.text": ["First", None, None], "entry.code": ["A", None, "C"]}
         complete_linked_narratives(plan, first, set(first), "case-1", 1)
         references = first["entry.reference"]

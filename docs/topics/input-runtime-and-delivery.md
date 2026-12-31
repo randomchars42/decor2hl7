@@ -47,16 +47,26 @@ required children of inactive optional groups remain inactive.
 
 ### Compile a deployment
 
+Stage 1 first publishes the execution files from the reviewed mapping:
+```bash
+decor2hl7-spec compile-template --output portable
+```
+Share this entire directory with the site administrator. It contains
+`model.json`, `cda.json` and `template.json` (including selected identity and
+required site placeholders). The site needs neither the reviewed mapping and
+lock nor the original specification workspace. All site commands accept
+`--portable PATH`; the default is `ROOT/portable`.
+
 After reviewing the site inputs, compile a new site-owned deployment:
 
 ```bash
 decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
 ```
 
-The combined entry point exposes the same command. It accepts the existing
-`--cda-mapping` and `--site-config` overrides. Admission checks the selected
-mapping lock and site-owned input/configuration requirements. Full model and
-portable mapping validation is specification-owned. This
+The combined entry point exposes the same command. It accepts `--portable`
+and `--site-config` overrides. Stage 1 checks the selected mapping lock and
+portable model/mapping. Stage 2 checks site-owned input/configuration and
+required placeholder values without compiling the CDA. This
 is a static operation: it does not connect to a database, execute SQL, inspect
 a patient snapshot, send documents or touch state. Query files for an active
 ODBC or SQLite adapter must exist and be valid UTF-8 (with or without BOM).
@@ -86,7 +96,7 @@ against a database at compile time.
 
 The JSON template stores the existing prepared plans; dataset and CDA
 constraints stay in their respective models, referenced by field, target and
-physical location. The manifest is format version 2 and identifies the actual
+physical location. The three portable files are copied unchanged. The manifest is format version 3 and identifies the actual
 reviewed mapping by its semantic digest, not by the informational mapping hash
 at lock creation. It pins the byte checksums and membership of all products.
 The reader checks those products and reconstructs the existing plan types
@@ -232,8 +242,8 @@ State-changing commands take an exclusive, nonblocking workspace lock. POSIX
 uses a file lock and Windows locks a byte in the same `.runtime.lock` file.
 Both reject an overlapping run and release the lock when the command exits.
 
-Before compilation, the mapping lock must match release and transaction identity
-and exact compiled model and CDA digests. Runtime checks the manifest and file
+Before portable compilation in Stage 1, the mapping lock must match release and
+transaction identity and exact compiled model and CDA digests. Runtime checks the manifest and file
 checksums instead; the actual reviewed mapping digest supplied by the manifest
 continues to contribute to the document fingerprint. Sending commands also
 validate their complete transport contract before extraction or rendering.
@@ -247,7 +257,7 @@ and narrative relationships are resolved once. The existing renderer uses those
 plans to select and render actual occurrences and record-specific narrative
 contributions and references.
 Configuration errors remain systemic; patient-specific
-assignment and rendering failures remain isolated to the record. The site compilation command persists these plans. There is no state migration.
+assignment and rendering failures remain isolated to the record. The specification compilation command persists these plans. There is no state migration.
 Source-stream identity continues to use connection identity and SQL content;
 the snapshot configuration digest reflects the actual compiled SQL paths.
 
@@ -363,8 +373,9 @@ configuration. The fixture command still stages those files before replacing an
 existing fixture.
 
 `setup-test --scenario` creates an isolated fixture. `test-cda-mapping` invokes
-`compile-deployment` through the site CLI using the fixture configuration and
-reviewed mapping lock, then invokes `transform --report PATH` through the
+`compile-template` through the specification CLI, then `compile-deployment`
+through the site CLI using only the portable files and fixture configuration,
+then invokes `transform --report PATH` through the
 runtime CLI in a new temporary operational root, then invokes
 `validate-transformation` through the specification CLI. The verifier checks
 formal dataset and compiled CDA outcomes as well as actual

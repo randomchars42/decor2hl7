@@ -4,13 +4,12 @@ from __future__ import annotations
 from typing import Any, Mapping
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .contracts import ReviewedBundle
 from .i18n import Translator
 from .domain import accepted_values, admitted_logical_values
 from .data import mapping_locator
 from .source_config import ODBC_LOGIN_FIELDS, odbc_config_error
 from .cda.semantics import valid_oid
-from .bindings import validate_site_requirements
+from .bindings import site_requirement_value_errors
 from .transforms import validate_transform
 
 def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) -> list[str]:
@@ -248,10 +247,24 @@ def model_mapping_errors(
     return errors
 
 
-def check_site_configuration(bundle: ReviewedBundle) -> list[str]:
-    """Check site settings against the reviewed input and placeholder contracts."""
-    errors = model_mapping_errors(bundle.model, "csv-mapping", bundle.csv_mapping)
-    errors.extend(input_mapping_errors(bundle.model, bundle.csv_mapping, bundle.codes_mapping))
-    errors.extend(check_site(bundle.site, bundle.cda))
-    errors.extend(validate_site_requirements(bundle.cda, bundle.cda_mapping, bundle.site))
+def check_site_configuration(
+    model: Mapping[str, Any], cda: Mapping[str, Any],
+    csv_mapping: Mapping[str, Any], codes_mapping: Mapping[str, Any],
+    site: Mapping[str, Any], requirements: Mapping[str, str],
+) -> list[str]:
+    """Check site settings against the input and prepared placeholder contracts."""
+    errors = model_mapping_errors(model, "csv-mapping", csv_mapping)
+    errors.extend(input_mapping_errors(model, csv_mapping, codes_mapping))
+    errors.extend(check_site(site, cda))
+    site_cda = site.get("cda", {})
+    if not isinstance(site_cda, Mapping):
+        site_cda = {}
+    for target, channel in requirements.items():
+        spec = cda.get("targets", {}).get(target)
+        if not isinstance(spec, Mapping):
+            errors.append(f"site: unknown prepared placeholder {target!r}")
+            continue
+        errors.extend(site_requirement_value_errors(
+            target, target, channel, spec, cda.get("terminology_constraints", {}), site_cda,
+        ))
     return errors

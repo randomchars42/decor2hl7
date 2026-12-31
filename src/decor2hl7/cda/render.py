@@ -28,7 +28,7 @@ from ..bindings import (
 )
 from .semantics import units_equivalent
 from .model import ValueRepresentationKind
-from .narrative import NarrativePlan, execute_narratives, complete_linked_narratives
+from .narrative import NarrativePlan, execute_narratives, complete_linked_narratives, narrative_language
 from .tree import Location, parse_location
 from .terminology import (
     NULL_FLAVOR_CODE_SYSTEM,
@@ -1509,7 +1509,7 @@ def emit(
         if system_values.get(role) is not None
     }
     _complete_value_companions(tree, assignments)
-    titles, narratives = execute_narratives(record, narrative, assignments, explicit_assignment_names)
+    titles, narratives = execute_narratives(record, narrative, assignments, explicit_assignment_names, narrative_language(site))
     assignments.update(titles)
     assignments.update(narratives)
     complete_linked_narratives(

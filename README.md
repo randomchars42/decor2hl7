@@ -136,6 +136,7 @@ decor2hl7 init-cda-mapping
 
 # check the defined mappings
 decor2hl7 check-cda-mapping
+decor2hl7-spec compile-template --output portable
 
 #
 # Stage 2: site configuration, once per site
@@ -167,11 +168,15 @@ decor2hl7-runtime send
 decor2hl7-runtime status
 ```
 
-The site-owned `compile-deployment` command prepares static CDA assignments,
-physical tree construction and narrative rules, with the existing constraints,
-input/code mappings and active SQL, in a checksummed directory. Runtime loads
-these prepared products and does not compile them again. It needs no source
-ART-DECOR cache or editable mapping. Mapping-fixture verification uses the
+The specification-owned `compile-template` command validates the reviewed
+mapping and prepares static CDA assignments, tree and narrative rules. Share
+only its `portable/` directory (`model.json`, `cda.json`, `template.json`)
+with a site; the selection, lock, mapping review and ART-DECOR cache stay at
+the specification. Stage 2 accepts `--portable PATH` on all site commands
+(default `ROOT/portable`). Its `compile-deployment` command copies these files
+unchanged and adds checked site policy, input/code mappings and active SQL in
+a checksummed directory. Runtime restores the prepared products without
+compilation. Mapping-fixture verification uses the
 same site compilation and runtime CLIs in a disposable workspace, then validates
 actual output through the specification CLI. Formal dataset and CDA validation
 are separate from execution. Use `decor2hl7-spec validate-dataset REPORT` or
@@ -226,4 +231,4 @@ Runtime accepts the current configuration, SQLite state and sidecar formats.
 Malformed non-null mappings, mismatched mapping locks, invalid CSV structure and
 incomplete pending metadata fail explicitly. Existing delivered revisions remain
 available when a correction is generated. No automatic old-format migration is
-provided; keep the reviewed mapping lock beside the mapping when moving a bundle.
+provided; keep the reviewed mapping lock beside the specification-side mapping.

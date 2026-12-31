@@ -35,7 +35,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     from .specification import validation as validate
     from .site_checks import check_site
     from .artifact_config import site_paths
-    from .site.configuration import load_reviewed_bundle
+    from .specification.configuration import load_reviewed_bundle
     from .bindings import required_unmapped_null_flavor
     from .cda.narrative import narrative_blocks
     from .ui import out as _out

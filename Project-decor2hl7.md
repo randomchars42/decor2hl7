@@ -55,6 +55,9 @@ select -> fetch -> build -> init-cda-mapping -> check-cda-mapping -> test
 
 The product is `mapping/<release>/<transaction>/cda-mapping.json` plus its
 identity lock and generated review guides. It contains no site CSV layout.
+`compile-template` publishes three site-independent execution files:
+`model.json`, `cda.json` and `template.json` with release/transaction identity,
+prepared plans and site placeholder requirements.
 
 ### Site and input configuration
 
@@ -65,9 +68,9 @@ filenames, joins, CSV columns, parsing, local code and unit aliases, occurrence
 keys, identifiers, timezone, and other deployment policy.
 
 Its reviewed inputs live under `site/`. They may not modify the reviewed portable
-target mapping. The site-owned `compile-deployment` command publishes a new
-checksummed deployment directory containing prepared plans, the compiled
-constraints, reviewed input policy and SQL, without connection credentials.
+target mapping. The site-owned `compile-deployment` command copies the portable
+execution files unchanged and adds reviewed input policy and SQL to a new
+checksummed deployment directory, without connection credentials.
 
 ### Runtime and operation
 
@@ -98,6 +101,7 @@ WORKSPACE/
 ├── spec/                          fetched release cache and closures
 ├── model/                         generated compiled models and evidence
 ├── mapping/                       portable reviewed target mapping
+├── portable/                      specification-compiled execution files
 ├── site/                          deployment-specific input configuration
 ├── deployment/                    compiled, immutable runtime products
 ├── test/                          disposable mapping verification

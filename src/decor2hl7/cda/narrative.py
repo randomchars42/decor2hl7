@@ -247,7 +247,7 @@ def _wording(value: Any, language: str) -> str:
     return "" if value in (None, "") else str(value)
 
 
-def _language(site: Mapping[str, Any]) -> str:
+def narrative_language(site: Mapping[str, Any]) -> str:
     cda_config = site.get("cda", {})
     values = cda_config.get("values", {}) if isinstance(cda_config, Mapping) else {}
     if isinstance(values, Mapping):
@@ -344,7 +344,6 @@ class NarrativePlan:
     sources: tuple[NarrativeSource, ...]
     coalesces: Mapping[str, tuple[str, tuple[StructureSource, ...]]]
     links: tuple[NarrativeLink, ...]
-    language: str
 
 
 def _compile_links(targets: Mapping[str, Any]) -> tuple[NarrativeLink, ...]:
@@ -389,7 +388,6 @@ def compile_narratives(
     model: Mapping[str, Any],
     cda: Mapping[str, Any],
     mapping: Mapping[str, Any],
-    site: Mapping[str, Any],
 ) -> NarrativePlan:
     """Resolve section ownership, source projections and entry links once."""
     sections, target_sections = _section_index(cda)
@@ -485,7 +483,7 @@ def compile_narratives(
         )
     return NarrativePlan(
         tuple(prepared_sections), activation_targets, tuple(sources), coalesces,
-        _compile_links(targets), _language(site),
+        _compile_links(targets),
     )
 
 
@@ -522,6 +520,7 @@ def execute_narratives(
     plan: NarrativePlan,
     assignments: Mapping[str, Any],
     explicit_names: set[str],
+    language: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build occurrence-shaped titles and narratives from the prepared rules."""
     states: dict[tuple[int, tuple[int, ...]], dict[str, Any]] = {}
@@ -578,7 +577,7 @@ def execute_narratives(
                 continue
             if not rule.activate and (section_id, section_occurrence) not in states:
                 continue
-            text = _wording(_value_at(value, occurrence), plan.language)
+            text = _wording(_value_at(value, occurrence), language)
             if not text:
                 continue
             added.add(key)

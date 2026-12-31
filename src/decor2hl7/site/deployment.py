@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Mapping
@@ -9,17 +10,13 @@ from typing import Any, Mapping
 from .. import __version__
 from ..site_checks import check_site_configuration
 from ..artifact_config import site_paths
-from .configuration import load_reviewed_bundle
-from ..bindings import compile_bindings
-from ..cda.narrative import compile_narratives
-from ..cda.render import compile_tree
-from ..cda.template import PreparedTemplate, template_json
+from .configuration import load_site_bundle
+from ..portable import PORTABLE_FILES, portable_directory
 from ..deployment import MANIFEST, VERSION, file_checksums
-from ..hashing import json_digest
 from ..i18n import message as _msg
 from ..source_config import query_path
 from ..workspace import (
-    selected_release, selected_transaction, write_json,
+    write_json,
 )
 
 
@@ -70,47 +67,41 @@ def _site_policy(
 
 def compile_deployment(
     root: Path, destination: Path,
-    *, cda_mapping_override: str | Path | None = None,
+    *, portable_override: str | Path | None = None,
     site_config_override: str | Path | None = None,
 ) -> None:
-    """Admit and prepare once, then publish a new, checked set of products."""
+    """Combine the already compiled portable files with checked site policy."""
     if destination.exists() or destination.is_symlink():
         raise ValueError(_msg("ui.deployment_output_exists", path=destination))
-    release, transaction = selected_release(root), selected_transaction(root)
-    if not isinstance(transaction.get("effective_date"), str) or not transaction["effective_date"]:
-        raise ValueError(_msg("ui.deployment_transaction_date_required"))
-    bundle = load_reviewed_bundle(root, cda_mapping_override, site_config_override)
-    errors = check_site_configuration(bundle)
+    portable = portable_directory(root, portable_override)
+    bundle = load_site_bundle(root, portable, site_config_override)
+    release, transaction = bundle.template["release"], bundle.template["transaction"]
+    errors = check_site_configuration(
+        bundle.model, bundle.cda, bundle.csv_mapping, bundle.codes_mapping,
+        bundle.site, bundle.template["site_requirements"],
+    )
     if errors:
         raise ValueError("\n".join(errors))
-    # No database connection, input snapshot, clinical data or delivery state.
-    template = PreparedTemplate(
-        compile_bindings(bundle.model, bundle.cda, bundle.cda_mapping),
-        compile_tree(bundle.cda),
-        compile_narratives(bundle.model, bundle.cda, bundle.cda_mapping, bundle.site),
-    )
     site_dir, _, _, _ = site_paths(root, release, transaction, site_config_override)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{destination.name}-", dir=destination.parent) as temp:
         staging = Path(temp)
+        for name in PORTABLE_FILES:
+            shutil.copyfile(portable / name, staging / name)
         for name, product in (
-            ("model.json", bundle.model), ("cda.json", bundle.cda),
             ("csv-mapping.json", bundle.csv_mapping), ("codes-mapping.json", bundle.codes_mapping),
             ("site.json", _site_policy(bundle.site, site_dir, staging)),
-            ("template.json", template_json(template)),
         ):
             write_json(staging / name, product)
         manifest = {
             "version": VERSION,
             "compiler": __version__,
-            "release": {key: release.get(key) for key in ("key", "date")},
-            "transaction": {key: transaction.get(key) for key in ("key", "id", "effective_date")},
-            "mapping_sha256": json_digest(bundle.cda_mapping),
+            "release": release,
+            "transaction": transaction,
+            "mapping_sha256": bundle.template["mapping_sha256"],
             "files": file_checksums(staging),
         }
         write_json(staging / MANIFEST, manifest)
-        # Directory rename publishes all products or none. Never replace a
-        # reviewed or previously compiled deployment.
         if destination.exists() or destination.is_symlink():
             raise ValueError(_msg("ui.deployment_output_exists", path=destination))
         staging.rename(destination)
