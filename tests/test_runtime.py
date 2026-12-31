@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 from decor2hl7.bindings import compile_bindings
+from decor2hl7.cda.render import compile_tree
 from decor2hl7.runtime import state
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
@@ -114,7 +115,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connect.assert_not_called()
             self.assertIn("model_sha256", error.getvalue())
 
-    def test_runtime_prepares_one_binding_plan_for_multiple_records(self) -> None:
+    def test_runtime_prepares_binding_and_tree_plans_once_for_multiple_records(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             site_path = self.prepare(root)
@@ -122,10 +123,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connection.execute(
                     "INSERT INTO cases VALUES ('second', 'Second note', '2026-06-02T12:00:00+00:00')"
                 )
-            with patch("decor2hl7.bindings.compile_bindings", wraps=compile_bindings) as prepare:
+            with (
+                patch("decor2hl7.bindings.compile_bindings", wraps=compile_bindings) as prepare_bindings,
+                patch("decor2hl7.cda.render.compile_tree", wraps=compile_tree) as prepare_tree,
+            ):
                 status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
-            self.assertEqual(prepare.call_count, 1)
+            self.assertEqual(prepare_bindings.call_count, 1)
+            self.assertEqual(prepare_tree.call_count, 1)
             documents = list(transaction_out_dir(root).glob("*.xml"))
             self.assertEqual(len(documents), 2)
             self.assertEqual(

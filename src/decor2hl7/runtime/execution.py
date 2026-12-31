@@ -194,7 +194,7 @@ def _transform(
     runtime_bundle: RuntimeBundle | None = None,
 ) -> tuple[list[Path], dict[str, int]]:
     from ..bindings import compile_bindings
-    from ..cda.render import emit
+    from ..cda.render import compile_tree, emit
     from .. import data, validate
     from . import state
 
@@ -211,6 +211,7 @@ def _transform(
     if config_errors:
         raise ValueError("configuration is invalid:\n" + "\n".join("  " + item for item in config_errors))
     binding_plan = compile_bindings(model, cda, cda_mapping)
+    tree_plan = compile_tree(cda)
     source_root = input_dir(root, input_override, required=True)
     records = data.ingest(source_root, model, csv_mapping, codes_mapping, site)
     if limit is not None:
@@ -289,6 +290,7 @@ def _transform(
                 document_version=document_version,
                 previous_document=previous if disposition == "CHANGED" else None,
                 binding_plan=binding_plan,
+                tree_plan=tree_plan,
             )
         except ValueError as error:
             skipped_invalid += 1

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from ..occurrences import value_at as _nested_at, pack as _occurrence_assignment
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
@@ -33,6 +34,7 @@ from ..cooccurrence import (
 from .semantics import units_equivalent
 from .model import ValueRepresentationKind
 from .narrative import build_section_narratives
+from .tree import Location, parse_location
 from .terminology import (
     NULL_FLAVOR_CODE_SYSTEM,
     NULL_FLAVORS,
@@ -65,33 +67,17 @@ def _qname(name: str, namespace_uri: str | None = None) -> str:
     return name
 
 
-def _register_compiled_namespaces(document: list[Mapping[str, Any]]) -> None:
-    """Register stable prefixes carried by the compiled ART-DECOR QNames."""
+def _register_compiled_namespaces(pairs: tuple[tuple[str, str], ...]) -> None:
+    """Register prepared prefixes (ElementTree's registry is process-global)."""
     claimed = {
         "": HL7,
         "xsi": XSI,
         "xml": "http://www.w3.org/XML/1998/namespace",
     }
-    pairs: set[tuple[str, str]] = set()
-
-    def collect(nodes: list[Mapping[str, Any]]) -> None:
-        for node in nodes:
-            prefix = str(node.get("namespace_prefix") or "")
-            uri = str(node.get("namespace_uri") or "")
-            if prefix and uri:
-                pairs.add((prefix, uri))
-            for attribute in node.get("attributes", []):
-                prefix = str(attribute.get("namespace_prefix") or "")
-                uri = str(attribute.get("namespace_uri") or "")
-                if prefix and uri:
-                    pairs.add((prefix, uri))
-            collect(list(node.get("children", [])))
-
-    collect(document)
     registered_uris = set(claimed.values())
     ET.register_namespace("", HL7)
     ET.register_namespace("xsi", XSI)
-    for preferred, uri in sorted(pairs):
+    for preferred, uri in pairs:
         if uri in registered_uris:
             continue
         prefix = preferred
@@ -137,18 +123,11 @@ def _assigned_at(value: Any, occurrence: tuple[int, ...]) -> bool:
 
 
 def _subtree_has_assignment(
-    node: Mapping[str, Any], assignments: Mapping[str, Any], occurrence: tuple[int, ...]
+    names: frozenset[str], assignments: Mapping[str, Any], occurrence: tuple[int, ...],
 ) -> bool:
-    for name in node.get("targets", []):
-        if name in assignments and _assigned_at(assignments[name], occurrence):
-            return True
-    for attr in node.get("attributes", []):
-        for name in attr.get("targets", []):
-            if name in assignments and _assigned_at(assignments[name], occurrence):
-                return True
     return any(
-        _subtree_has_assignment(child, assignments, occurrence)
-        for child in node.get("children", [])
+        _assigned_at(assignments[name], occurrence)
+        for name in names & assignments.keys()
     )
 
 
@@ -191,6 +170,197 @@ def _ordered_children(
     return sorted(
         enumerate(node.get("children", [])),
         key=lambda item: (int(item[1].get("render_order", item[0])), item[0]),
+    )
+
+
+@dataclass(frozen=True)
+class PreparedNode:
+    """Static renderer metadata for one physical location in the compiled tree."""
+
+    ordered_children: tuple[tuple[int, Mapping[str, Any]], ...]
+    subtree_targets: frozenset[str]
+    qname: str
+    identity: str
+    attribute_qnames: tuple[str, ...]
+    fixed_attributes: tuple[tuple[str, str], ...]
+    representation_target: Mapping[str, Any] | None
+    represented_attributes: frozenset[str]
+    fixed_code: Mapping[str, Any] | None
+
+
+@dataclass(frozen=True)
+class TreePlan:
+    """In-memory indexes over the read-only CDA model; no record data or new format."""
+
+    cda: Mapping[str, Any]
+    nodes: Mapping[Location, PreparedNode]
+    target_locations: Mapping[str, tuple[Location, ...]]
+    repeat_sources: Mapping[Location, tuple[tuple[str, int | None], ...]]
+    namespaces: tuple[tuple[str, str], ...]
+    system_targets: tuple[tuple[str, str], ...]
+    physical_roles: tuple[tuple[Location, str, Mapping[str, Any]], ...]
+    companions: tuple[tuple[tuple[str, ...], tuple[tuple[str, bool], ...]], ...]
+    replacement_following_names: frozenset[str] | None
+
+
+def _element_location(location: Location) -> Location:
+    return location[:-1] if location[-1] >= 100000 else location
+
+
+def _local_name(value: str) -> str:
+    return value.rsplit("}", 1)[-1].split(":", 1)[-1].split("[", 1)[0]
+
+
+def compile_tree(cda: Mapping[str, Any]) -> TreePlan:
+    """Prepare physical navigation and construction rules once per run."""
+    document = cda.get("document", [])
+    if not document:
+        raise ValueError("compiled CDA model contains no document element")
+    targets = cda.get("targets", {})
+    nodes: dict[Location, PreparedNode] = {}
+    target_locations: dict[str, tuple[Location, ...]] = {}
+    repeat_sources: dict[Location, list[tuple[str, int | None]]] = {}
+    repeated_locations: set[Location] = set()
+    namespaces: set[tuple[str, str]] = set()
+    system_targets: list[tuple[str, str]] = []
+    physical_roles: list[tuple[Location, str, Mapping[str, Any]]] = []
+    companions: list[tuple[tuple[str, ...], tuple[tuple[str, bool], ...]]] = []
+
+    def collect_namespace(item: Mapping[str, Any]) -> None:
+        prefix = str(item.get("namespace_prefix") or "")
+        uri = str(item.get("namespace_uri") or "")
+        if prefix and uri:
+            namespaces.add((prefix, uri))
+
+    def visit(node: Mapping[str, Any], location: Location) -> frozenset[str]:
+        collect_namespace(node)
+        maximum = node.get("max")
+        if maximum is None or (isinstance(maximum, int) and maximum > 1):
+            repeated_locations.add(location)
+        attrs = node.get("attributes", [])
+        names = tuple(str(name) for name in node.get("targets", []))
+        subtree = set(names)
+        attribute_qnames = tuple(
+            _qname(str(attr.get("name") or ""), str(attr.get("namespace_uri") or "") or None)
+            for attr in attrs
+        )
+        attribute_namespaces = {
+            str(attr.get("name") or ""): str(attr.get("namespace_uri") or "")
+            for attr in attrs
+        }
+        conditional_fixed = {
+            str(attr.get("name") or "") for attr in attrs if attr.get("conditional_fixed")
+        }
+        fixed_attributes = tuple(
+            (_qname(str(key), attribute_namespaces.get(str(key)) or None), str(value))
+            for key, value in node.get("fixed", {}).items()
+            if str(key) not in conditional_fixed and value is not None
+        )
+        for attr in attrs:
+            collect_namespace(attr)
+            subtree.update(str(name) for name in attr.get("targets", []))
+        representation_target = next(
+            (targets[name] for name in names if targets.get(name, {}).get("value_representation")),
+            None,
+        )
+        representation = (representation_target or {}).get("value_representation", {})
+        represented_attributes = frozenset(
+            str(name) for name in (
+                list(representation.get("attributes", []))
+                + [representation.get("attribute"), representation.get("scalar_attribute")]
+            ) if name
+        )
+        source = node.get("origin", {})
+        identity = str(source.get("path") or node.get("name") or "CDA element")
+        if source.get("template_id"):
+            identity += f" [{source.get('template_id')}@{source.get('template_effective_date') or 'dynamic'}]"
+        codes = node.get("codes") or []
+        fixed_code = None
+        if len(codes) == 1:
+            fixed_code = {
+                "code": codes[0].get("code"),
+                **({"codeSystem": codes[0].get("code_system")} if codes[0].get("code_system") else {}),
+                **({"displayName": codes[0].get("display_name")} if codes[0].get("display_name") else {}),
+            }
+        role = str(node.get("system_value") or "")
+        if node.get("kind") == "element" and role:
+            physical_roles.append((location, role, representation_target or {}))
+        # Preserve source traversal order and select the first writable
+        # unambiguous originalText companion exactly as the renderer did.
+        companion_rules: list[tuple[str, bool]] = []
+        for child in node.get("children", []):
+            if child.get("content_role") != "coded_original_text":
+                continue
+            for child_name in child.get("targets", []):
+                target = targets.get(str(child_name), {})
+                if target.get("writable") and len(target.get("locations", [])) == 1:
+                    companion_rules.append((
+                        str(child_name), bool(child.get("mandatory") or int(child.get("min") or 0) >= 1),
+                    ))
+                    break
+        if companion_rules:
+            companions.append((names, tuple(companion_rules)))
+        for index, child in enumerate(node.get("children", [])):
+            subtree.update(visit(child, location + (index,)))
+        nodes[location] = PreparedNode(
+            tuple(_ordered_children(node)), frozenset(subtree),
+            _qname(str(node.get("name") or "element"), str(node.get("namespace_uri") or "") or None),
+            identity, attribute_qnames, fixed_attributes, representation_target,
+            represented_attributes, fixed_code,
+        )
+        return nodes[location].subtree_targets
+
+    for index, node in enumerate(document):
+        visit(node, (index,))
+
+    for name, target in targets.items():
+        locations = tuple(
+            location for raw in target.get("locations", [])
+            if (location := parse_location(raw)) is not None
+        )
+        target_locations[name] = locations
+        # A repeated value may address the particle itself, or a descendant
+        # with a repeat ancestor at the corresponding source occurrence depth.
+        for location in dict.fromkeys(map(_element_location, locations)):
+            if location in repeated_locations:
+                repeat_sources.setdefault(location, []).append((name, None))
+        seen_ancestors: set[Location] = set()
+        for depth, raw in enumerate(raw for raw in target.get("repeat_ancestors", []) if raw):
+            ancestor = parse_location(raw)
+            if ancestor is None:
+                raise ValueError(f"invalid CDA repeat ancestor {raw!r} for {name}")
+            if ancestor in repeated_locations and ancestor not in seen_ancestors:
+                repeat_sources.setdefault(ancestor, []).append((name, depth))
+                seen_ancestors.add(ancestor)
+        role = str(target.get("system_value") or "")
+        if role and target.get("writable") and len(target.get("locations", [])) == 1:
+            system_targets.append((str(name), role))
+
+    def root_particles(location: Location) -> list[Mapping[str, Any]]:
+        result: list[Mapping[str, Any]] = []
+        for index, child in nodes[location].ordered_children:
+            if child.get("kind") in {"include", "template", "datatype_choice", "choice"}:
+                result.extend(root_particles(location + (index,)))
+            else:
+                result.append(child)
+        return result
+
+    following_names = None
+    if len(document) == 1:
+        children = root_particles((0,))
+        slots = [index for index, node in enumerate(children) if (
+            node.get("content_role") == "document_replacement"
+            or str(node.get("name") or "").split(":", 1)[-1].split("[", 1)[0] == "relatedDocument"
+        )]
+        if len(slots) == 1 and children[slots[0]].get("max") != 0:
+            following_names = frozenset(
+                _local_name(str(node.get("name") or "")) for node in children[slots[0] + 1:]
+            )
+    return TreePlan(
+        cda, nodes, target_locations,
+        {location: tuple(sources) for location, sources in repeat_sources.items()},
+        tuple(sorted(namespaces)), tuple(system_targets), tuple(physical_roles),
+        tuple(companions), following_names,
     )
 
 
@@ -580,10 +750,10 @@ def _generated_identifier(
 
 
 def _active_target_locations(
-    cda: Mapping[str, Any], assignments: Mapping[str, Any]
+    tree: TreePlan, assignments: Mapping[str, Any]
 ) -> set[tuple[int, ...]]:
     active: set[tuple[int, ...]] = set()
-    targets = cda.get("targets", {})
+    targets = tree.cda.get("targets", {})
     for name, value in assignments.items():
         target = targets.get(name, {})
         if (
@@ -594,20 +764,15 @@ def _active_target_locations(
             # branch; they are consumed only after an explicit descendant has
             # selected that branch.
             continue
-        for raw in target.get("locations", []):
-            try:
-                location = tuple(int(part) for part in str(raw).split("."))
-            except ValueError:
-                continue
-            if location and location[-1] >= 100000:
-                location = location[:-1]
+        for raw_location in tree.target_locations.get(name, ()):
+            location = _element_location(raw_location)
             for length in range(1, len(location) + 1):
                 active.add(location[:length])
     return active
 
 
 def _activate_fallback_elements(
-    cda: Mapping[str, Any],
+    tree: TreePlan,
     assignments: Mapping[str, Any],
     active: set[tuple[int, ...]],
 ) -> None:
@@ -621,15 +786,8 @@ def _activate_fallback_elements(
     for name, value in assignments.items():
         if not is_fallback_if_active(value):
             continue
-        target = cda.get("targets", {}).get(name, {})
-        for raw_location in target.get("locations", []):
-            try:
-                location = tuple(
-                    int(part) for part in str(raw_location).split(".")
-                )
-            except ValueError:
-                continue
-            if not location or location[-1] >= 100000:
+        for location in tree.target_locations.get(name, ()):
+            if location[-1] >= 100000:
                 continue
             if location[:-1] in active:
                 active.add(location)
@@ -877,49 +1035,16 @@ def _coded_original_text(
     return None
 
 
-def _complete_value_companions(
-    document: list[Mapping[str, Any]],
-    targets: Mapping[str, Mapping[str, Any]],
-    assignments: dict[str, Any],
-) -> None:
-    """Complete datatype-defined companion values from mapped parent values.
-
-    The compiler records the relationship as a content role.  Runtime code
-    therefore remains independent of CD/CE child names and template identity.
-    """
-    def visit(nodes: list[Mapping[str, Any]]) -> None:
-        for node in nodes:
-            parent_value = next(
-                (
-                    assignments[str(name)]
-                    for name in node.get("targets", [])
-                    if str(name) in assignments
-                ),
-                None,
-            )
-            if parent_value is not None:
-                for child in node.get("children", []):
-                    if child.get("content_role") != "coded_original_text":
-                        continue
-                    value = _coded_original_text(
-                        parent_value,
-                        required=bool(
-                            child.get("mandatory") or int(child.get("min") or 0) >= 1
-                        ),
-                    )
-                    if value is None:
-                        continue
-                    for raw_name in child.get("targets", []):
-                        name = str(raw_name)
-                        target = targets.get(name, {})
-                        if (
-                            target.get("writable")
-                            and len(target.get("locations", [])) == 1
-                        ):
-                            assignments.setdefault(name, value)
-                            break
-            visit(list(node.get("children", [])))
-    visit(document)
+def _complete_value_companions(tree: TreePlan, assignments: dict[str, Any]) -> None:
+    """Complete prepared datatype companion relationships for this record."""
+    for names, companions in tree.companions:
+        parent_value = next((assignments[name] for name in names if name in assignments), None)
+        if parent_value is None:
+            continue
+        for name, required in companions:
+            value = _coded_original_text(parent_value, required=required)
+            if value is not None:
+                assignments.setdefault(name, value)
 
 
 def _nested_count(value: Any, occurrence: tuple[int, ...]) -> int:
@@ -930,49 +1055,28 @@ def _nested_count(value: Any, occurrence: tuple[int, ...]) -> int:
 
 
 def _repeat_count(
-    node: Mapping[str, Any], location: tuple[int, ...], occurrence: tuple[int, ...],
-    assignments: Mapping[str, Any], cda: Mapping[str, Any],
+    node: Mapping[str, Any], location: Location, occurrence: tuple[int, ...],
+    assignments: Mapping[str, Any], tree: TreePlan,
 ) -> int:
     maximum = node.get("max")
     repeats_here = maximum is None or (isinstance(maximum, int) and maximum > 1)
     if not repeats_here:
         return 1
     count = int(node.get("min") or 0)
-    for name, value in assignments.items():
+    for name, depth in tree.repeat_sources.get(location, ()):
+        if name not in assignments:
+            continue
+        value = assignments[name]
         if is_fallback_if_active(value):
-            # An activation-scoped fallback may fill an occurrence selected by
-            # another value, but it must never create a repeated occurrence.
             continue
-        target = cda.get("targets", {}).get(name, {})
-        # If the assignment addresses this repeated element itself, its own
-        # max cardinality does not imply another dataset occurrence level. At
-        # an already-selected parent occurrence a scalar means one element; a
-        # list means that many values of the repeated leaf.
-        for raw_location in target.get("locations", []):
-            try:
-                target_location = tuple(int(part) for part in str(raw_location).split("."))
-            except ValueError:
-                continue
-            if target_location and target_location[-1] >= 100000:
-                target_location = target_location[:-1]
-            if target_location == location:
-                current = _nested_at(value, occurrence)
-                count = max(count, len(current) if isinstance(current, list) else (1 if current is not None else 0))
-                break
-        ancestors = [
-            tuple(int(part) for part in str(raw).split("."))
-            for raw in target.get("repeat_ancestors", []) if raw
-        ]
-        if location in ancestors:
-            depth = ancestors.index(location)
-            # ``occurrence`` contains one index for each already-entered repeating
-            # ancestor, therefore its length should equal this repeat depth.
-            prefix = occurrence[:depth]
-            count = max(count, _nested_count(value, prefix))
-            continue
+        # A direct assignment addresses the repeated particle itself. A
+        # descendant uses the prepared depth of this physical repeat ancestor.
+        prefix = occurrence if depth is None else occurrence[:depth]
+        count = max(count, _nested_count(value, prefix))
     if isinstance(maximum, int):
         count = min(count, maximum)
     return count
+
 
 def _value_for_node(node: Mapping[str, Any], assignments: Mapping[str, Any]) -> tuple[Any, str | None]:
     for name in node.get("targets", []):
@@ -1013,7 +1117,7 @@ def _render_transparent(
     assignments: Mapping[str, Any],
     target_defaults: Mapping[str, Any],
     active_locations: set[tuple[int, ...]],
-    cda: Mapping[str, Any],
+    tree: TreePlan,
     location: tuple[int, ...],
     null_flavor: str,
     problems: list[str],
@@ -1025,7 +1129,7 @@ def _render_transparent(
         return []
     required = _has_required_content(node) or bool(node.get("transparent_inline"))
     active = location in active_locations and (
-        _subtree_has_assignment(node, assignments, occurrence)
+        _subtree_has_assignment(tree.nodes[location].subtree_targets, assignments, occurrence)
         or _has_physical_value_below(location, physical_values)
     )
     if not required and not active:
@@ -1034,7 +1138,7 @@ def _render_transparent(
         raise ValueError(
             "ART-DECOR template-context attributes have no XML owner"
         )
-    for attribute in node.get("attributes", []):
+    for attribute, qname in zip(node.get("attributes", []), tree.nodes[location].attribute_qnames):
         name = str(attribute.get("name") or "")
         value = attribute.get("value")
         if not name:
@@ -1044,9 +1148,6 @@ def _render_transparent(
                 f"required ART-DECOR context attribute @{name} has no value"
             )
         if value is not None and parent is not None:
-            qname = _qname(
-                name, str(attribute.get("namespace_uri") or "") or None,
-            )
             current = parent.get(qname)
             if current is not None and current != str(value):
                 raise ValueError(
@@ -1077,14 +1178,14 @@ def _render_transparent(
     repeats_here = maximum is None or (isinstance(maximum, int) and maximum > 1)
     occurrences = [occurrence]
     if repeats_here:
-        count = _repeat_count(node, location, occurrence, assignments, cda)
+        count = _repeat_count(node, location, occurrence, assignments, tree)
         occurrences = [occurrence + (index,) for index in range(count)]
     result: list[ET.Element] = []
     for current_occurrence in occurrences:
-        for index, child in _ordered_children(node):
+        for index, child in tree.nodes[location].ordered_children:
             result.extend(
                 _render_node(
-                    child, parent, assignments, target_defaults, active_locations, cda,
+                    child, parent, assignments, target_defaults, active_locations, tree,
                     location + (index,), null_flavor, problems, assertion_contexts,
                     current_occurrence, physical_values,
                 )
@@ -1098,7 +1199,7 @@ def _render_choice(
     assignments: Mapping[str, Any],
     target_defaults: Mapping[str, Any],
     active_locations: set[tuple[int, ...]],
-    cda: Mapping[str, Any],
+    tree: TreePlan,
     location: tuple[int, ...],
     null_flavor: str,
     problems: list[str],
@@ -1109,10 +1210,10 @@ def _render_choice(
     """Render only the selected alternatives of one ART-DECOR choice."""
     children = list(node.get("children", []))
     selected: list[int] = []
-    for index, child in enumerate(children):
+    for index in range(len(children)):
         child_location = location + (index,)
         if (
-            _subtree_has_assignment(child, assignments, occurrence)
+            _subtree_has_assignment(tree.nodes[child_location].subtree_targets, assignments, occurrence)
             or _has_physical_value_below(child_location, physical_values)
             or any(
                 candidate[:len(child_location)] == child_location
@@ -1154,12 +1255,14 @@ def _render_choice(
         # Once the group has selected an alternative, that particle occurs at
         # least once even when its own source multiplicity was omitted/zero.
         # The branch's maximum and repeated-value handling remain unchanged.
+        # Only min changes; the prepared metadata at its physical location
+        # remains valid and the shared compiled node is not mutated.
         if not _has_required_content(child):
             child = dict(child)
             child["min"] = 1
         result.extend(_render_node(
             child, parent, assignments, target_defaults,
-            active_locations, cda, location + (index,), null_flavor,
+            active_locations, tree, location + (index,), null_flavor,
             problems, assertion_contexts, occurrence, physical_values,
         ))
     return result
@@ -1171,7 +1274,7 @@ def _render_node(
     assignments: Mapping[str, Any],
     target_defaults: Mapping[str, Any],
     active_locations: set[tuple[int, ...]],
-    cda: Mapping[str, Any],
+    tree: TreePlan,
     location: tuple[int, ...],
     null_flavor: str,
     problems: list[str],
@@ -1184,13 +1287,13 @@ def _render_node(
     physical_values = physical_values or {}
     if node.get("kind") == "choice":
         return _render_choice(
-            node, parent, assignments, target_defaults, active_locations, cda,
+            node, parent, assignments, target_defaults, active_locations, tree,
             location, null_flavor, problems, assertion_contexts, occurrence,
             physical_values,
         )
     if node.get("kind") in {"include", "template", "datatype_choice"}:
         return _render_transparent(
-            node, parent, assignments, target_defaults, active_locations, cda, location,
+            node, parent, assignments, target_defaults, active_locations, tree, location,
             null_flavor, problems, assertion_contexts, occurrence,
             physical_values,
         )
@@ -1199,7 +1302,7 @@ def _render_node(
         return []
     required = _has_required_content(node)
     active = location in active_locations and (
-        _subtree_has_assignment(node, assignments, occurrence)
+        _subtree_has_assignment(tree.nodes[location].subtree_targets, assignments, occurrence)
         or _has_physical_value_below(location, physical_values)
     )
     if parent is not None and _has_direct_fallback_assignment(
@@ -1215,68 +1318,32 @@ def _render_node(
     maximum = node.get("max")
     repeats_here = maximum is None or (isinstance(maximum, int) and maximum > 1)
     if repeats_here:
-        count = _repeat_count(node, location, occurrence, assignments, cda)
+        count = _repeat_count(node, location, occurrence, assignments, tree)
         result: list[ET.Element] = []
         for index in range(count):
             result.extend(
                 _render_node_once(
-                    node, parent, assignments, target_defaults, active_locations, cda, location,
+                    node, parent, assignments, target_defaults, active_locations, tree, location,
                     null_flavor, problems, assertion_contexts, occurrence + (index,),
                     physical_values,
                 )
             )
         return result
     return _render_node_once(
-        node, parent, assignments, target_defaults, active_locations, cda, location,
+        node, parent, assignments, target_defaults, active_locations, tree, location,
         null_flavor, problems, assertion_contexts, occurrence,
         physical_values,
     )
 
 
 def _render_attributes(
-    element: ET.Element, node: Mapping[str, Any], cda: Mapping[str, Any],
+    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, cda: Mapping[str, Any],
     assignments: Mapping[str, Any], target_defaults: Mapping[str, Any],
     occurrence: tuple[int, ...], node_identity: str,
 ) -> None:
-    conditional_fixed_attributes = {
-        str(attr.get("name") or "")
-        for attr in node.get("attributes", [])
-        if attr.get("conditional_fixed")
-    }
-    attribute_namespaces = {
-        str(attr.get("name") or ""): str(attr.get("namespace_uri") or "")
-        for attr in node.get("attributes", [])
-    }
-    for key, value in node.get("fixed", {}).items():
-        if str(key) in conditional_fixed_attributes:
-            continue
-        if value is not None:
-            element.set(
-                _qname(
-                    str(key), attribute_namespaces.get(str(key)) or None,
-                ),
-                str(value),
-            )
-    node_representation: Mapping[str, Any] = next(
-        (
-            cda.get("targets", {}).get(str(name), {}).get("value_representation")
-            for name in node.get("targets", [])
-            if cda.get("targets", {}).get(str(name), {}).get(
-                "value_representation"
-            )
-        ),
-        {},
-    )
-    represented_attributes = {
-        str(name)
-        for name in (
-            list(node_representation.get("attributes", []))
-            + [node_representation.get("attribute")]
-            + [node_representation.get("scalar_attribute")]
-        )
-        if name
-    }
-    for attr in node.get("attributes", []):
+    for qname, fixed_value_text in prepared.fixed_attributes:
+        element.set(qname, fixed_value_text)
+    for attr, qname in zip(node.get("attributes", []), prepared.attribute_qnames):
         name = str(attr.get("name") or "")
         if not name:
             continue
@@ -1306,7 +1373,7 @@ def _render_attributes(
             # Composite representations write their own scalar/metadata
             # attributes after this loop.  Defer those checks until the
             # representation, fixed code, or compiled fallback has executed.
-            if name not in represented_attributes:
+            if name not in prepared.represented_attributes:
                 raise ValueError(
                     f"required CDA attribute @{name} on {node_identity} has no "
                     "fixed or assigned value"
@@ -1323,35 +1390,21 @@ def _render_attributes(
                 and "boolean" in representation.get("logical_types", [])
             ):
                 value = "true" if bool(value) else "false"
-            element.set(
-                _qname(
-                    name, str(attr.get("namespace_uri") or "") or None,
-                ),
-                str(value),
-            )
+            element.set(qname, str(value))
 
 
 
 def _complete_required_value(
-    element: ET.Element, node: Mapping[str, Any], cda: Mapping[str, Any], *,
+    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, cda: Mapping[str, Any], *,
     required: bool, assigned: Any, default: Any, child_count: int,
     null_flavor: str, node_identity: str, problems: list[str],
 ) -> None:
-    completion_target = next(
-        (
-            cda.get("targets", {}).get(str(name), {})
-            for name in node.get("targets", [])
-            if cda.get("targets", {}).get(str(name), {}).get(
-                "value_representation"
-            )
-        ),
-        None,
-    )
+    completion_target = prepared.representation_target
     if (
         required
         and assigned is None
         and default is None
-        and len(node.get("codes") or []) != 1
+        and prepared.fixed_code is None
         and child_count
         and completion_target is not None
         and completion_target.get("permits_null_flavor")
@@ -1417,30 +1470,19 @@ def _complete_required_value(
 def _render_node_once(
     node: Mapping[str, Any], parent: ET.Element | None, assignments: Mapping[str, Any],
     target_defaults: Mapping[str, Any],
-    active_locations: set[tuple[int, ...]], cda: Mapping[str, Any],
+    active_locations: set[tuple[int, ...]], tree: TreePlan,
     location: tuple[int, ...], null_flavor: str, problems: list[str],
     assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]],
     occurrence: tuple[int, ...],
     physical_values: Mapping[tuple[int, ...], tuple[Any, Mapping[str, Any]]],
 ) -> list[ET.Element]:
     required = _has_required_content(node)
-    source = node.get("origin", {})
-    node_identity = str(
-        source.get("path") or node.get("name") or "CDA element"
-    )
-    if source.get("template_id"):
-        node_identity += f" [{source.get('template_id')}@{source.get('template_effective_date') or 'dynamic'}]"
-
+    prepared = tree.nodes[location]
+    cda = tree.cda
+    node_identity = prepared.identity
     element = (
-        ET.Element(_qname(
-            str(node.get("name") or "element"),
-            str(node.get("namespace_uri") or "") or None,
-        ))
-        if parent is None
-        else ET.SubElement(parent, _qname(
-            str(node.get("name") or "element"),
-            str(node.get("namespace_uri") or "") or None,
-        ))
+        ET.Element(prepared.qname) if parent is None
+        else ET.SubElement(parent, prepared.qname)
     )
     if node.get("xsi_type"):
         element.set(f"{{{XSI}}}type", str(node["xsi_type"]))
@@ -1452,7 +1494,7 @@ def _render_node_once(
         ))
 
     _render_attributes(
-        element, node, cda, assignments, target_defaults, occurrence, node_identity,
+        element, node, prepared, cda, assignments, target_defaults, occurrence, node_identity,
     )
     if node.get("fixed_text") is not None:
         element.text = str(node.get("fixed_text"))
@@ -1491,33 +1533,10 @@ def _render_node_once(
             element, assigned, target, node, problems,
             cda.get("terminology_constraints", {}),
         )
-    elif len(node.get("codes") or []) == 1:
-        codes = node.get("codes") or []
-        target = next(
-            (
-                cda.get("targets", {}).get(str(name), {})
-                for name in node.get("targets", [])
-                if cda.get("targets", {}).get(str(name), {}).get("value_representation")
-            ),
-            {},
-        )
+    elif prepared.fixed_code is not None:
         _write_value(
-            element,
-            {
-                "code": codes[0].get("code"),
-                **(
-                    {"codeSystem": codes[0].get("code_system")}
-                    if codes[0].get("code_system") else {}
-                ),
-                **(
-                    {"displayName": codes[0].get("display_name")}
-                    if codes[0].get("display_name") else {}
-                ),
-            },
-            target,
-            node,
-            problems,
-            cda.get("terminology_constraints", {}),
+            element, prepared.fixed_code, prepared.representation_target or {}, node,
+            problems, cda.get("terminology_constraints", {}),
         )
     elif default is not None:
         default_name = next(
@@ -1529,13 +1548,11 @@ def _render_node_once(
             node, problems,
             cda.get("terminology_constraints", {}),
         )
-    for attr in node.get("attributes", []):
+    for attr, qname in zip(node.get("attributes", []), prepared.attribute_qnames):
         name = str(attr.get("name") or "")
         if (
             name and attr.get("optional") is False
-            and _qname(
-                name, str(attr.get("namespace_uri") or "") or None,
-            ) not in element.attrib
+            and qname not in element.attrib
         ):
             raise ValueError(
                 f"required CDA attribute @{name} on {node_identity} has no "
@@ -1543,17 +1560,17 @@ def _render_node_once(
             )
 
     child_count = 0
-    for index, child in _ordered_children(node):
+    for index, child in tree.nodes[location].ordered_children:
         child_count += len(
             _render_node(
-                child, element, assignments, target_defaults, active_locations, cda,
+                child, element, assignments, target_defaults, active_locations, tree,
                 location + (index,), null_flavor, problems, assertion_contexts,
                 occurrence, physical_values,
             )
         )
 
     _complete_required_value(
-        element, node, cda, required=required, assigned=assigned, default=default,
+        element, node, prepared, cda, required=required, assigned=assigned, default=default,
         child_count=child_count, null_flavor=null_flavor,
         node_identity=node_identity, problems=problems,
     )
@@ -1562,33 +1579,16 @@ def _render_node_once(
 
 def _inject_document_replacement(
     root: ET.Element,
-    document: list[Mapping[str, Any]],
+    tree: TreePlan,
     previous: Mapping[str, Any],
     current_set_id: Mapping[str, Any],
     document_version: int,
 ) -> None:
     """Render CDA RPLC lineage through the compiled, owner-admitted slot."""
-    if len(document) != 1:
+    if len(tree.cda.get("document", [])) != 1:
         raise ValueError("compiled CDA model has no unique document root")
-    def root_particles(node: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-        result: list[Mapping[str, Any]] = []
-        for _, child in _ordered_children(node):
-            if child.get("kind") in {"include", "template", "datatype_choice", "choice"}:
-                result.extend(root_particles(child))
-            else:
-                result.append(child)
-        return result
-
-    children = root_particles(document[0])
-    slots = [
-        node for node in children
-        if (
-            node.get("content_role") == "document_replacement"
-            or str(node.get("name") or "").split(":", 1)[-1].split("[", 1)[0]
-            == "relatedDocument"
-        )
-    ]
-    if len(slots) != 1 or slots[0].get("max") == 0:
+    following_names = tree.replacement_following_names
+    if following_names is None:
         raise ValueError(
             "compiled CDA model does not admit one relatedDocument replacement slot"
         )
@@ -1627,15 +1627,8 @@ def _inject_document_replacement(
     ET.SubElement(parent, tag("versionNumber"), {
         "value": str(previous["version"]),
     })
-    def local_name(value: str) -> str:
-        return value.rsplit("}", 1)[-1].split(":", 1)[-1].split("[", 1)[0]
-
-    following_names = {
-        local_name(str(node.get("name") or ""))
-        for node in children[children.index(slots[0]) + 1:]
-    }
     insertion = next(
-        (index for index, child in enumerate(root) if local_name(child.tag) in following_names),
+        (index for index, child in enumerate(root) if _local_name(child.tag) in following_names),
         len(root),
     )
     root.insert(insertion, related)
@@ -1651,11 +1644,13 @@ def emit(
     document_version: int = 1,
     previous_document: Mapping[str, Any] | None = None,
     binding_plan: BindingPlan | None = None,
+    tree_plan: TreePlan | None = None,
 ) -> tuple[bytes, list[str]]:
     targets = cda.get("targets", {})
     plan = binding_plan if binding_plan is not None else compile_bindings(model, cda, mapping)
     assignments, problems = execute_bindings(record, plan, site)
     target_defaults = plan.target_defaults
+    tree = tree_plan if tree_plan is not None else compile_tree(cda)
     explicit_assignment_names = set(assignments)
 
     generation_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1679,15 +1674,10 @@ def emit(
             organization.get("name") if isinstance(organization, Mapping) else None
         ),
     }
-    for name, target in targets.items():
-        role = str(target.get("system_value") or "")
+    for name, role in tree.system_targets:
         value = system_values.get(role)
-        if (
-            value is not None
-            and target.get("writable")
-            and len(target.get("locations", [])) == 1
-        ):
-            assignments.setdefault(str(name), value)
+        if value is not None:
+            assignments.setdefault(name, value)
 
     variables = {"key": record.get("key"), "document_version": document_version}
 
@@ -1719,13 +1709,9 @@ def emit(
     identifier_root = str(
         site.get("identifiers", {}).get("document_root") or ""
     )
-    for name, target in targets.items():
-        if (
-            target.get("system_value") == "generated_identifier"
-            and target.get("writable")
-            and len(target.get("locations", [])) == 1
-        ):
-            assignments.setdefault(str(name), {
+    for name, role in tree.system_targets:
+        if role == "generated_identifier":
+            assignments.setdefault(name, {
                 "__generated_identifier__": True,
                 "root": identifier_root,
                 "record_key": record.get("key"),
@@ -1733,35 +1719,13 @@ def emit(
             })
 
     document = cda.get("document", [])
-    if not document:
-        raise ValueError("compiled CDA model contains no document element")
-    _register_compiled_namespaces(list(document))
-
-    physical_values: dict[
-        tuple[int, ...], tuple[Any, Mapping[str, Any]]
-    ] = {}
-
-    def collect_physical_values(
-        nodes: list[Mapping[str, Any]], location: tuple[int, ...] = (),
-    ) -> None:
-        for index, node in enumerate(nodes):
-            here = location + (index,)
-            role = str(node.get("system_value") or "")
-            value = system_values.get(role)
-            if node.get("kind") == "element" and role and value is not None:
-                representation_target: Mapping[str, Any] = next(
-                    (
-                        targets.get(str(name), {})
-                        for name in node.get("targets", [])
-                        if targets.get(str(name), {}).get("value_representation")
-                    ),
-                    {},
-                )
-                physical_values[here] = (value, representation_target)
-            collect_physical_values(list(node.get("children", [])), here)
-
-    collect_physical_values(list(document))
-    _complete_value_companions(list(document), targets, assignments)
+    _register_compiled_namespaces(tree.namespaces)
+    physical_values = {
+        location: (system_values[role], target)
+        for location, role, target in tree.physical_roles
+        if system_values.get(role) is not None
+    }
+    _complete_value_companions(tree, assignments)
     _complete_content_roles(
         list(document), targets, assignments, explicit_assignment_names,
         record, model, cda, mapping, site,
@@ -1788,19 +1752,19 @@ def emit(
                 for problem in datatype_problems
             )
         )
-    active_locations = _active_target_locations(cda, assignments)
+    active_locations = _active_target_locations(tree, assignments)
     for location in physical_values:
         active_locations.update(
             location[:depth] for depth in range(1, len(location) + 1)
         )
-    _activate_fallback_elements(cda, assignments, active_locations)
+    _activate_fallback_elements(tree, assignments, active_locations)
     null_flavor = plan.required_null_flavor
     roots: list[ET.Element] = []
     assertion_contexts: list[tuple[ET.Element, list[Mapping[str, Any]], Mapping[str, str]]] = []
     for index, node in enumerate(document):
         roots.extend(
             _render_node(
-                node, None, assignments, target_defaults, active_locations, cda, (index,),
+                node, None, assignments, target_defaults, active_locations, tree, (index,),
                 null_flavor, problems, assertion_contexts, (), physical_values,
             )
         )
@@ -1811,7 +1775,7 @@ def emit(
         if not isinstance(current_set_id, Mapping):
             raise ValueError("current CDA setId is incomplete")
         _inject_document_replacement(
-            roots[0], list(document), previous_document,
+            roots[0], tree, previous_document,
             current_set_id, document_version,
         )
     assertion_errors, assertion_warnings = validate_contexts(roots[0], assertion_contexts)
