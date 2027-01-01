@@ -37,6 +37,7 @@ see [Set up tests for each workflow](user/testing.md).
 | What is the project trying to do, and who owns each artifact?                     | [`../Project-decor2hl7.md`](../Project-decor2hl7.md)                                   |
 | How is the code divided and how does data move through it?                        | [`architecture.md`](architecture.md)                                                   |
 | Which ART-DECOR constructs are authoritative?                                     | [`topics/art-decor-authority.md`](topics/art-decor-authority.md)                       |
+| What are the canonical handoff contracts for the stage rewrite?                   | [`topics/handoff-contracts.md`](topics/handoff-contracts.md)                           |
 | How are artifacts identified, fetched, cached, and admitted to a build?           | [`topics/retrieval-and-artifacts.md`](topics/retrieval-and-artifacts.md)               |
 | How are dataset concepts, terminology, and quantities compiled?                   | [`topics/dataset-and-terminology.md`](topics/dataset-and-terminology.md)               |
 | How are CDA constraints, datatypes, assertions, and validators compiled?          | [`topics/cda-compilation-and-validation.md`](topics/cda-compilation-and-validation.md) |

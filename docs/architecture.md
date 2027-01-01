@@ -33,6 +33,10 @@ The rules governing each boundary are documented by topic in
 [`index.md`](index.md). This page records component ownership and data flow,
 not a second copy of those semantic rules.
 
+The canonical handoff contract for the stage rewrite is described in
+[handoff contracts](topics/handoff-contracts.md). Its compiler and contract
+tests are independent of the currently operational publication and readers.
+
 ## Package structure
 
 ```text
@@ -73,6 +77,7 @@ src/decor2hl7/
 │   ├── pending.py            checked pending document metadata
 │   ├── state.py              SQLite lineage, runs and locking
 │   └── transport.py          bounded delivery adapters
+├── lib/                     canonical handoff shape and reference checks
 ├── cda/                     shared CDA plan types, navigation and value contracts
 ├── contracts.py              checked artifact and normalized record shapes
 ├── artifact_config.py        shared mapping and site path resolution

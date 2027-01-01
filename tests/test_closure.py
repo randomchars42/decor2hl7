@@ -86,6 +86,111 @@ class ReferenceClosureTests(unittest.TestCase):
                 "local companion workspace has a different selected release/transaction"
             )
 
+    def test_canonical_handoff_preserves_reviewed_execution_rules(self) -> None:
+        from decor2hl7.cda.plans import PreparedTemplate
+        from decor2hl7.lib.handoff import dataset_index
+        from decor2hl7.specification.bindings import compile_bindings, site_requirement_targets
+        from decor2hl7.specification.bundle import admit_mapping
+        from decor2hl7.specification.execution_projection import project_template
+        from decor2hl7.specification.handoff import compile_handoff
+        from decor2hl7.specification.narrative import compile_narratives
+        from decor2hl7.specification.tree import compile_tree
+
+        selection = self._load(self.workspace / "decor2hl7.json")
+        release, transaction = selection["release"], selection["transaction"]
+        model = self._load(self.model_dir / "model.json")
+        cda = self._load(self.model_dir / "cda.json")
+        mapping_path = self.workspace / "mapping" / release["key"] / transaction["key"] / "cda-mapping.json"
+        mapping = self._load(mapping_path)
+        admit_mapping(mapping_path, release, transaction, model, cda)
+        definition, template = compile_handoff(release, transaction, model, cda, mapping)
+        dataset, repeats = dataset_index(definition)
+        self.assertEqual(set(dataset), set(model["fields"]) | set(model["groups"]))
+        for name, field in model["fields"].items():
+            self.assertEqual(dataset[name]["occurs"], [field["min"], field["max"]])
+            self.assertEqual(repeats[name], tuple(field.get("repeat_chain", [])))
+            self.assertEqual(dataset[name]["type"], field["type"])
+
+        requirements = {name: channel for channel in ("values", "fallback_if_active")
+                        for name in site_requirement_targets(cda, mapping, channels={channel})}
+        self.assertEqual(set(definition["site_values"]), set(requirements))
+        projected = project_template(PreparedTemplate(
+            compile_bindings(model, cda, mapping), compile_tree(cda),
+            compile_narratives(model, cda, mapping),
+        ), requirements)
+
+        def expression(key: str) -> tuple[str, Any]:
+            row = template["expressions"][key]
+            return row["field"], row.get("transform") or {"type": "identity"}
+
+        self.assertEqual(
+            [(rule["slot"], *expression(rule["expression"]), rule["mode"], rule.get("guard", ""))
+             for rule in template["assignments"]],
+            [(rule.name, field.path, rule.transform or {"type": "identity"}, rule.mode or "assign", rule.active_if)
+             for field in projected.bindings.fields for rule in field.rules],
+        )
+        structures = {rule["id"]: rule for rule in template["structures"]}
+        self.assertEqual({rule["type"] for rule in structures.values()},
+                         {"for_each", "coalesce", "concatenate", "compose_coded", "repeat_by_discriminator"})
+        for structure in projected.bindings.structures:
+            entry = structures[structure.rule_id]
+            self.assertEqual(entry["slot"], structure.target_name)
+            self.assertEqual(entry["type"], structure.kind)
+            if structure.kind == "repeat_by_discriminator":
+                self.assertEqual(entry["depth"], structure.repeat_depth)
+                self.assertEqual([branch["constants"] for branch in entry["branches"]], list(structure.branch_constants))
+                sources = [branch["expression"] for branch in entry["branches"]]
+            else:
+                sources = entry["sources"]
+                self.assertEqual(entry["options"], structure.rule)
+            self.assertEqual([expression(key) for key in sources],
+                             [(source.path, source.transform or {"type": "identity"}) for source in structure.sources])
+
+        nodes: dict[str, Any] = {}
+        placements: dict[str, list[str]] = {}
+
+        def visit(node: dict[str, Any]) -> None:
+            nodes[node["id"]] = node
+            for name in node.get("slots", []):
+                placements.setdefault(name, []).append(node["id"])
+            for child in node.get("attributes", []) + node.get("children", []):
+                visit(child)
+
+        def location(parts: tuple[int, ...]) -> str:
+            return ".".join(map(str, parts))
+
+        visit(template["document"])
+        self.assertEqual(set(template["slots"]), set(projected.bindings.targets))
+        self.assertEqual(set(placements), set(projected.tree.target_locations))
+        for name, locations in projected.tree.target_locations.items():
+            expected = {location(parts) for parts in locations}
+            # Projection discards unused optional expansions. Old shared
+            # representation-only slots may still list their former locations.
+            if expected - nodes.keys():
+                self.assertFalse(projected.bindings.targets[name].get("writable"))
+            self.assertEqual(set(placements[name]), expected & nodes.keys())
+        for parts, node in projected.tree.nodes.items():
+            actual = nodes[location(parts)]
+            self.assertEqual([child["id"] for child in actual.get("children", [])],
+                             [location((*parts, index)) for index, _ in node.ordered_children])
+            self.assertEqual(actual.get("qname", actual["name"]), node.qname)
+            self.assertEqual(actual.get("fixed_attributes", {}), dict(node.fixed_attributes))
+            self.assertEqual(actual.get("fixed_code"), node.fixed_code)
+        self.assertEqual(template["defaults"], projected.bindings.target_defaults)
+        self.assertEqual(template["null_flavor"], projected.bindings.required_null_flavor)
+        self.assertEqual(
+            [(expression(source["expression"]), source["section"], source["target_name"], source["label"], source["coalesce"])
+             for source in template["narratives"]["sources"]],
+            [((source.source, source.transform or {"type": "identity"}),
+              projected.narratives.sections[source.section_id].narrative_target,
+              source.target_name, source.label, source.coalesce)
+             for source in projected.narratives.sources],
+        )
+        for name, (policy, coalesce_sources) in projected.narratives.coalesces.items():
+            self.assertEqual(structures[name]["options"].get("policy", "equal_or_error"), policy)
+            self.assertEqual([expression(key) for key in structures[name]["sources"]],
+                             [(source.path, source.transform or {"type": "identity"}) for source in coalesce_sources])
+
     def test_native_sqlite_runs_reference_cases_and_replacement_lineage(self) -> None:
         from decor2hl7.runtime.cli import main
         from decor2hl7.runtime import state
