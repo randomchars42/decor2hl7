@@ -827,7 +827,7 @@ def _cda_coverage_tree(
                     )
                     if not selected_paths and not suggested_paths and channel:
                         consequence = (
-                            f" ← site configuration via cda.{channel}; {_msg('markdown.no_dataset_counterpart')}"
+                            f" ← site configuration via site.values ({channel}); {_msg('markdown.no_dataset_counterpart')}"
                         )
                 leaf = _leaf(row["target"].get("path") or row["target"].get("element_name"))
                 lines.append(
@@ -997,7 +997,7 @@ def _extended_cda_coverage_tree(
                     if requirement_rows:
                         channel = str(requirement_rows[0][1].get("channel") or "")
                         if not selected_rows and not suggested_paths and channel:
-                            consequence = f" ← site configuration via cda.{channel}; {_msg('markdown.no_dataset_counterpart')}"
+                            consequence = f" ← site configuration via site.values ({channel}); {_msg('markdown.no_dataset_counterpart')}"
                 leaf = _leaf(row["target"].get("path") or row["target"].get("element_name"))
                 lines.append(
                     f"{status:<3}{area_stem}{entity_stem[len(area_stem):]}{branch} "
@@ -1064,7 +1064,7 @@ def _extended_cda_coverage_tree(
                     channel = str(requirement.get("channel") or "")
                     reason = _plain(requirement.get("reason"))
                     lines.append(
-                        f"   {leaf_stem}R: site-owned {{{logical}}} via cda.{channel}"
+                        f"   {leaf_stem}R: site-owned {{{logical}}} via site.values ({channel})"
                         + (f"; {reason}" if reason else "")
                     )
     return lines + ["```"], no_source
@@ -2398,7 +2398,7 @@ def _structural_and_completion_lines(
                 if isinstance(rule, Mapping) else "Invalid declaration."
             )
             lines.append(
-                f"| `{{{name}}}` | `site.cda.{channel}` | "
+                f"| `{{{name}}}` | `site.values` ({channel}) | "
                 f"{reason or 'A site value is required.'} |"
             )
         lines.append("")

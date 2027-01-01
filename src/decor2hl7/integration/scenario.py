@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from ..lib.io import load_json
-from ..lib.csv import read_csv_table
+from ..runtime.csv import read_csv_table
 from ..i18n import message as _msg
 from ..specification.scenario import case_filename_key
 
@@ -319,13 +319,9 @@ def _scenario_policy(
     site_cfg = manifest.get("site", {})
     if not isinstance(site_cfg, Mapping):
         raise ValueError("scenario site must be an object")
-    scenario_cda = site_cfg.get("cda", {})
+    scenario_cda = site_cfg.get("values", {})
     if not isinstance(scenario_cda, Mapping):
-        raise ValueError("scenario site.cda must be an object")
-    for key in ("values", "fallback_if_active"):
-        scenario_values = scenario_cda.get(key, {})
-        if not isinstance(scenario_values, Mapping):
-            raise ValueError(f"scenario site.cda.{key} must be an object")
+        raise ValueError("scenario site.values must be an object")
 
     code_cfg = manifest.get("codes", {})
     if not isinstance(code_cfg, Mapping):
@@ -467,10 +463,19 @@ def read_scenario(
             "null_values", "unit_aliases",
         ) if key in input_cfg
     }
+    sources = {}
+    for source in admitted:
+        spec = dict(source.specification)
+        spec["path"] = spec.pop("file")
+        if "occurrence_keys" in spec:
+            spec["occurrences"] = spec.pop("occurrence_keys")
+        if "join_column" in spec:
+            spec["record_key"] = spec.pop("join_column")
+        sources[source.name] = spec
     input_config.update({
-        "join_column": join_column,
+        "record_key": join_column,
         "case_source": case_source,
-        "sources": {source.name: source.specification for source in admitted},
+        "sources": sources,
     })
     metadata = {
         "name": str(manifest.get("name") or scenario_dir.name),
@@ -496,6 +501,5 @@ def prepare_scenario_input(
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
     site["input"].update(plan.input_config)
-    for key in ("values", "fallback_if_active"):
-        site["cda"][key] = dict(plan.cda_config.get(key, {}))
+    site["values"] = plan.cda_config
     return plan

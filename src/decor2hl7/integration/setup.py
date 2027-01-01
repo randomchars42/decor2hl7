@@ -11,7 +11,7 @@ from typing import Any
 from ..specification.bundle import admit_mapping
 from ..specification.compile.artifacts import compiler_inputs
 from ..specification.cda_contracts import cda_model
-from ..lib.contracts import dataset_model
+from ..specification.dataset_contract import dataset_model
 from ..specification.contracts import target_mapping
 from ..lib.io import json_digest, sha256_file
 from ..i18n import message as _msg
@@ -23,9 +23,8 @@ from .sqlite import create_source
 from ..specification.mapping.fixtures import _stage_cli
 from .fixtures import setup_input_fixture
 from ..lib.io import load_json, write_json
-from ..lib.paths import (
+from ..specification.workspace import (
     load_settings,
-    release_site_dir,
     selected_release,
     selected_transaction,
     transaction_site_dir,
@@ -90,29 +89,25 @@ def setup_integration_test(
         database.parent.mkdir()
         (bundle / "source.sqlite").rename(database)
         site = load_json(bundle / "site.json")
-        site_dir = release_site_dir(workspace, release)
-        site["source"]["database"] = os.path.relpath(database, site_dir)
-        # This window is only for fixed synthetic input. Instructions also use
-        # an explicit lower bound so runs remain repeatable as time advances.
-        site["source"]["window_days"] = 36500
-        site["transport"] = {"adapter": "spool", "directory": "spool"}
+        connections: dict[str, Any] = {"source": {"database": os.path.relpath(database, workspace)},
+                       "input_directory": "../fixture/input", "transport": {"directory": "spool"}}
+        site["input"]["extraction"]["window_days"] = 36500
         if receiver_url is not None:
-            site["transport"] = {
-                "adapter": "http-post", "url": receiver_url, "timeout": 120,
-                "headers": {"Content-Type": "text/xml; charset=utf-8", "Accept": "text/xml"},
-            }
-        from ..lib.transport_config import configuration_error
-        if error := configuration_error(site):
+            site["transport"] = {"adapter": "http-post", "timeout": 120}
+            connections["transport"] = {"url": receiver_url,
+                                        "headers": {"Content-Type": "text/xml; charset=utf-8", "Accept": "text/xml"}}
+        from ..runtime.transport_config import configuration_error
+        if error := configuration_error({"transport": {**site["transport"], **connections["transport"]}}):
             raise ValueError(error)
-        (bundle / "site.json").unlink()
-        write_json(site_dir / "site.json", site)
+        write_json(bundle / "site.json", site)
+        (bundle / "connections.json").unlink()
+        write_json(workspace / "connections.json", connections)
         errors = verify_manifest(spec_dir)
         if errors:
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
         compiler_inputs(spec_dir, transaction_spec_dir(root, release, transaction))
 
         settings = load_settings(root)
-        settings["input"] = {"directory": "../fixture/input"}
         write_json(workspace / "decor2hl7.json", settings)
         shutil.copytree(spec_dir, release_spec_dir(workspace, release))
         target_model = transaction_model_dir(workspace, release, transaction)

@@ -105,9 +105,9 @@ class AuthoredScenarioTests(unittest.TestCase):
                 "version": 1, "release": "test", "transaction": transaction,
                 "input": {"case_source": "cases", "sources": {"cases": {"file": "cases.csv"}}},
                 "expected": {"cases": ["different-case"]},
-                "site": {"cda": {"values": {"changed": "value"}}},
+                "site": {"values": {'changed': 'value'}},
             }))
-            site: dict[str, Any] = {"input": {}, "cda": {"values": {"original": "value"}}}
+            site: dict[str, Any] = {"input": {}, "values": {'original': 'value'}}
             original = json.dumps(site, sort_keys=True)
             destination = root / "prepared"
             with self.assertRaisesRegex(ValueError, "expected.cases"):
@@ -154,7 +154,7 @@ class AuthoredScenarioTests(unittest.TestCase):
                         model["fields"][header]["repeat_chain"] = chain
         site: dict[str, Any] = {
             "input": {},
-            "cda": {"values": {}, "fallback_if_active": {}},
+            "values": {},
         }
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,11 +163,7 @@ class AuthoredScenarioTests(unittest.TestCase):
             )
 
         self.assertEqual(
-            site["cda"]["values"], manifest["site"]["cda"]["values"]
-        )
-        self.assertEqual(
-            site["cda"]["fallback_if_active"],
-            manifest["site"]["cda"]["fallback_if_active"],
+            site["values"], manifest["site"]["values"]
         )
         self.assertEqual(prepared.metadata["codes"], manifest["codes"])
 

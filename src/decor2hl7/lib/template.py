@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Mapping
+from dataclasses import dataclass, field
+from typing import Any, Mapping, Sequence
 from .tree import Location
 from enum import Enum
 
@@ -60,6 +60,7 @@ class BindingPlan:
     targets: Mapping[str, Any]
     target_defaults: Mapping[str, Any]
     required_null_flavor: str
+    site_requirements: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -80,9 +81,11 @@ class PreparedNode:
 
 @dataclass(frozen=True)
 class TreePlan:
-    """Prepared indexes over the read-only CDA model, without record data."""
+    """Execution particles and their indexes, without owner-model metadata."""
 
-    cda: Mapping[str, Any]
+    document: Sequence[Mapping[str, Any]]
+    targets: Mapping[str, Any]
+    domains: Mapping[str, Any]
     nodes: Mapping[Location, PreparedNode]
     target_locations: Mapping[str, tuple[Location, ...]]
     repeat_sources: Mapping[Location, tuple[tuple[str, int | None], ...]]

@@ -57,7 +57,7 @@ src/decor2hl7/
 │   ├── tree.py, narrative.py physical tree and section-narrative preparation
 │   ├── template.py           portable template compilation and serialization
 │   ├── contracts.py, bundle.py reviewed mapping and lock admission
-│   ├── cda_contracts.py      compiled CDA model, owned by specification
+│   ├── cda_contracts.py, dataset_contract.py specification model contracts
 │   ├── handoff.py            canonical execution and input-definition compiler
 │   ├── mapping/              proposal, audit, portable mapping and fixture commands
 │   └── scenarios/            exactly versioned authored fixture inputs
@@ -65,7 +65,6 @@ src/decor2hl7/
 │   ├── cli.py                decor2hl7-site
 │   ├── configuration.py      admission of portable files and reviewed site inputs
 │   ├── commands.py           site initialization and input checks
-│   ├── validation.py         authored input, source and deployment-policy checks
 │   └── deployment.py         package portable files and site policy
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
@@ -74,20 +73,20 @@ src/decor2hl7/
 │   ├── bindings.py           execute prepared assignments
 │   ├── render.py, narrative.py execute XML construction and presentation
 │   ├── preflight.py          execution product and configured source checks
-│   ├── source.py             bounded ODBC/SQLite extraction and snapshot publication
-│   ├── input.py, normalize.py CSV ingestion and mapped source normalization
+│   ├── source.py, source_config.py bounded ODBC/SQLite extraction and connections
+│   ├── input.py, csv.py, normalize.py CSV ingestion and mapped source normalization
 │   ├── execution.py          run orchestration and delivery recovery
 │   ├── pending.py            checked pending document metadata
 │   ├── state.py              SQLite lineage, runs and locking
-│   └── transport.py          bounded delivery adapters
+│   └── transport.py, transport_config.py bounded delivery adapters
 ├── lib/                     data-only shared primitives
-│   ├── contracts.py          dataset, input and normalized-record shapes
-│   ├── handoff.py, template.py stage handoff admission and ephemeral execution indexes
+│   ├── json_types.py         shared JSON shape primitives
+│   ├── handoff.py, site_config.py input and site handoff admission
+│   ├── execution_template.py, template.py execution contract and in-memory types
 │   ├── records.py, occurrences.py normalized record and occurrence access
 │   ├── domain.py, input_values.py, transforms.py, value_format.py value operations
-│   ├── mapping.py, tree.py   mapping locators and physical tree navigation
-│   ├── io.py, paths.py, csv.py artifact and file primitives
-│   ├── source_config.py, transport_config.py static adapter contracts
+│   ├── tree.py               physical tree navigation
+│   ├── io.py, paths.py        artifact and file primitives
 │   └── values.py, terminology.py, xmlnames.py, site_values.py shared value primitives
 ├── integration/             standalone synthetic integration workspace setup
 └── i18n.py, locales/         packaged English and German message catalogs
@@ -119,7 +118,7 @@ Artifact-producing commands own their output paths:
 | `build` | `model.json`, `cda.json`, diagnostics, mapping audit, proposal, and `cda-mapping.proposed.md` |
 | `init-cda-mapping` | reviewed mapping bundle and lock |
 | `compile-template` | portable execution constraints and prepared template |
-| `compile-deployment` | unchanged portable files plus site policy, mappings and SQL in a new directory |
+| `compile-deployment` | unchanged portable files plus site.json and SQL in a new directory |
 | `setup-test` | isolated generated or authored fixture |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
 
@@ -181,7 +180,7 @@ ODBC or SQLite source (optional)
   -> source.extract -> atomically published INPUT/
 
 INPUT/
-  -> data.ingest
+  -> runtime.input.ingest
   -> target-neutral normalized records
   -> state fingerprints relevant semantics and selects the next version
   -> bindings execute the restored binding plan
@@ -206,9 +205,10 @@ CLI argument objects stop at the command handlers; runtime entry points take exp
 dates and execution options. One admitted deployment is reused by rendering,
 recovery and delivery within the run.
 
-`lib/contracts.py` defines shared serialized dataset fields/groups, input
-mappings, site configuration and normalized occurrences. CDA nodes/targets
-are checked by `specification/cda_contracts.py`. Reviewed target mapping and mapping-audit decisions and summaries
+`lib/handoff.py`, `lib/site_config.py`, `lib/execution_template.py` and
+`lib/records.py` describe the actual exchanged data. Full dataset and CDA
+models are checked by `specification/dataset_contract.py` and
+`specification/cda_contracts.py`. Reviewed target mapping and mapping-audit decisions and summaries
 are owned by `specification/contracts.py`. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic

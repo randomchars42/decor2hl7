@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TypeGuard, TypedDict
 from ..i18n import message
-from ..lib.contracts import (
+from ..lib.json_types import (
     JsonObject, JsonValue, _shape, _array, _dictionary, _string, _nullable,
     _integer, _boolean, _json_object, is_json,
 )

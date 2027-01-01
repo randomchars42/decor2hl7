@@ -8,19 +8,10 @@ from typing import Any, Mapping
 
 from ..lib.template import PreparedTemplate
 from .template import read_template
-from ..lib.contracts import (
-    CodeMapping,
-    DatasetModel,
-    InputMapping,
-    SiteConfig,
-    code_mapping,
-    input_mapping,
-    site_config,
-)
 from ..lib.io import json_digest
 from ..i18n import message as _msg
-from ..lib.handoff import input_model, read_input_definition, TEMPLATE
-from ..lib.source_config import query_path
+from ..lib.handoff import input_index, read_input_definition, TEMPLATE
+from ..lib.site_config import check_site_shape
 from ..lib.io import load_json
 
 
@@ -28,10 +19,8 @@ from ..lib.io import load_json
 class Deployment:
     release: Mapping[str, Any]
     transaction: Mapping[str, Any]
-    model: DatasetModel
-    csv_mapping: InputMapping
-    codes_mapping: CodeMapping
-    site: SiteConfig
+    model: dict[str, Any]
+    site: dict[str, Any]
     template: PreparedTemplate
     execution_digest: str
 
@@ -39,30 +28,22 @@ class Deployment:
 def load_deployment(directory: Path) -> Deployment:
     """Load execution products directly, without recompilation or an inventory."""
     definition = read_input_definition(directory)
-    model = input_model(definition)
-    csv_mapping = input_mapping(load_json(directory / "csv-mapping.json"))
-    codes_mapping = code_mapping(load_json(directory / "codes-mapping.json"))
-    site = site_config(load_json(directory / "site.json"))
-    source = site.get("source") or {}
-    if source.get("adapter") in ("odbc", "sqlite"):
-        queries = source.get("queries")
-        if not isinstance(queries, dict):
-            raise ValueError(_msg("ui.deployment_queries_invalid"))
+    model = input_index(definition)
+    site = load_json(directory / "site.json")
+    check_site_shape(site, definition, model["fields"])
+    if site["input"]["adapter"] != "csv":
         sql_dir = directory.resolve() / "sql"
-        for name, configured in queries.items():
-            if not isinstance(configured, str) or not configured.startswith("sql/"):
-                raise ValueError(_msg("ui.deployment_queries_invalid"))
-            path = query_path(directory, name, configured)
+        for source in site["input"]["sources"].values():
+            path = (directory / source["path"]).resolve()
             if not path.is_relative_to(sql_dir):
                 raise ValueError(_msg("ui.deployment_queries_invalid"))
             if not path.is_file():
                 raise ValueError(_msg("ui.deployment_query_missing", path=path))
     template_data = load_json(directory / TEMPLATE)
-    template = read_template(definition, template_data)
+    template = read_template(definition, template_data, model)
     # Used only for document change detection, not for admitting or verifying
     # a deployment. Fingerprint the actual data loaded for execution.
     execution_digest = json_digest({"input_definition": definition, "template": template_data})
     return Deployment(
-        definition["specification"]["release"], definition["specification"]["transaction"], model, csv_mapping,
-        codes_mapping, site, template, execution_digest,
+        definition["specification"]["release"], definition["specification"]["transaction"], model, site, template, execution_digest,
     )

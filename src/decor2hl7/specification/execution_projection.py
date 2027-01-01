@@ -18,9 +18,8 @@ def _select(value: Mapping[str, Any], keys: str) -> dict[str, Any]:
     return {key: value[key] for key in keys.split() if key in value}
 
 
-def placeholder_constraints(cda: Mapping[str, Any]) -> dict[str, Any]:
+def placeholder_constraints(targets: Mapping[str, Any], domains: Mapping[str, Any]) -> dict[str, Any]:
     """Physical value slots (including site-fillable slots) and coding domains."""
-    targets = cda.get("targets", {})
     terminology_keys = {
         key for target in targets.values()
         for key in target.get("required_binding_constraints", [])
@@ -37,7 +36,7 @@ def placeholder_constraints(cda: Mapping[str, Any]) -> dict[str, Any]:
         },
         "terminology_constraints": {
             key: _select(binding, "resolved members")
-            for key, binding in cda.get("terminology_constraints", {}).items()
+            for key, binding in domains.items()
             if key in terminology_keys
         },
     }
@@ -188,7 +187,7 @@ def project_template(
 
     document = [
         particle(node, (index,), forced=True)
-        for index, node in enumerate(tree.cda["document"])
+        for index, node in enumerate(tree.document)
     ]
     for _, _, target in tree.physical_roles:
         if target:
@@ -197,7 +196,7 @@ def project_template(
     projected_targets = {name: target for name, target in targets.items() if name in retained}
     binding = replace(binding, targets=projected_targets)
     tree = replace(
-        tree, cda={**tree.cda, "document": document, "targets": projected_targets},
+        tree, document=document, targets=projected_targets,
         nodes=nodes,
         target_locations={name: locations for name, locations in tree.target_locations.items() if name in retained},
         repeat_sources={

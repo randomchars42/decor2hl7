@@ -294,7 +294,7 @@ class MappingReportTests(unittest.TestCase):
         )
         self.assertIn(
             "○◆         └── text {Referral.unused} ← site configuration via "
-            "cda.values; no dataset counterpart",
+            "site.values (values); no dataset counterpart",
             site_owned_trees,
         )
         self.assertIn("◆ **Site-owned requirement**", site_owned_trees)
@@ -683,15 +683,15 @@ class MappingReportTests(unittest.TestCase):
             {"fields": {}}, compiled, delegated,
         )
         self.assertIn("## Required site configuration", accepted)
-        self.assertIn("`site.cda.values`", accepted)
+        self.assertIn("`site.values`", accepted)
 
         definition = {
             "site_values": {"Header.confidentiality": {**dict(compiled["targets"]["Header.confidentiality"]), "channel": "values"}},
             "domains": compiled.get("terminology_constraints", {}), "identifier_roots": [],
         }
-        missing_site_errors = construction_configuration_errors({"cda": {"values": {}, "fallback_if_active": {}}}, definition)
+        missing_site_errors = construction_configuration_errors({"values": {}}, definition)
         self.assertTrue(any(
-            "site: cda.values['Header.confidentiality'] is required" in error
+            "site.values['Header.confidentiality'] is required" in error
             for error in missing_site_errors
         ))
         self.assertFalse(any(
@@ -699,23 +699,12 @@ class MappingReportTests(unittest.TestCase):
         ))
 
         configured_site_errors = construction_configuration_errors({
-                "cda": {
-                    "values": {"Header.confidentiality": "N"},
-                    "fallback_if_active": {},
-                },
+                "values": {'Header.confidentiality': 'N'},
             }, definition)
         self.assertEqual(configured_site_errors, [])
 
-        wrong_channel_errors = construction_configuration_errors({
-                "cda": {
-                    "values": {},
-                    "fallback_if_active": {"Header.confidentiality": "N"},
-                },
-            }, definition)
-        self.assertTrue(any(
-            "configured under cda.fallback_if_active" in error
-            for error in wrong_channel_errors
-        ))
+        undeclared_errors = construction_configuration_errors({"values": {"Header.confidentiality": "N", "Other.target": "N"}}, definition)
+        self.assertTrue(any("not a declared site requirement" in error for error in undeclared_errors))
 
         invalid_delegation_errors = validate.check_mapping({"fields": {}}, compiled, {"fields": {}, "site_requirements": {
                 "Header.confidentiality": {"channel": "values"},

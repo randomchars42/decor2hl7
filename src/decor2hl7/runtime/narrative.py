@@ -83,8 +83,7 @@ def _wording(value: Any, language: str) -> str:
 
 
 def narrative_language(site: Mapping[str, Any]) -> str:
-    cda_config = site.get("cda", {})
-    values = cda_config.get("values", {}) if isinstance(cda_config, Mapping) else {}
+    values = site.get("values", {})
     if isinstance(values, Mapping):
         for name, value in values.items():
             if "language" in str(name).lower() and isinstance(value, str) and value:

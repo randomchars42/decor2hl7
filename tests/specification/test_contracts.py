@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 from decor2hl7.specification.cda_contracts import cda_model
-from decor2hl7.lib.contracts import code_mapping, dataset_model, input_mapping, normalized_record, site_config
+from decor2hl7.specification.dataset_contract import dataset_model
 from decor2hl7.specification.contracts import target_mapping
 from decor2hl7.lib.io import json_digest
 
@@ -33,20 +33,10 @@ class ContractTests(unittest.TestCase):
             cda_model({'targets': {'Target': {'writable': 'yes'}}})
         self.assertEqual(cda_model({'targets': {'new-template.value': {'writable': True}}})['targets']['new-template.value']['writable'], True)
 
-    def test_mapping_and_site_boundaries_reject_malformed_executable_shapes(self) -> None:
-        for decode, raw in ((target_mapping, {'fields': {'x': {'targte': 'value'}}}), (input_mapping, {'fields': {'x': {'source': 3, 'column': 'x'}}}), (code_mapping, {'fields': {'x': []}}), (site_config, {'operation': {'failure_threshold': True}})):
-            with self.subTest(raw=raw), self.assertRaises(ValueError):
-                decode(raw)
+    def test_mapping_boundary_rejects_malformed_executable_shapes(self) -> None:
+        with self.assertRaises(ValueError):
+            target_mapping({'fields': {'x': {'targte': 'value'}}})
 
     def test_optional_configuration_nulls_keep_the_current_meaning(self) -> None:
         raw = {'fields': {'a': {'target': 'Value', 'transform': None}}}
         self.assertEqual(target_mapping(raw), raw)
-        self.assertIsNone(site_config({'source': None, 'operation': None})['source'])
-
-    def test_normalized_occurrences_preserve_identity_and_reject_bad_shapes(self) -> None:
-        raw = {'key': 'case', 'values': {}, 'problems': [], 'instances': {'group': [{'key': 'g1', 'source': 'children', 'row': 2, 'values': {'group.code': {'code': 'A', 'codeSystem': '1.2.3'}}, 'instances': {}}]}}
-        record = normalized_record(raw)
-        self.assertIs(record, raw)
-        self.assertEqual(record['instances']['group'][0]['key'], 'g1')
-        with self.assertRaises(ValueError):
-            normalized_record({'key': 'case', 'values': {}, 'problems': [], 'instances': {'group': [None]}})

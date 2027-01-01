@@ -167,11 +167,9 @@ def _mapping_roots(
 
 
 def synthetic_site(
-    release: Mapping[str, Any], cda: Mapping[str, Any], cda_mapping: Mapping[str, Any]
+    cda: Mapping[str, Any], cda_mapping: Mapping[str, Any]
 ) -> dict[str, Any]:
     return {
-        "version": 1,
-        "release": release.get("key"),
         "timezone": "Europe/Berlin",
         "organization": {
             "name": "decor2hl7 synthetic mapping test",
@@ -184,21 +182,7 @@ def synthetic_site(
             "roots": _mapping_roots(cda, cda_mapping),
         },
         "null_flavor": {"missing_required": "NI"},
-        "input": {
-            "join_column": "case_id",
-            "case_source": "cases",
-            "encoding": "utf-8-sig",
-            "delimiter": ",",
-            "decimal_separator": ".",
-            "empty_is_null": True,
-            "null_values": ["NULL", "NA", "N/A"],
-            "unit_aliases": {},
-            "sources": {},
-        },
-        "cda": {"values": {}, "fallback_if_active": {}},
-        "transport": {
-            "adapter": "http-post", "url": None, "timeout": 60, "headers": {},
-        },
+        "values": {},
     }
 
 
@@ -208,17 +192,15 @@ def setup_fixture(
     *, force: bool = False, scenario_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Prepare a mapping-only fixture: normalized records, construction policy and expectations."""
-    from ...lib.contracts import normalized_record
+    from ...lib.records import normalized_record
     from ...lib.input_values import normalize_value
-    from ...lib.records import _complete_missing_required_values, _ensure_occurrence, field_value
+    from ...lib.records import complete_required_values, ensure_occurrence, set_field, relative_path, field_value
     from ...lib.occurrences import present
 
     identity = {"release": {key: release[key] for key in ("key", "date")},
                 "transaction": {key: transaction[key] for key in ("key", "id", "effective_date")}}
     fields = model.get("fields", {})
-    site = synthetic_site(release, cda, cda_mapping)
-    site.pop("input")
-    site.pop("transport")
+    site = synthetic_site(cda, cda_mapping)
     scenario_meta: dict[str, Any] | None = None
     if scenario_dir:
         scenario = load_json(scenario_dir / "scenario.json")
@@ -232,31 +214,29 @@ def setup_fixture(
         expected_cases = expected_cfg["cases"]
         if [record["key"] for record in records] != expected_cases or len(set(expected_cases)) != len(expected_cases):
             raise ValueError("scenario normalized records do not match expected cases")
-        site["cda"].update(scenario.get("site", {}).get("cda", {}))
+        site["values"].update(scenario.get("site", {}).get("values", {}))
         scenario_meta = {"name": scenario["name"], "source": str(scenario_dir.resolve()),
                          "sha256": json_digest({"scenario": scenario, "records": source})}
     else:
-        site["input"] = {}
-        record: dict[str, Any] = {"key": "TEST-1", "values": {}, "instances": {}, "problems": []}
+        record: dict[str, Any] = {"key": "TEST-1", "data": {}, "problems": []}
         by_chain: dict[tuple[str, ...], list[str]] = {}
         for path, field in fields.items():
             by_chain.setdefault(tuple(field.get("repeat_chain", [])), []).append(path)
         for chain, paths in sorted(by_chain.items()):
             num = max([2, *[min(4, len(accepted_values(fields[path]))) for path in paths]]) if chain else 1
             for index in range(num):
-                values = (_ensure_occurrence(record["instances"], list(chain),
-                          [f"{depth + 1}-{index + 1}" for depth in range(len(chain))], "fixture", index + 1)["values"]
-                          if chain else record["values"])
+                values = (ensure_occurrence(record["data"], chain,
+                          [f"{depth + 1}-{index + 1}" for depth in range(len(chain))])
+                          if chain else record["data"])
                 for path in paths:
                     try:
-                        values[path] = normalize_value(synthetic_value(path, fields[path], index), fields[path], {}, site)
+                        set_field(values, relative_path(path, chain[-1] if chain else ""), normalize_value(synthetic_value(path, fields[path], index), fields[path], {}, site))
                     except ValueError as error:
                         record["problems"].append({"severity": "error", "path": path, "message": str(error)})
-        _complete_missing_required_values(record["values"], record["instances"], model, "NI")
+        complete_required_values(record, model, "NI")
         records = [normalized_record(record)]
         expected_cases = ["TEST-1"]
         expected_cfg = {"cases": expected_cases, "documents": 1, "coverage": "all-mapped"}
-        site.pop("input")
     all_mapped = set(path for path, selected in cda_mapping.get("fields", {}).items() if selected is not None)
     all_mapped.update(narrative_source_rules(cda_mapping))
     coverage = expected_cfg.get("coverage", "all-mapped")

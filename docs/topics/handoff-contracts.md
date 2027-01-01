@@ -3,9 +3,8 @@
 The specification compiler publishes the canonical `input-definition.json`
 and `template.json` directly. Stage 2 reads only the first file; runtime
 reads both and derives in-memory execution indexes. No previous serialized
-template or constraints reader remains. The simplified site configuration and
-hierarchical normalized record described below are planned subsequent
-cutovers; the current site files and normalized records remain unchanged.
+template or constraints reader remains. The site configuration and hierarchical
+normalized record below are the only supported formats.
 
 | Owner | Product | Consumer |
 | --- | --- | --- |
@@ -75,7 +74,7 @@ Existing transform objects retain their meaning, including reviewed coded
 maps with exact concept/target-binding identity. Clinical decisions belong
 to Stage 1; runtime does not recreate or infer them.
 
-## Planned Stage 2: one user-authored input mapping
+## Stage 2: one user-authored input mapping
 
 The static site contract has `input` and `values`, with optional
 deployment policy. The CSV and SQL adapter configurations use the same
@@ -90,8 +89,8 @@ or extraction options differ. For example:
     "case_source": "cases",
     "record_key": "case_id",
     "sources": {
-      "cases": {"path": "cases.csv"},
-      "meds": {"path": "meds.csv", "occurrences": {"medication": "med_id"}}
+      "cases": {"path": "cases.csv", "cardinality": "1:1"},
+      "meds": {"path": "meds.csv", "cardinality": "1:n", "occurrences": {"medication": "med_id"}}
     },
     "fields": {
       "case.number": {"source": "cases", "column": "case_id"},
@@ -109,20 +108,22 @@ clinical source CSVs, propose column mappings or guess code aliases,
 joins or occurrence keys. Its static tests use the input definition and
 user-authored configuration, not the template renderer or source records.
 
-## Planned normalized record shape and verification
+## Normalized record shape and verification
 
-For a case, a normalized record is `{"key": "...", "data": {...}}`.
+For a case, a normalized record is `{"key": "...", "data": {...}, "problems": []}`.
 Singleton groups are nested objects; repeated groups are ordered arrays of
-`{"key": "...", "data": {...}}`. Occurrence keys must be distinct within
+`{"key": "...", "data": {...}, "problems": []}`. Occurrence keys must be distinct within
 the owning group; absent fields are omitted. An adapter may preserve
 normalized value details (such as raw input, canonical label, formal
 coding or a quantity unit) when these carry distinct meaning for an
 explicit mapping rule. Runtime uses the same normalized form regardless
 of source adapter.
 
-The shared `lib/handoff.py` module checks shape, internal references, explicit
-occurrence relationships and derives the input index without importing any
-workflow. Stage 1's `specification/handoff.py` compiles from admitted models
+The shared `lib/handoff.py` module checks the input definition and derives its
+index. `lib/site_config.py` checks the single site configuration.
+`lib/records.py` checks and traverses normalized records;
+`lib/execution_template.py` checks execution references and repeat alignment.
+None imports a workflow. Stage 1's `specification/handoff.py` compiles from admitted models
 and reviewed decisions and verifies derived repeat alignments against the
 binding compiler. `runtime/template.py` indexes the canonical particle tree,
 slots, expressions and narrative rules without importing the compiler.
@@ -132,9 +133,7 @@ handoff. Reference tests compare actual construction under the canonical
 reader with the directly compiled execution rules and verify authored cases
 with independent formal dataset and CDA validation.
 
-The installed record and site interfaces remain the existing operational
-ones until their cutover. Formal verification, assertions, XSD and
-Schematron remain Stage 1's responsibility.
+Formal verification, assertions, XSD and Schematron remain Stage 1's responsibility.
 
 ## Validation ownership
 

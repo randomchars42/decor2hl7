@@ -10,21 +10,22 @@ from ..lib.template import (
     PreparedNode, TreePlan, PreparedTemplate,
 )
 from ..i18n import message as _msg
-from ..lib.handoff import check_template, dataset_index, input_model, occurrence_alignments
+from ..lib.handoff import dataset_index, input_index
+from ..lib.execution_template import check_template, occurrence_alignments
 from ..lib.tree import Location
 
 
-def read_template(definition: Mapping[str, Any], value: Mapping[str, Any]) -> PreparedTemplate:
+def read_template(definition: Mapping[str, Any], value: Mapping[str, Any], index: Mapping[str, Any] | None = None) -> PreparedTemplate:
     """Derive execution indexes, not a second serialized representation."""
     try:
         check_template(definition, value)
-        return _prepare(definition, value)
+        return _prepare(definition, value, index if index is not None else input_index(definition))
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
         raise ValueError(_msg("ui.template_invalid", error=error)) from error
 
 
-def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any]) -> PreparedTemplate:
-    fields = input_model(definition)["fields"]
+def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any], index: Mapping[str, Any]) -> PreparedTemplate:
+    fields = index["fields"]
     _, chains = dataset_index(definition)
     targets: dict[str, Any] = {}
     for name, slot in value["slots"].items():
@@ -103,8 +104,7 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any]) -> Prepare
         target_locations[name] = tuple(locations)
         target["locations"] = [".".join(map(str, parts)) for parts in locations]
     tree = TreePlan(
-        {"document": [document], "targets": targets,
-         "terminology_constraints": {**definition["domains"], **value["domains"]}},
+        [document], targets, {**definition["domains"], **value["domains"]},
         nodes, target_locations, repeat_sources, tuple(value["namespaces"].items()),
         tuple((name, target["system_value"]) for name, target in targets.items() if target.get("system_value") and target.get("writable") and len(target["locations"]) == 1),
         tuple(sorted(roles, key=lambda role: role[0])),
@@ -136,6 +136,7 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any]) -> Prepare
     bindings = BindingPlan(
         tuple(FieldBinding(path, fields[path], tuple(rules)) for path, rules in field_rules.items()),
         tuple(structures), targets, value["defaults"], value["null_flavor"],
+        {name: req["channel"] for name, req in definition["site_values"].items()},
     )
     narrative = value["narratives"]
     sections = tuple(NarrativeSection(narrative_target=name, **row) for name, row in narrative["sections"].items())

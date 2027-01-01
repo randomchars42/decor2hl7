@@ -15,7 +15,8 @@ from decor2hl7.runtime.execution import _prune_absent_pending, _prune_stale_pend
 from decor2hl7.cli import main
 from decor2hl7.specification.mapping.commands import _merge_mapping_configuration_notes
 from decor2hl7.lib.io import load_json, write_json
-from decor2hl7.lib.paths import release_site_dir, transaction_out_dir, transaction_site_dir
+from decor2hl7.lib.paths import transaction_out_dir
+from decor2hl7.specification.workspace import transaction_site_dir
 from decor2hl7.specification.workspace import (
     set_release,
     set_transaction,
@@ -459,7 +460,7 @@ class CliTests(unittest.TestCase):
                 "release": {key: RELEASES[0][key] for key in ("key", "date")},
                 "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
                 "records": [
-                    {"key": key, "values": {"case.note": text}, "instances": {}, "problems": []}
+                    {'key': key, 'problems': [], 'data': {'case': {'note': text}}}
                     for key, text in [("CASE-A", "First authored note"), ("CASE-B", "Second authored note")]
                 ],
             })
@@ -581,7 +582,7 @@ class CliTests(unittest.TestCase):
             self.assertIn("CDA site requirements: 1", output.getvalue())
             self.assertIn(
                 "site config required: "
-                "cda.values['Header.confidentialityCode']",
+                "site.values['Header.confidentialityCode'] (values)",
                 output.getvalue(),
             )
             self.assertIn("CDA mapping: OK", output.getvalue())
@@ -595,26 +596,24 @@ class CliTests(unittest.TestCase):
             self.assertEqual({name: row["channel"] for name, row in load_json(portable / "input-definition.json")["site_values"].items()},
                              {"Header.confidentialityCode": "values"})
             config = site_root / "config"
-            for name in ("csv-mapping", "codes-mapping"):
-                write_json(config / f"{name}.json", {"fields": {}})
             options = ["--root", str(site_root)]
             site_path = config / "site.json"
-            write_json(site_path, {"cda": {"values": {"Header.confidentialityCode": None}, "fallback_if_active": {}}})
+            write_json(site_path, {"input": {"adapter": "csv", "record_key": "id", "case_source": "cases", "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}}, "fields": {}}, "values": {'Header.confidentialityCode': None}})
             site = load_json(site_path)
-            self.assertIsNone(site["cda"]["values"]["Header.confidentialityCode"])
+            self.assertIsNone(site["values"]["Header.confidentialityCode"])
             output = StringIO()
-            args = [*options, "compile-deployment", "--site-config", str(config), "--output", str(site_root / "deployment")]
+            args = [*options, "compile-deployment", "--site-config", str(site_path), "--output", str(site_root / "deployment")]
             with redirect_stderr(output):
                 self.assertEqual(main(args), 2)
             self.assertIn("Header.confidentialityCode", output.getvalue())
-            site["cda"]["values"]["Header.confidentialityCode"] = "N"
-            site["cda"]["fallback_if_active"]["Header.confidentialityCode"] = "N"
+            site["values"]["Header.confidentialityCode"] = "N"
+            site["values"]["Undeclared.target"] = "N"
             write_json(site_path, site)
             output = StringIO()
             with redirect_stderr(output):
                 self.assertEqual(main(args), 2)
-            self.assertIn("not declared for this channel", output.getvalue())
-            site["cda"]["fallback_if_active"].clear()
+            self.assertIn("not a declared site requirement", output.getvalue())
+            site["values"].pop("Undeclared.target")
             write_json(site_path, site)
             self.assertEqual(main(args), 0)
             for path in portable.iterdir():
@@ -721,15 +720,14 @@ class CliTests(unittest.TestCase):
                 {"fields": {"case.note": None, "events.value": None}},
                 scenario_dir=scenario,
             )
-            csv_mapping = load_json(fixture / "config/csv-mapping.json")
             site = load_json(fixture / "config/site.json")
-            self.assertEqual(csv_mapping["fields"], {
-                "case.note": "cases:case.note",
-                "events.value": "events:events.value",
+            self.assertEqual(site["input"]["fields"], {
+                "case.note": {"source": "cases", "column": "case.note"},
+                "events.value": {"source": "events", "column": "events.value"},
             })
             self.assertEqual(site["input"]["sources"]["events"], {
-                "file": "events.csv", "cardinality": "1:n",
-                "occurrence_keys": {"events": "event_id"},
+                "path": "events.csv", "cardinality": "1:n",
+                "occurrences": {"events": "event_id"},
             })
             self.assertEqual(expected["repeat_sources"], [{
                 "source": "events", "repeat_chains": ["events"], "rows": 3,
@@ -870,12 +868,11 @@ class RecordHandoffTests(unittest.TestCase):
                 },
             }}
             record = ingest(
-                raw, model, csv_mapping, {"fields": {}}, site,
+                raw, model, {**site, "input": {**site["input"], "adapter": "csv", "record_key": "patient_id", "fields": {path: {"source": locator.split(":")[0], "column": locator.split(":")[1]} for path, locator in csv_mapping["fields"].items()}, "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}, "events": {"path": "events.csv", "cardinality": "1:n", "occurrences": {"events": "event_id"}}}}},
             )[0]
-            row = record["instances"]["events"][0]
-            self.assertEqual(row["values"]["events.code"], "X")
-            self.assertIsNone(row["values"]["events.timing.time"])
-            self.assertIsNone(row["values"]["events.timing.duration"])
+            row = record["data"]["events"][0]
+            self.assertEqual(row["data"]["code"], "X")
+            self.assertNotIn("timing", row["data"])
             self.assertEqual(validate_record(record, model), [])
 
             (raw / "events.csv").write_text(
@@ -884,10 +881,10 @@ class RecordHandoffTests(unittest.TestCase):
                 encoding="utf-8",
             )
             active = ingest(
-                raw, model, csv_mapping, {"fields": {}}, site,
-            )[0]["instances"]["events"][0]["values"]
+                raw, model, {**site, "input": {**site["input"], "adapter": "csv", "record_key": "patient_id", "fields": {path: {"source": locator.split(":")[0], "column": locator.split(":")[1]} for path, locator in csv_mapping["fields"].items()}, "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}, "events": {"path": "events.csv", "cardinality": "1:n", "occurrences": {"events": "event_id"}}}}},
+            )[0]["data"]["events"][0]["data"]
             self.assertEqual(
-                active["events.timing.duration"], {"nullFlavor": "NI"},
+                active["timing"]["duration"], {"nullFlavor": "NI"},
             )
 
 

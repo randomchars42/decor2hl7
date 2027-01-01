@@ -127,7 +127,7 @@ decor2hl7 check-cda-mapping
 
 Ordinary initialization preserves reviewed selections. `--reset` replaces them
 with the generated proposal. The check also lists site requirements and their
-`cda.values` or `cda.fallback_if_active` channels for the next workflow.
+`values` or `fallback_if_active` compiled channels for the next workflow. The site supplies both through its single `values` object.
 
 ## 3. Check the result with example records
 

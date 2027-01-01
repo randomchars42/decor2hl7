@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, TypeAlias, TypeGuard, TypedDict
 
-from ..lib.contracts import (
+from ..lib.json_types import (
     JsonObject,
     JsonValue,
     _array,

@@ -8,42 +8,17 @@ Start with the `portable/` directory published in guide 1 (two files:
 `input-definition.json`, `template.json`). Put it at the root of your site
 workspace or pass `--portable PATH` to each site command. Neither
 `decor2hl7.json` nor the original mapping/lock or specification is needed.
-The practice workspace includes the original specification only for testing:
+The default authored configuration is
+`site/<release>/<transaction>/site.json`, with any SQL paths relative to that
+file. To select a different file use `--site-config PATH`. Read field paths,
+domains and required site values from `portable/input-definition.json`; the
+site does not read or modify the template.
 
-```text
-/data/decor2hl7-test-input/                    CSV copy for the column/join exercise
-/data/decor2hl7-site-test/
-├── README.md                                commands for the generated setup
-├── integration-test.json                     identities and initial checksums
-├── scenario/                                preserved authored cases
-├── fixture/                                 fictional CSVs and expected.json
-├── input/source.sqlite                      synthetic source, outside workspace/
-└── workspace/
-    ├── decor2hl7.json                        selected specification
-    ├── spec/                                exact evidence and validation tools
-    ├── model/2026.1.2/notaufnahmeregister--60/ compiled models and validator
-    ├── mapping/2026.1.2/notaufnahmeregister--60/ reviewed mapping and lock (test only)
-    ├── portable/                            two portable execution files
-    └── site/2026.1.2/
-        ├── site.json                        input relationships and test-site values
-        └── notaufnahmeregister--60/          CSV/code mappings and extraction SQL
-```
-
-Read field names and site placeholder requirements from
-`portable/input-definition.json`. The site does not read or modify the template. Record local filenames, columns, codes, and
-joins in `site/`. The `cda.values` and `cda.fallback_if_active` objects may
-contain only the targets delegated to their respective channels by the reviewed
-Stage 1 mapping. To change the available placeholders, update the reviewed
-mapping and compile a new portable template.
-
-Store deployment-specific SQL and input mappings in a private repository or
-an access-controlled configuration directory. Keep credentials, populated
-deployment settings, and clinical snapshots outside source control.
-
-If you already have a site bundle, pass the directory containing `site.json`,
-`csv-mapping.json`, `codes-mapping.json`, and any extraction SQL as
-`--site-config`. Use `extract-source` to create the first CSV snapshot from
-the configured database. The practice exercise edits an explicitly authored test bundle for a changed CSV layout.
+Supply your own source names, filenames or SQL paths, column mappings, aliases,
+case and occurrence keys. The site supplies required construction values in one
+`values` object; Stage 1 specifies how those values are activated. Keep site
+configuration and SQL access-controlled. Database credentials, receiver URLs
+and spool destinations belong to the separate runtime-only `connections.json`.
 
 In Windows Notepad, use **UTF-8 with BOM** when saving local JSON configuration
 or extraction SQL. The marker lets Notepad recognize UTF-8 when it reopens the
@@ -83,8 +58,10 @@ validation and produces the portable files. Keep the source workspace for
 the full mapping-review reports.
 
 For the CSV exercise below, the last command makes an editable copy of the
-authored input. In `site/2026.1.2/site.json`, set `source.adapter` to `null` to
-use that copy. Then adapt two column mappings and a diagnosis key, keeping all
+authored input. In `site/2026.1.2/notaufnahmeregister--60/site.json`, set
+`input.adapter` to `csv`, remove `input.extraction`, and change each source
+path from its SQL query to its corresponding authored CSV filename. Remove
+the database connection from the runtime connections file for CSV operation. Then adapt two column mappings and a diagnosis key, keeping all
 other supplied data and configuration.
 
 Examples use release `2026.1.2`, transaction `notaufnahmeregister--60`, and
@@ -135,81 +112,45 @@ The site author supplies mappings and joins. No proposal is generated from sourc
 
 ## 2. Review the site files in order
 
-The default layout separates release-wide settings from transaction mappings:
-
-```text
-site/2026.1.2/
-├── site.json
-└── notaufnahmeregister--60/
-    ├── csv-mapping.json
-    └── codes-mapping.json
-```
-
-1. Refer to the input definitions in `portable/input-definition.json` and explicitly record each dataset field and source column in `csv-mapping.json`. Use null for intentionally unmapped fields.
-2. Record approved local aliases in `codes-mapping.json`.
-3. Edit `site.json` to describe the files, joins, repeated rows, timezone,
-   identifiers, and deployment values.
-
-The authored JSON controls the run. Align it with the
-renamed sample columns by merging these entries into
-`site/2026.1.2/notaufnahmeregister--60/csv-mapping.json`:
-
-```json
-{
-  "join": { "column": "case_id" },
-  "fields": {
-    "patient.anschrift.postleitzahl": "cases:postcode",
-    "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "diagnoses:diagnosis_text"
-  }
-}
-```
-
-In `site/2026.1.2/site.json`, configure the corresponding input relationships:
+The one authored file controls all input relationships and normalization.
+Merge the following into the existing `site/2026.1.2/notaufnahmeregister--60/site.json`
+while retaining the other sources and mapped fields:
 
 ```json
 {
   "input": {
-    "join_column": "case_id",
+    "adapter": "csv",
+    "record_key": "case_id",
     "case_source": "cases",
     "delimiter": ",",
     "sources": {
-      "cases": { "file": "cases.csv", "cardinality": "1:1" },
+      "cases": {"path": "cases.csv", "cardinality": "1:1"},
       "diagnoses": {
-        "file": "diagnoses.csv",
+        "path": "diagnoses.csv",
         "cardinality": "1:n",
-        "occurrence_keys": {
-          "abschlussdiagnosen.abschlussdiagnose": "diagnosis_id"
-        }
+        "occurrences": {"abschlussdiagnosen.abschlussdiagnose": "diagnosis_id"}
+      }
+    },
+    "fields": {
+      "patient.anschrift.postleitzahl": {"source": "cases", "column": "postcode"},
+      "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": {
+        "source": "diagnoses", "column": "diagnosis_text"
       }
     }
   }
 }
 ```
 
-The case identifier connects the files. `diagnosis_id` identifies each diagnosis
-within its case; different cases may both use `diagnosis-1`. Keep the other
-fixture sources and their occurrence keys when merging this excerpt. For a new
-site, review every generated `1:1` assumption. If order matters, add `order_by`
-columns to the source; keys still define identity.
+The case identifier connects files. The explicit diagnosis key identifies
+each occurrence within its case. When order matters, use `order_by` columns.
+For a coded field, put the site's reviewed code aliases in the relevant field's
+`aliases` object. Omit unmapped fields rather than guessing.
 
-The practice configuration supplies `timezone`, `organization`, and fictional
-identifiers. For a real site, replace them with approved deployment values.
-For coded input, map local aliases to accepted values shown in the code guide;
-a value outside the dataset domain needs review. Run `decor2hl7 check-cda-mapping`
-to list site requirements, then fill `cda.values` and `cda.fallback_if_active` in
-`site.json`. For explanations, consult the source workspace's
-`cda-mapping-trees-extended.md` (`◆` and `R:` lines).
-
-The practice setup already uses a local file handover:
-
-```json
-{
-  "transport": { "adapter": "spool", "directory": "spool" }
-}
-```
-
-A relative spool directory resolves from the workspace root. Preserve the
-portable mapping when adapting local files and codes.
+Replace fictional identifiers, timezone and organization as needed. Fill all
+declared site values in `site.values`, consulting the Stage 1 mapping reports.
+For spool delivery, declare `"transport": {"adapter": "spool"}` in the
+site configuration and `"transport": {"directory": "spool"}` in
+`ROOT/connections.json`. Relative spool paths resolve from the operational root.
 
 ## 3. Add database extraction when needed
 
@@ -248,36 +189,42 @@ JOIN source_cases c ON c.case_id = d.case_id
 WHERE c.written_at >= ?;
 ```
 
-In `site/2026.1.2/site.json`, a native SQLite source could use:
+In the same authored site file, change the adapter and source paths, and
+add the extraction policy. The field mappings and occurrence keys are unchanged:
 
 ```json
 {
-  "source": {
+  "input": {
     "adapter": "sqlite",
-    "database": "/data/source/clinical.sqlite",
-    "written_at_column": "written_at",
-    "window_days": 90,
-    "queries": {
-      "cases": "sql/cases.sql",
-      "diagnoses": "sql/diagnoses.sql"
-    },
-    "require_snapshot_advance": false
+    "extraction": {"written_at_column": "written_at", "window_days": 90},
+    "sources": {
+      "cases": {"path": "sql/cases.sql", "cardinality": "1:1"},
+      "diagnoses": {
+        "path": "sql/diagnoses.sql", "cardinality": "1:n",
+        "occurrences": {"abschlussdiagnosen.abschlussdiagnose": "diagnosis_id"}
+      }
+    }
   }
 }
 ```
 
-The database must exist. Relative database paths resolve beside `site.json`;
-SQL paths resolve from the transaction directory. SQLite reads all queries in
-one read transaction and expects ISO text timestamps in a consistent timezone.
+Provide the connection separately in `ROOT/connections.json`:
+
+```json
+{"source": {"database": "/data/source/clinical.sqlite"}}
+```
+
+The database must exist; relative database paths resolve beside the connections
+file. SQLite reads all queries in one read transaction.
 
 For ODBC, install the optional [ODBC dependency and driver](../../README.md#requirements)
-and adapt SQL to that database's dialect. Set `source.adapter` to `odbc` and
+and adapt SQL to that database's dialect. Set `input.adapter` to `odbc` and
 choose one way to supply the connection settings:
 
 - Set `source.dsn_env` to the name of the environment variable supplying the
   ODBC DSN or connection string.
 - For a direct SQL Server connection, set `source.server`, `source.database`,
-  `source.username`, and `source.password` in the deployed `site.json`. The
+  `source.username`, and `source.password` in the local `connections.json`. The
   server can include a TCP port, for example `tcp:sql.example.org,1433`. Set
   `source.driver` to the exact installed driver name if it differs from the
   default `ODBC Driver 18 for SQL Server`. This option needs only the ODBC
@@ -286,7 +233,7 @@ choose one way to supply the connection settings:
   `source.dsn`, `source.username`, and `source.password`.
 
 When switching modes, remove the old connection settings and keep the query
-and extraction settings. A password in `site.json` is plaintext. Keep the
+and extraction settings. A password in `connections.json` is plaintext. Keep the
 populated file outside source control in an access-controlled directory.
 
 On Windows, install an ODBC driver that matches your Python architecture and
@@ -324,7 +271,7 @@ decor2hl7-runtime extract-source --deployment /data/acceptance-deployment --outp
 decor2hl7-runtime check-input --deployment /data/acceptance-deployment --input /data/snapshots/acceptance-1
 ```
 
-Expect the configured CSV files and `.decor2hl7-snapshot.json` in the extracted
+Expect one `<source>.csv` per SQL source and `.decor2hl7-snapshot.json` in the extracted
 directory. The manifest records the window, row counts, and maximum case write
 timestamp; compare these with the intended export. Extraction does not advance
 document lineage.
@@ -354,7 +301,7 @@ The same `--site-config` and `--portable` overrides are available. The command
 copies the two prepared files and active reviewed SQL unchanged, and adds
 site input and value mappings and policy. There is no deployment manifest
 or checksum verification.
-Connection details remain in the private site configuration. The command does
+Connection details remain in runtime-only `connections.json`. The command does
 not execute queries or create CDA instances. Use `decor2hl7-runtime
 check-deployment --deployment /data/deployment-2026.1.2`, and the same
 `--deployment` option for other runtime commands. Alternatively compile to

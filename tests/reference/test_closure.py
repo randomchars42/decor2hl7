@@ -203,8 +203,8 @@ class ReferenceClosureTests(unittest.TestCase):
         scenario_dir = packaged_scenario(release["key"], transaction["key"], "valid-reference-cases")
         scenario = self._load(scenario_dir / "scenario.json")
         records = self._load(scenario_dir / "records.json")["records"]
-        site = synthetic_site(release, cda, mapping)
-        site["cda"].update(scenario.get("site", {}).get("cda", {}))
+        site = synthetic_site(cda, mapping)
+        site["values"].update(scenario.get("site", {}).get("values", {}))
 
         def execute(record: dict[str, Any], plan: PreparedTemplate) -> tuple[Any, set[str], dict[str, Any]]:
             assigned: set[str] = set()
@@ -225,7 +225,7 @@ class ReferenceClosureTests(unittest.TestCase):
         from decor2hl7.runtime import state
         from decor2hl7.integration.setup import setup_integration_test
         from decor2hl7.lib.io import load_json
-        from decor2hl7.lib.paths import release_site_dir, transaction_out_dir
+        from decor2hl7.lib.paths import transaction_out_dir
 
         with tempfile.TemporaryDirectory() as tmp:
             output_dir = Path(tmp) / "integration"
@@ -242,7 +242,7 @@ class ReferenceClosureTests(unittest.TestCase):
 
             def run(*arguments: str) -> None:
                 with redirect_stdout(output), redirect_stderr(output), patch.dict(sys.modules, {"pyodbc": None}):
-                    result = main(["--root", str(root), *arguments, *(["--site-config", str(root / "connections.json")] if (root / "connections.json").exists() else [])])
+                    result = main(["--root", str(root), *arguments, *(["--connections", str(root / "connections.json")] if (root / "connections.json").exists() else [])])
                 report = root / "validation.md"
                 detail = report.read_text(encoding="utf-8") if report.exists() else ""
                 self.assertEqual(result, 0, output.getvalue() + detail)
@@ -270,7 +270,7 @@ class ReferenceClosureTests(unittest.TestCase):
             # Execute only compiled products; no selected setup workspace,
             # review files or original SQL are required after compilation.
             import shutil
-            connection_path = release_site_dir(root, release) / "site.json"
+            connection_path = root / "connections.json"
             local = load_json(connection_path)
             from decor2hl7.lib.io import write_json
             local["source"]["database"] = str(relocated / "input/source.sqlite")

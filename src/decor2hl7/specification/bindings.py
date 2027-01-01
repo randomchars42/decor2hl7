@@ -1049,6 +1049,8 @@ def compile_bindings(
     return BindingPlan(
         tuple(field_bindings), tuple(structures), targets,
         target_default_values(cda, mapping), required_unmapped_null_flavor(mapping),
+        {name: channel for channel in SITE_REQUIREMENT_CHANNELS
+         for name in site_requirement_targets(cda, mapping, channels={channel})},
     )
 
 

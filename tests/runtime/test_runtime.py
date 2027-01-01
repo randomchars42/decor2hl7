@@ -18,7 +18,7 @@ from decor2hl7.runtime import state
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
 from decor2hl7.specification.bundle import mapping_lock
-from decor2hl7.lib.paths import selected_release, selected_transaction
+from decor2hl7.specification.workspace import selected_release, selected_transaction
 from decor2hl7.cli import main
 from decor2hl7.specification.workspace import (
     init_workspace,
@@ -28,7 +28,8 @@ from decor2hl7.specification.workspace import (
     transaction_mapping_dir,
 )
 from decor2hl7.lib.io import load_json, write_json
-from decor2hl7.lib.paths import transaction_out_dir, transaction_site_dir, release_site_dir
+from decor2hl7.lib.paths import transaction_out_dir
+from decor2hl7.specification.workspace import transaction_site_dir
 
 
 class RuntimeRecoveryTests(unittest.TestCase):
@@ -71,18 +72,19 @@ class RuntimeRecoveryTests(unittest.TestCase):
             load_json(transaction_mapping_dir(root) / "cda-mapping.json"),
         ))
         bundle = transaction_site_dir(root)
-        write_json(bundle / "csv-mapping.json", {"fields": {"note": "cases:note"}})
-        write_json(bundle / "codes-mapping.json", {"fields": {}})
+        bundle.mkdir(parents=True, exist_ok=True)
         (bundle / "cases.sql").write_text("SELECT * FROM cases WHERE written_at >= ?")
-        site_path = release_site_dir(root) / "site.json"
+        site_path = bundle / "site.json"
         write_json(site_path, {
             "timezone": "UTC", "identifiers": {"document_root": "1.2.3.4"},
-            "input": {"case_source": "cases", "join_column": "case_id", "delimiter": ",",
-                      "sources": {"cases": {"file": "cases.csv", "cardinality": "1:1"}}},
-            "source": {"adapter": "sqlite", "database": "source.sqlite", "written_at_column": "written_at",
-                       "queries": {"cases": "cases.sql"}, "require_snapshot_advance": False},
-            "transport": {"adapter": "spool", "directory": "spool"},
+            "input": {"adapter": "sqlite", "case_source": "cases", "record_key": "case_id", "delimiter": ",",
+                      "fields": {"note": {"source": "cases", "column": "note"}},
+                      "sources": {"cases": {"path": "cases.sql", "cardinality": "1:1"}},
+                      "extraction": {"written_at_column": "written_at", "require_snapshot_advance": False}},
+            "transport": {"adapter": "spool"},
         })
+        write_json(root / "connections.json", {"source": {"database": str((site_path.parent / "source.sqlite").relative_to(root))},
+                                               "transport": {"directory": "spool"}})
         with sqlite3.connect(site_path.parent / "source.sqlite") as connection:
             connection.execute("CREATE TABLE cases (case_id TEXT, note TEXT, written_at TEXT)")
             connection.execute("INSERT INTO cases VALUES ('case', 'First note', '2026-06-01T12:00:00+00:00')")
@@ -157,8 +159,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             write_json(local / "site.json", {
                 "source": {"database": "source.sqlite"}, "transport": {"directory": "spool"},
             })
-            run_stage("runtime", runtime, "check-deployment", "--site-config", str(local / "site.json"))
-            run_stage("runtime", runtime, "run-source", "--site-config", str(local / "site.json"),
+            run_stage("runtime", runtime, "check-deployment", "--connections", str(local / "site.json"))
+            run_stage("runtime", runtime, "run-source", "--connections", str(local / "site.json"),
                       "--since", "2026-01-01", "--send")
             documents = list((runtime / "out").rglob("*.xml"))
             self.assertEqual(len(documents), 1)
@@ -171,8 +173,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             constraints = load_json(runtime / "deployment" / "input-definition.json")
             write_json(record_file, {
                 "release": constraints["specification"]["release"], "transaction": constraints["specification"]["transaction"],
-                "records": [{"key": "case", "values": {"note": "Construction only"},
-                             "instances": {}, "problems": []}],
+                "records": [{'key': 'case', 'problems': [], 'data': {'note': 'Construction only'}}],
             })
             diagnostic_site = runtime / "diagnostic-site.json"
             write_json(diagnostic_site, {
@@ -256,11 +257,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
             # The next sibling retains its original source index for diagnostics.
             self.assertIn("0.2", json.dumps(template))
             site = load_json(site_path)
-            site["cda"] = {"values": {"Document.note": "not delegated"}}
+            site["values"] = {"Document.note": "not delegated"}
             write_json(site_path, site)
-            with self.assertRaisesRegex(ValueError, "not declared for this channel"):
+            with self.assertRaisesRegex(ValueError, "not a declared site requirement"):
                 compile_deployment(root, root / "deployment")
-            site.pop("cda")
+            site.pop("values")
             write_json(site_path, site)
             compile_deployment(root, root / "deployment")
             deployment = load_deployment(root / "deployment")
@@ -307,10 +308,10 @@ class RuntimeRecoveryTests(unittest.TestCase):
             compile_narratives(model, cda, mapping),
         )
         projected = project_template(full, {})
-        constraints = placeholder_constraints(projected.tree.cda)
+        constraints = placeholder_constraints(projected.tree.targets, projected.tree.domains)
         self.assertEqual(set(constraints["targets"]), {"Fixed.code"})
         self.assertEqual(set(constraints["terminology_constraints"]), {"required"})
-        self.assertEqual(projected.tree.cda["document"][0]["children"][0]["children"][0]["children"][0]["targets"], [])
+        self.assertEqual(projected.tree.document[0]["children"][0]["children"][0]["children"][0]["targets"], [])
         definition, canonical = compile_handoff(
             {"key": "test", "date": "2026-01-01"},
             {"key": "test", "id": "1.2.3", "effective_date": "2026-01-01"}, model, cda, mapping,
@@ -339,8 +340,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             options = ["--root", str(root)]
             from decor2hl7.runtime import source
             from datetime import date
-            source.extract(load_json(release_site_dir(root) / "site.json"), transaction_site_dir(root), snapshot,
-                           since=date(2026, 1, 1), config_dir=release_site_dir(root))
+            source.extract({**load_json(transaction_site_dir(root) / "site.json"), "source": load_json(root / "connections.json")["source"]}, transaction_site_dir(root), snapshot,
+                           since=date(2026, 1, 1), config_dir=root)
             # Edit the reviewed mapping after the informational creation hash.
             mapping_path = transaction_mapping_dir(root) / "cda-mapping.json"
             mapping = load_json(mapping_path)
@@ -348,12 +349,12 @@ class RuntimeRecoveryTests(unittest.TestCase):
             write_json(mapping_path, mapping)
             from decor2hl7.specification.template import compile_template
             compile_template(root, root / "portable")
-            bundle = load_site_bundle(root, root / "portable")
+            site_config, _ = load_site_bundle(root, root / "portable")
             model = load_json(transaction_model_dir(root) / "model.json")
             cda = load_json(transaction_model_dir(root) / "cda.json")
-            records = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
+            records = data.ingest(snapshot, model, site_config)
             self.assertEqual(validate.validate_records(records, model)["errors"], 0)
-            expected = prepare_and_emit(records[0], model, cda, mapping, bundle.site)
+            expected = prepare_and_emit(records[0], model, cda, mapping, site_config)
             query = transaction_site_dir(root) / "cases.sql"
             query.write_text(query.read_text(), encoding="utf-8-sig")
             source_sql = query.read_bytes()
@@ -386,7 +387,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 template = deployment.template
                 self.assertEqual(
                     {path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()},
-                    {"input-definition.json", "template.json", "csv-mapping.json", "codes-mapping.json", "site.json", "sql/0000.sql"},
+                    {"input-definition.json", "template.json", "site.json", "sql/0000.sql"},
                 )
                 constraints = load_json(output / "input-definition.json")
                 self.assertNotIn("mapping_sha256", constraints)
@@ -394,16 +395,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(deployment.transaction, constraints["specification"]["transaction"])
                 self.assertEqual(set(deployment.model["fields"]), set(constraints["dataset"]))
                 self.assertEqual(set(template.bindings.targets), set(load_json(output / "template.json")["slots"]))
-                self.assertNotIn("validation_rules", template.tree.cda)
-                self.assertNotIn("unresolved_templates", template.tree.cda)
+                self.assertFalse(hasattr(template.tree, "cda"))
                 self.assertNotIn("description", deployment.model["fields"]["note"])
                 self.assertNotIn("provenance", template.bindings.targets["Document.note"])
-                self.assertNotIn("provenance", template.tree.cda["document"][0]["children"][0])
-                self.assertEqual(deployment.csv_mapping, bundle.csv_mapping)
-                self.assertEqual(deployment.codes_mapping, bundle.codes_mapping)
+                self.assertNotIn("provenance", template.tree.document[0]["children"][0])
+                self.assertEqual(deployment.site["input"]["fields"], site_config["input"]["fields"])
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)
-                restored = data.ingest(snapshot, deployment.model, deployment.csv_mapping, deployment.codes_mapping, deployment.site)
+                restored = data.ingest(snapshot, deployment.model, deployment.site)
                 self.assertEqual(restored, records)
                 actual = emit(restored[0], deployment.site,
                               binding_plan=template.bindings, tree_plan=template.tree,
@@ -417,16 +416,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
             root = Path(tmp)
             site_path = self.prepare(root, compile=False)
             site = load_json(site_path)
-            site["source"].pop("database")
-            site["source"].update({
-                "adapter": "odbc", "dsn": "PRIVATE-DSN", "username": "PRIVATE-USER",
-                "password": "PRIVATE-PASSWORD",
-            })
-            site["transport"] = {
-                "adapter": "http-post", "url": "https://example.invalid/PRIVATE-TOKEN",
-                "headers": {"Authorization": "PRIVATE-HEADER"}, "timeout": 17,
-            }
+            site["input"]["adapter"] = "odbc"
+            site["transport"] = {"adapter": "http-post", "timeout": 17}
             write_json(site_path, site)
+            write_json(root / "connections.json", {"source": {"dsn": "PRIVATE-DSN", "username": "PRIVATE-USER", "password": "PRIVATE-PASSWORD"},
+                "transport": {"url": "https://example.invalid/PRIVATE-TOKEN", "headers": {"Authorization": "PRIVATE-HEADER"}}})
             # Explicit override includes SQL and mappings beside the site JSON.
             config = transaction_site_dir(root)
             path = config / "site.json"
@@ -441,7 +435,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 ]), 0)
             deployment = load_deployment(output)
             self.assertEqual(deployment.site["transport"], {"adapter": "http-post", "timeout": 17})
-            self.assertEqual((deployment.site.get("source") or {}).get("adapter"), "odbc")
+            self.assertEqual(deployment.site["input"]["adapter"], "odbc")
             for file in output.rglob("*"):
                 if file.is_file():
                     self.assertNotIn(b"PRIVATE-", file.read_bytes())
@@ -490,11 +484,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
             write_json(constraints_path, constraints)
             site_path = output / "site.json"
             site = load_json(site_path)
-            site["source"]["queries"]["cases"] = "sql/../site.json"
+            site["input"]["sources"]["cases"]["path"] = "sql/../site.json"
             write_json(site_path, site)
-            with self.assertRaisesRegex(ValueError, "SQL files inside the deployment"):
+            with self.assertRaisesRegex(ValueError, "relative file path"):
                 load_deployment(output)
-            site["source"]["queries"]["cases"] = "sql/0000.sql"
+            site["input"]["sources"]["cases"]["path"] = "sql/0000.sql"
             write_json(site_path, site)
             target.unlink()
             with self.assertRaisesRegex(ValueError, "query file does not exist"):
@@ -527,7 +521,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
             load.assert_called_once()
-            documents = list(transaction_out_dir(root).glob("*.xml"))
+            documents = list(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml"))
             self.assertEqual(len(documents), 2)
             self.assertEqual(
                 {ET.fromstring(path.read_bytes()).findtext("{urn:hl7-org:v3}text")
@@ -614,14 +608,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
             transaction = dict(selected_transaction(root), name="Example", status="active")
             set_transaction(root, transaction)
             self.compile(root)
-            bundle = load_site_bundle(root, root / "portable")
+            site_config, _ = load_site_bundle(root, root / "portable")
             snapshot = root / "old-snapshot"
             old_source = source.extract(
-                bundle.site, transaction_site_dir(root), snapshot,
-                since=date(2026, 1, 1), config_dir=release_site_dir(root),
+                {**site_config, "source": load_json(root / "connections.json")["source"]}, transaction_site_dir(root), snapshot,
+                since=date(2026, 1, 1), config_dir=root,
             )
             release = selected_release(root)
-            record, = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
+            record, = data.ingest(snapshot, load_json(transaction_model_dir(root) / "model.json"), site_config)
             context = {
                 "decor2hl7": __version__,
                 "release": {key: release.get(key) for key in ("key", "date")},
@@ -630,12 +624,12 @@ class RuntimeRecoveryTests(unittest.TestCase):
                     "input_definition": load_json(root / "deployment/input-definition.json"),
                     "template": load_json(root / "deployment/template.json"),
                 }),
-                "site": json_digest({key: bundle.site.get(key, {}) for key in ("identifiers", "null_flavor", "cda")}),
+                "site": json_digest({key: site_config.get(key, {}) for key in ("identifiers", "null_flavor", "values")}),
             }
             fingerprint = state.fingerprint(record, context)
             status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
-            document = next(transaction_out_dir(root).glob("*.xml"))
+            document = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml"))
             sidecar = document.with_suffix(".json")
             info = load_json(sidecar)
             self.assertEqual(info["fingerprint"], fingerprint)
@@ -657,7 +651,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             write_json(template_path, template)
             status, output = self.run_source(root)
             self.assertEqual(status, 0, output)
-            revised = next(path for path in transaction_out_dir(root).glob("*.xml") if path != document)
+            revised = next(path for path in transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml") if path != document)
             self.assertIn("Revised binding", "".join(ET.parse(revised).getroot().itertext()))
             self.assertNotEqual(load_json(revised.with_suffix(".json"))["fingerprint"], fingerprint)
             self.assertEqual(load_json(revised.with_suffix(".json"))["document_version"], 2)
@@ -669,7 +663,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             with patch("decor2hl7.runtime.state.record_delivery", side_effect=RuntimeError("interrupted after publication")):
                 status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
-            document = next(transaction_out_dir(root).glob("*.xml"))
+            document = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml"))
             before = (document.read_bytes(), document.with_suffix(".json").read_bytes())
             self.assertEqual(state.load_state(root / "state")["documents"], {})
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
@@ -691,7 +685,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             root = Path(tmp)
             self.prepare(root)
             self.assertEqual(self.run_source(root, send=False)[0], 0)
-            document = next(transaction_out_dir(root).glob("*.xml"))
+            document = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml"))
             original = document.with_suffix(".json").read_bytes()
             self.assertEqual(self.run_source(root, send=False)[0], 0)
             self.assertEqual(document.with_suffix(".json").read_bytes(), original)
@@ -712,8 +706,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             status, output = self.run_source(root)
             self.assertEqual(status, 0, output)
             self.assertIn('"recovered": 1', output)
-            self.assertEqual(len(list(transaction_out_dir(root).glob("*-v1.xml"))), 1)
-            self.assertEqual(len(list(transaction_out_dir(root).glob("*-v1.json"))), 1)
+            self.assertEqual(len(list(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*-v1.xml"))), 1)
+            self.assertEqual(len(list(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*-v1.json"))), 1)
             delivered = state.load_state(root / "state")["documents"]["1.2.3::case"]
             self.assertEqual(delivered["document_version"], 2)
             self.assertEqual(len(list((root / "spool").glob("*/*"))), 2)
@@ -737,14 +731,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(main(["--root", str(root), "send"]), 0)
             send.assert_not_called()
             self.assertEqual(json.loads(output.getvalue()), {"sent": 0, "failed": 0})
-            self.assertEqual(len(list(transaction_out_dir(root).glob("*.xml"))), 2)
+            self.assertEqual(len(list(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml"))), 2)
 
     def test_status_rejects_missing_current_pending_metadata(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.prepare(root)
             self.assertEqual(self.run_source(root, send=False)[0], 0)
-            sidecar = next(transaction_out_dir(root).glob("*.json"))
+            sidecar = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.json"))
             info = load_json(sidecar)
             del info["state_key"]
             write_json(sidecar, info)
@@ -765,15 +759,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connection.execute("UPDATE cases SET note = 'New datasource'")
             connection_path = isolated / "connections.json"
             write_json(connection_path, {
-                "source": {"database": "other.sqlite", "queries": {"cases": "missing.sql"}},
-                "identifiers": {"document_root": "2.3.4.5"},
+                "source": {"database": "other.sqlite"},
                 "transport": {"directory": "spool"},
             })
             for name in ("model", "mapping", "site", "spec"):
                 shutil.rmtree(root / name)
             output = StringIO()
             args = ["--root", str(isolated), "run-source", "--deployment", str(deployment),
-                    "--site-config", str(connection_path), "--since", "2026-01-01", "--send"]
+                    "--connections", str(connection_path), "--since", "2026-01-01", "--send"]
             with redirect_stdout(output), redirect_stderr(output):
                 self.assertEqual(runtime_main(args), 0, output.getvalue())
             document = next((isolated / "out/example-release/example").glob("*.xml"))
@@ -787,15 +780,16 @@ class RuntimeRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = self.prepare(root)
+            path = root / "connections.json"
             site = load_json(path)
             site["transport"] = {"adapter": "http-post", "url": "https://example.invalid"}
             write_json(path, site)
             with patch("decor2hl7.runtime.source.extract") as extract:
                 status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
-            self.assertIn("adapter differs", output)
+            self.assertIn("unknown", output)
             extract.assert_not_called()
-            site["transport"] = {"adapter": "spool", "directory": "deployment/spool"}
+            site["transport"] = {"directory": "deployment/spool"}
             write_json(path, site)
             status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
@@ -815,7 +809,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             root = Path(tmp)
             site_path = self.prepare(root, compile=False)
             site = load_json(site_path)
-            site["source"]["require_snapshot_advance"] = True
+            site["input"]["extraction"]["require_snapshot_advance"] = True
             write_json(site_path, site)
             self.compile(root)
             status, output = self.run_source(root)
@@ -823,8 +817,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
             shutil.copy(site_path.parent / "source.sqlite", site_path.parent / "other.sqlite")
             with sqlite3.connect(site_path.parent / "other.sqlite") as connection:
                 connection.execute("UPDATE cases SET written_at = '2026-05-01T12:00:00+00:00'")
-            site["source"]["database"] = "other.sqlite"
-            write_json(site_path, site)
+            local = load_json(root / "connections.json")
+            local["source"]["database"] = str((site_path.parent / "other.sqlite").relative_to(root))
+            write_json(root / "connections.json", local)
             status, output = self.run_source(root)
             self.assertEqual(status, 0, output)
             status, output = self.run_source(root)
@@ -880,7 +875,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             root = Path(tmp)
             self.prepare(root)
             self.assertEqual(self.run_source(root, send=False)[0], 0)
-            document = next(transaction_out_dir(root).glob("*.xml"))
+            document = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.xml"))
             info = load_json(document.with_suffix(".json"))
             state.record_delivery(root / "state", key=info["state_key"], digest="different", document_version=1, file="other.xml", spec_version="example-release", document_id=info["document_id"], set_id=info["set_id"])
             with patch("decor2hl7.runtime.transport.send") as send, redirect_stderr(StringIO()):
@@ -893,7 +888,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 root = Path(tmp)
                 self.prepare(root)
                 self.assertEqual(self.run_source(root, send=False)[0], 0)
-                sidecar = next(transaction_out_dir(root).glob("*.json"))
+                sidecar = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.json"))
                 value = load_json(sidecar)
                 del value[key]
                 write_json(sidecar, value)
@@ -907,7 +902,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             root = Path(tmp)
             self.prepare(root)
             self.assertEqual(self.run_source(root, send=False)[0], 0)
-            sidecar = next(transaction_out_dir(root).glob("*.json"))
+            sidecar = next(transaction_out_dir(root, selected_release(root), selected_transaction(root)).glob("*.json"))
             value = load_json(sidecar)
             value["prepared_at"] = "2026-06-01T12:00:00"
             write_json(sidecar, value)
@@ -920,13 +915,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = self.prepare(root)
+            path = root / "connections.json"
             site = load_json(path)
             site["transport"]["typo"] = True
             write_json(path, site)
             with patch("decor2hl7.runtime.source.extract") as extract:
                 status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
-            self.assertIn("unsupported transport", output)
+            self.assertIn("unknown", output)
             extract.assert_not_called()
 
     def test_all_committed_revision_artifacts_survive_corrections_and_absence(self) -> None:
@@ -939,7 +935,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                     connection.execute("UPDATE cases SET note = ?", (note,))
                 status, output = self.run_source(root)
                 self.assertEqual(status, 0, output)
-            out = transaction_out_dir(root)
+            out = transaction_out_dir(root, selected_release(root), selected_transaction(root))
             self.assertEqual(len(list(out.glob("*.xml"))), 3)
             self.assertEqual(_prune_absent_pending(out, set(), root / "state"), 0)
             with sqlite3.connect(root / "state/state.sqlite") as connection:

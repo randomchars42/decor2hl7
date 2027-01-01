@@ -16,7 +16,7 @@ from .workspace import (
     set_transaction,
     transaction_spec_dir,
 )
-from ..lib.paths import load_settings, selected_release, selected_transaction
+from .workspace import load_settings, selected_release, selected_transaction
 
 
 def _network(root: Path, ipv6_override: bool = False) -> tuple[str, str, bool, str]:

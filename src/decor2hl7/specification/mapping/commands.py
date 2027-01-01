@@ -12,12 +12,12 @@ from ..bundle import cda_mapping_path
 from ..bundle import admit_mapping, mapping_lock as _mapping_lock
 from ...cli_support import workspace_root
 from ..cda_contracts import cda_model
-from ...lib.contracts import dataset_model
+from ..dataset_contract import dataset_model
 from ..contracts import target_mapping
 from ...i18n import localized, message as _msg
 from ...ui import copy_generated_guide, out as _out, say as _say
 from ...lib.io import copy_if_missing, load_json, write_json
-from ...lib.paths import selected_release, selected_transaction
+from ..workspace import selected_release, selected_transaction
 from ..workspace import transaction_model_dir, transaction_test_dir
 from ..build import _print_source_parity, _report_coverage, _verify_compiled_sources
 
@@ -243,7 +243,7 @@ def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
             str(rule.get("channel") or "?")
             if isinstance(rule, Mapping) else "?"
         )
-        _out(f"{_msg('ui.site_config_required')} cda.{channel}[{name!r}]")
+        _out(f"{_msg('ui.site_config_required')} site.values[{name!r}] ({channel})")
     try:
         completion_flavor = required_unmapped_null_flavor(cda_mapping)
     except ValueError:

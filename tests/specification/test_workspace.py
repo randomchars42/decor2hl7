@@ -5,8 +5,9 @@ import unittest
 from codecs import BOM_UTF8
 from pathlib import Path
 
-from decor2hl7.lib.mapping import model_mapping_errors
-from decor2hl7.lib import io, paths
+from decor2hl7.specification.mapping.identity import model_mapping_errors
+from decor2hl7.lib import io
+from decor2hl7.lib.paths import transaction_out_dir
 from decor2hl7.specification import workspace
 from decor2hl7.runtime.state import state_dir
 from decor2hl7.specification import validation as validate
@@ -21,7 +22,7 @@ from decor2hl7.specification.workspace import (
 )
 from decor2hl7.runtime.input import input_dir
 from decor2hl7.lib.io import load_json
-from decor2hl7.lib.paths import transaction_site_dir
+from decor2hl7.specification.workspace import transaction_site_dir
 
 
 RELEASE = {"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}
@@ -63,14 +64,14 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with self.assertRaisesRegex(ValueError, "workspace is not initialized"):
-                paths.load_settings(root)
+                workspace.load_settings(root)
             init_workspace(root)
             with self.assertRaisesRegex(ValueError, "no release selected"):
-                paths.selected_release(root)
+                workspace.selected_release(root)
             with self.assertRaisesRegex(ValueError, "no release selected"):
                 set_transaction(root, TRANSACTION)
             with self.assertRaisesRegex(ValueError, "no transaction selected"):
-                paths.selected_transaction(root)
+                workspace.selected_transaction(root)
 
             invalid = root / "invalid.json"
             invalid.write_text("[]", encoding="utf-8")
@@ -86,7 +87,7 @@ class WorkspaceTests(unittest.TestCase):
 
             release = RELEASE["key"]
             transaction = TRANSACTION["key"]
-            self.assertEqual(paths.settings_path(root), root / "decor2hl7.json")
+            self.assertEqual(workspace.settings_path(root), root / "decor2hl7.json")
             self.assertEqual(state_dir(root), root / "state")
             self.assertEqual(
                 workspace.transaction_spec_dir(root),
@@ -95,9 +96,9 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(
                 workspace.release_mapping_dir(root), root / "mapping" / release
             )
-            self.assertEqual(paths.release_site_dir(root), root / "site" / release)
+            self.assertEqual(workspace.release_site_dir(root), root / "site" / release)
             self.assertEqual(
-                paths.transaction_out_dir(root),
+                transaction_out_dir(root, workspace.selected_release(root), workspace.selected_transaction(root)),
                 root / "out" / release / transaction,
             )
 
@@ -127,29 +128,21 @@ class WorkspaceTests(unittest.TestCase):
             self.assertIsNone(load_json(root / "decor2hl7.json")["release"])
             set_release(root, RELEASE)
             set_transaction(root, TRANSACTION)
-            # Selection commands do not create release/transaction artifact paths.
+            # Selection commands do not create release/transaction artifact workspace.
             self.assertFalse(release_spec_dir(root).exists())
             self.assertFalse(transaction_model_dir(root).exists())
             self.assertFalse(transaction_mapping_dir(root).exists())
             self.assertFalse(transaction_site_dir(root).exists())
             self.assertFalse(transaction_test_dir(root).exists())
 
-    def test_external_input_directory_uses_override_then_workspace_default(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as configured, tempfile.TemporaryDirectory() as override:
+    def test_external_input_directory_uses_explicit_runtime_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as override:
             root = Path(tmp)
-            init_workspace(root)
-            settings = load_json(root / "decor2hl7.json")
-            settings["input"]["directory"] = configured
-            from decor2hl7.lib.io import write_json
-            write_json(root / "decor2hl7.json", settings)
-            self.assertEqual(input_dir(root), Path(configured).resolve())
-            self.assertEqual(input_dir(root, override), Path(override).resolve())
-            settings = load_json(root / "decor2hl7.json")
-            settings["input"]["directory"] = "relative-input"
-            from decor2hl7.lib.io import write_json
-            write_json(root / "decor2hl7.json", settings)
-            self.assertEqual(input_dir(root, required=False), (root / "relative-input").resolve())
-            self.assertFalse((root / "raw").exists())
+            (root / "relative-input").mkdir()
+            self.assertEqual(input_dir(root, None, "relative-input"), (root / "relative-input").resolve())
+            self.assertEqual(input_dir(root, override, "relative-input"), Path(override).resolve())
+            with self.assertRaises(ValueError):
+                input_dir(root, None)
 
     def test_config_validation_requires_all_fields(self) -> None:
         errors = model_mapping_errors({"fields": {"a": {}, "b": {}}}, "csv-mapping", {"fields": {"a": "cases:a"}})

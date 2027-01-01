@@ -86,8 +86,10 @@ class ImportTests(unittest.TestCase):
         for stage in stages:
             with self.subTest(stage=stage):
                 forbidden = {f"decor2hl7.{other}" for other in stages if other != stage}
+                if stage == "site":
+                    forbidden.update({"decor2hl7.lib.template", "decor2hl7.lib.execution_template", "decor2hl7.lib.records"})
                 if stage != "runtime":
-                    forbidden.update({"decor2hl7.runtime.input", "decor2hl7.lib.csv"})
+                    forbidden.update({"decor2hl7.runtime.input", "decor2hl7.runtime.csv"})
                 result = self._run_isolated(
                     "import sys; "
                     f"import decor2hl7.{stage}.cli; "

@@ -13,7 +13,7 @@ writes documents and delivery history to an independent operational workspace:
 /data/decor2hl7-test-input/                 external input snapshot
 WORKSPACE/
 ├── deployment/                            compiled execution products
-├── site/2026.1.2/site.json                 private connections (optional)
+├── connections.json                       private connections (optional)
 ├── out/2026.1.2/notaufnahmeregister--60/     XML documents and JSON sidecars
 ├── spool/                                 local test handover
 └── state/                                 SQLite history, snapshots, quarantine
@@ -22,8 +22,8 @@ WORKSPACE/
 `input-definition.json` selects the release and transaction. Neither the specification
 cache nor the reviewed mapping or original model is needed. Use
 `--deployment PATH` to choose another compiled deployment directory. Use
-`--site-config PATH` for local connection settings if stored elsewhere; the
-default private file is `site/<release>/site.json`. Its database connection,
+`--connections PATH` for local connection settings if stored elsewhere; the
+default private file is `ROOT/connections.json`. Its database connection,
 HTTP URL/headers or spool directory remain local; the compiled policy and
 adapter do not change. Output and history belong to the operational root.
 Keep the deployment immutable; compile to a new directory for SQL or policy

@@ -24,8 +24,8 @@ class StateTests(unittest.TestCase):
     def test_state_lifecycle_increments_versions_and_appends_history(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            first = state.fingerprint({"values": {"a": 1}})
-            second = state.fingerprint({"values": {"a": 2}})
+            first = state.fingerprint({'data': {'a': 1}})
+            second = state.fingerprint({'data': {'a': 2}})
             self.assertEqual(state.load_state(directory), {"version": 2, "documents": {}})
             self.assertEqual(state.classify(directory, "document", first), ("NEW", 1))
 
@@ -71,7 +71,7 @@ class StateTests(unittest.TestCase):
     def test_state_change_detection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
-            digest = state.fingerprint({"values": {"a": 1}})
+            digest = state.fingerprint({'data': {'a': 1}})
             self.assertEqual(state.classify(path, "tx::x", digest), ("NEW", 1))
             state.record_delivery(path, key="tx::x", digest=digest, document_version=1, file="x.xml", spec_version="v")
             self.assertEqual(state.classify(path, "tx::x", digest)[0], "UNCHANGED")
@@ -82,13 +82,13 @@ class StateTests(unittest.TestCase):
                 )
 
     def test_state_fingerprint_includes_repeating_instances(self) -> None:
-        a = {"values": {}, "instances": {"med": [{"values": {"drug": "A", "route": None}}, {"values": {"drug": "B", "route": "oral"}}]}}
-        b = {"values": {}, "instances": {"med": [{"values": {"drug": "A", "route": "oral"}}, {"values": {"drug": "B", "route": None}}]}}
+        a = {'data': {'med': [{'key': 'fixture-1', 'data': {'drug': 'A'}}, {'key': 'fixture-2', 'data': {'drug': 'B', 'route': 'oral'}}]}}
+        b = {'data': {'med': [{'key': 'fixture-1', 'data': {'drug': 'A', 'route': 'oral'}}, {'key': 'fixture-2', 'data': {'drug': 'B'}}]}}
         self.assertNotEqual(state.fingerprint(a), state.fingerprint(b))
 
     def test_state_fingerprint_ignores_csv_row_provenance(self) -> None:
-        a = {"values": {}, "instances": {"med": [{"source": "medications", "row": 2, "values": {"drug": "A"}}]}}
-        b = {"values": {}, "instances": {"med": [{"source": "medications", "row": 99, "values": {"drug": "A"}}]}}
+        a = {'data': {'med': [{'key': 'fixture-1', 'data': {'drug': 'A'}}]}}
+        b = {'data': {'med': [{'key': 'fixture-1', 'data': {'drug': 'A'}}]}}
         self.assertEqual(state.fingerprint(a), state.fingerprint(b))
 
     def test_run_ledger_records_completed_snapshot_and_lock_is_exclusive(self) -> None:
@@ -177,7 +177,7 @@ class StateTests(unittest.TestCase):
                 self.assertNotIn("source_stream", [row[1] for row in connection.execute("PRAGMA table_info(runs)")])
 
     def test_state_fingerprint_changes_with_transformation_context(self) -> None:
-        record = {"values": {"a": 1}, "instances": {}}
+        record = {'data': {'a': 1}}
         self.assertNotEqual(
             state.fingerprint(record, {"mapping": "A"}),
             state.fingerprint(record, {"mapping": "B"}),

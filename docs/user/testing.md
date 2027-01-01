@@ -68,7 +68,7 @@ Keep these parts aligned when adding or changing cases:
 |---|---|
 | `release`, `transaction` | Match the workspace's release key, transaction key, OID, and effective date. |
 | `input` | Integration only: declare every CSV, join column, cardinality and occurrence key. No CSV data is needed for mapping tests. |
-| `codes`, `site.cda` | Explicit integration aliases and required test-site construction values. |
+| `codes`, `site.values` | Explicit integration aliases and required test-site construction values. |
 | `expected.cases`, `expected.documents` | List case identifiers in normalized record order and the corresponding document count. |
 | `expected.case_fields` | Declare fields that must be present or absent after normalization, and `present_templates` or `absent_templates` for each case. |
 | `expected.coverage` | Require all mapped fields, or state the intended coverage and any reviewed exclusions explicitly. |
@@ -147,31 +147,21 @@ using `/data/decor2hl7-work` as the prepared site's workspace:
 
 ```bash
 mkdir -p test/site
-cp /data/decor2hl7-work/site/2026.1.2/site.json test/site/
-cp /data/decor2hl7-work/site/2026.1.2/notaufnahmeregister--60/csv-mapping.json test/site/
-cp /data/decor2hl7-work/site/2026.1.2/notaufnahmeregister--60/codes-mapping.json test/site/
+cp -a /data/decor2hl7-work/site/2026.1.2/notaufnahmeregister--60/. test/site/
 ```
 
-Copy any transaction SQL files beside these files, preserving their relative
-paths. With `--site-config test/site`, all three JSON files live together.
-Relative database paths now resolve beside this copied `site.json`.
-
-In `test/site/site.json`, use approved test identifiers, a test database or
-non-production export, and this local transport:
+Use `--site-config test/site/site.json`. Relative SQL paths are preserved.
+Use approved test identifiers and site values. Choose the spool adapter in
+the copied site file and supply its destination in the private runtime file
+`test/connections.json`:
 
 ```json
-{
-  "transport": {
-    "adapter": "spool",
-    "directory": "/data/decor2hl7-test/test/spool"
-  },
-  "operation": { "failure_threshold": 0 }
-}
+{"transport": {"directory": "/data/decor2hl7-test/test/spool"}}
 ```
 
-Merge these settings into the copied file. For a CSV-only test, set
-`source.adapter` to `null`. For database extraction, point the copied source
-settings and credential variable at the test database.
+For CSV tests, set `input.adapter` to `csv`, remove `input.extraction`,
+and set each source path to its representative CSV. For database tests, retain
+the SQL paths and set a test connection in `test/connections.json`.
 
 Put complete representative CSVs in `/data/site-test-input/`, using the site's
 actual filenames and columns. Include local codes, empty optional values,
@@ -180,16 +170,16 @@ published in this test workspace, compile them first:
 
 ```bash
 decor2hl7-spec compile-template --output portable
-decor2hl7-site check-site --site-config test/site
-decor2hl7-site compile-deployment --site-config test/site --output test/csv-deployment
+decor2hl7-site check-site --site-config test/site/site.json
+decor2hl7-site compile-deployment --site-config test/site/site.json --output test/csv-deployment
 decor2hl7-runtime check-input --deployment test/csv-deployment --input /data/site-test-input
 ```
 
 For a database, extract into a fresh directory and validate its CSVs instead:
 
 ```bash
-decor2hl7-site compile-deployment --site-config test/site --output test/site-deployment
-decor2hl7-runtime extract-source --deployment test/site-deployment --site-config test/site \
+decor2hl7-site compile-deployment --site-config test/site/site.json --output test/site-deployment
+decor2hl7-runtime extract-source --deployment test/site-deployment --connections test/connections.json \
   --output test/snapshots/site-1 --since 2026-01-01
 decor2hl7-runtime check-input --deployment test/site-deployment --input test/snapshots/site-1
 ```
@@ -265,12 +255,12 @@ Use the [SQLite baseline](#build-a-runnable-sqlite-baseline) in the separate
 `/tmp/decor2hl7-integration/workspace`, with its own output and history. Run the
 commands below from that directory. To test your own site, use the
 [copied test workspace](#prepare-a-test-workspace) instead and add
-`--deployment test/site-deployment --site-config test/site` to runtime commands
+`--deployment test/site-deployment --connections test/connections.json` to runtime commands
 that use connections, and only `--deployment test/site-deployment` to
 `status`. CDA validation uses the specification workspace and XML paths. First compile the reviewed test site with
-`compile-deployment --site-config test/site --output test/site-deployment`
+`compile-deployment --site-config test/site/site.json --output test/site-deployment`
 if you have not already done so. For CSV input, use `transform --deployment
-test/site-deployment --site-config test/site --input /data/site-test-input`
+test/site-deployment --connections test/connections.json --input /data/site-test-input`
 and replay with `run` using those options plus `--send`.
 
 ### Prepare, validate, deliver, and replay

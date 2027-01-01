@@ -21,7 +21,8 @@ from typing import Any, Mapping
 
 from ..lib.io import load_json, write_json
 from ..i18n import Translator
-from ..lib.source_config import _uses_odbc_login, _uses_odbc_server, odbc_config_error, query_path
+from .source_config import _uses_odbc_login, _uses_odbc_server, odbc_config_error
+from .input import snapshot_filename
 
 
 MANIFEST = ".decor2hl7-snapshot.json"
@@ -29,67 +30,32 @@ DEFAULT_SQL_SERVER_DRIVER = "ODBC Driver 18 for SQL Server"
 
 
 def _source_config(site: Mapping[str, Any]) -> Mapping[str, Any]:
-    value = site.get("source", {})
-    if not isinstance(value, Mapping) or value.get("adapter") not in ("odbc", "sqlite"):
+    cfg = site["input"]
+    if cfg["adapter"] not in ("odbc", "sqlite"):
         raise ValueError(Translator().text("ui.source_adapter_required"))
-    return value
+    return {"adapter": cfg["adapter"], **cfg["extraction"], **site.get("source", {})}
 
 
 def _input_sources(site: Mapping[str, Any]) -> Mapping[str, Any]:
-    input_config = site.get("input", {})
-    sources = input_config.get("sources", {}) if isinstance(input_config, Mapping) else {}
-    if not isinstance(sources, Mapping) or not sources:
-        raise ValueError("site input.sources must configure at least one source")
-    return sources
+    return dict(site["input"]["sources"])
 
 
-def _source_file(name: str, value: Any) -> str:
-    if isinstance(value, str):
-        return value
-    if isinstance(value, Mapping):
-        return str(value.get("file") or f"{name}.csv")
-    return f"{name}.csv"
+def _source_cardinality(value: Mapping[str, Any]) -> str:
+    return str(value["cardinality"])
 
 
-def _snapshot_destination(root: Path, name: str, value: Any) -> Path:
-    relative = Path(_source_file(name, value))
-    if (
-        str(relative) in {"", "."} or relative.is_absolute()
-        or ".." in relative.parts
-    ):
-        raise ValueError(
-            f"input source {name!r} file must be a relative path inside the snapshot"
-        )
-    return root / relative
+def _occurrence_columns(value: Mapping[str, Any]) -> tuple[str, ...]:
+    return tuple(value.get("occurrences", {}).values())
 
 
-def _source_cardinality(value: Any) -> str:
-    return str(value.get("cardinality") or "1:1") if isinstance(value, Mapping) else "1:1"
+def _order_columns(value: Mapping[str, Any]) -> tuple[str, ...]:
+    return tuple(value.get("order_by", []))
 
 
-def _occurrence_columns(value: Any) -> tuple[str, ...]:
-    occurrence = value.get("occurrence_keys", {}) if isinstance(value, Mapping) else {}
-    if not isinstance(occurrence, Mapping):
-        return ()
-    return tuple(str(column) for column in occurrence.values())
-
-
-def _order_columns(value: Any) -> tuple[str, ...]:
-    raw = value.get("order_by", []) if isinstance(value, Mapping) else []
-    return tuple(str(column) for column in raw) if isinstance(raw, list) else ()
-
-
-def _join_column(value: Any, default: str) -> str:
-    if isinstance(value, Mapping) and value.get("join_column"):
-        return str(value["join_column"])
-    return default
-
-
-def _required_source_columns(value: Any) -> set[str]:
+def _required_source_columns(value: Mapping[str, Any]) -> set[str]:
     result = {*_occurrence_columns(value), *_order_columns(value)}
-    primary = value.get("primary", {}) if isinstance(value, Mapping) else {}
-    if isinstance(primary, Mapping) and primary.get("column"):
-        result.add(str(primary["column"]))
+    if primary := value.get("primary"):
+        result.add(primary["column"])
     return result
 
 
@@ -116,7 +82,12 @@ def _source_identity(
     identity = {
         "adapter": config["adapter"], "location": location,
         "written_at_column": config.get("written_at_column"),
-        "input": dict(input_config), "queries": dict(queries),
+        "input": {key: value for key, value in input_config.items()
+                  if key not in {"extraction", "fields", "sources"}},
+        # Query bytes, not the package-relative location, identify a SQL source.
+        "sources": {name: {key: value for key, value in source.items() if key != "path"}
+                    for name, source in input_config.get("sources", {}).items()},
+        "queries": dict(queries),
     }
     return hashlib.sha256(json.dumps(
         identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
@@ -263,15 +234,9 @@ def query_errors(site: Mapping[str, Any], site_dir: Path) -> list[str]:
         sources = _input_sources(site)
     except ValueError as error:
         return [str(error)]
-    queries = config.get("queries", {})
-    if not isinstance(queries, Mapping):
-        return ["site source.queries must be an object"]
     errors: list[str] = []
-    for name in sources:
-        if name not in queries:
-            errors.append(f"site source.queries is missing {name!r}")
-            continue
-        path = query_path(site_dir, str(name), queries[name])
+    for name, spec in sources.items():
+        path = site_dir / spec["path"]
         if not path.is_file():
             errors.append(f"source query file does not exist: {path}")
     return errors
@@ -297,26 +262,13 @@ def extract(
     if not isinstance(input_config, Mapping):
         raise ValueError("site input must be an object")
     case_source = str(input_config.get("case_source") or "")
-    join_column = str(input_config.get("join_column") or "")
+    join_column = str(input_config.get("record_key") or "")
     if case_source not in sources:
         raise ValueError("site input.case_source must name a configured input source")
     if not join_column:
         raise ValueError(Translator(output_language).text("ui.source_join_required"))
     if _source_cardinality(sources[case_source]) != "1:1":
         raise ValueError("site input.case_source must have cardinality 1:1")
-    filenames = [_source_file(str(name), value) for name, value in sources.items()]
-    if len(filenames) != len(set(filenames)):
-        raise ValueError("configured input sources must use distinct snapshot files")
-
-    queries = config.get("queries", {})
-    if not isinstance(queries, Mapping):
-        raise ValueError("site source.queries must be an object")
-    unknown_queries = sorted(str(name) for name in queries if name not in sources)
-    if unknown_queries:
-        raise ValueError("site source.queries names unknown input sources: " + ", ".join(unknown_queries))
-    missing_queries = sorted(str(name) for name in sources if name not in queries)
-    if missing_queries:
-        raise ValueError("site source.queries is missing: " + ", ".join(missing_queries))
     if output.exists():
         raise ValueError(f"snapshot output already exists: {output}")
 
@@ -334,13 +286,13 @@ def extract(
         ordered_names = [case_source, *sorted(str(name) for name in sources if str(name) != case_source)]
         for source_name in ordered_names:
             source_spec = sources[source_name]
-            path = query_path(site_dir, source_name, queries[source_name])
+            path = site_dir / source_spec["path"]
             if not path.is_file():
                 raise ValueError(f"source query file does not exist: {path}")
             sql = path.read_text(encoding="utf-8-sig")
             query_digests[source_name] = hashlib.sha256(sql.encode("utf-8")).hexdigest()
             columns, rows = _execute(connection, sql, lower_bound)
-            source_join = _join_column(source_spec, join_column)
+            source_join = source_spec.get("record_key", join_column)
             if source_join not in columns:
                 raise ValueError(f"source {source_name!r} does not return join column {source_join!r}")
             missing_columns = sorted(_required_source_columns(source_spec) - set(columns))
@@ -382,7 +334,7 @@ def extract(
             )))
             remaining = tuple(sorted(column for column in columns if column not in sort_columns))
             rows.sort(key=lambda row: tuple(_sort_value(row.get(column)) for column in (*sort_columns, *remaining)))
-            destination = _snapshot_destination(temporary, source_name, source_spec)
+            destination = temporary / snapshot_filename(source_name)
             destination.parent.mkdir(parents=True, exist_ok=True)
             delimiter = str(input_config.get("delimiter") or ",")
             encoding = str(input_config.get("encoding") or "utf-8-sig")

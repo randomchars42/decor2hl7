@@ -4,9 +4,11 @@ import unittest
 from typing import Any
 
 from decor2hl7.lib.handoff import (
-    check_input_definition, check_record_shape, check_site_shape,
-    check_template, occurrence_alignments,
+    check_input_definition, input_index,
 )
+from decor2hl7.lib.execution_template import check_template, occurrence_alignments
+from decor2hl7.lib.site_config import check_site_shape
+from decor2hl7.lib.records import check_record_shape
 
 
 def definition() -> dict[str, Any]:
@@ -100,28 +102,29 @@ class HandoffContractTests(unittest.TestCase):
     def test_csv_and_sql_use_the_same_explicit_mapping(self) -> None:
         spec = definition()
         site: dict[str, Any] = {"input": {"adapter": "csv", "case_source": "cases", "record_key": "id",
-                          "sources": {"cases": {"path": "cases.csv"},
-                                      "med": {"path": "med.csv", "occurrences": {"medication": "med_id"}},
-                                      "dose": {"path": "dose.csv", "occurrences": {"medication": "med_id", "medication.dose": "dose_id"}}},
+                          "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"},
+                                      "med": {"path": "med.csv", "cardinality": "1:n", "occurrences": {"medication": "med_id"}},
+                                      "dose": {"path": "dose.csv", "cardinality": "1:n", "occurrences": {"medication": "med_id", "medication.dose": "dose_id"}}},
                           "fields": {"case.number": {"source": "cases", "column": "id"},
                                      "medication.a": {"source": "med", "column": "drug", "aliases": {"local": "A"}},
                                      "medication.dose.amount": {"source": "dose", "column": "value"}}},
-                "values": {"sender": {"root": "1.2.3"}}}
-        check_site_shape(site, spec)
+                "values": {'sender': {'root': '1.2.3'}}}
+        check_site_shape(site, spec, input_index(spec)["fields"])
         for adapter in ("sqlite", "odbc"):
             sql = deepcopy(site)
             sql["input"]["adapter"] = adapter
             for source in sql["input"]["sources"].values():
                 source["path"] = source["path"].replace(".csv", ".sql")
-            check_site_shape(sql, spec)
+            sql["input"]["extraction"] = {"written_at_column": "written"}
+            check_site_shape(sql, spec, input_index(spec)["fields"])
             self.assertEqual(sql["input"]["fields"], site["input"]["fields"])
         del site["input"]["sources"]["dose"]["occurrences"]["medication"]
         with self.assertRaises(ValueError):
-            check_site_shape(site, spec)
+            check_site_shape(site, spec, input_index(spec)["fields"])
 
     def test_sparse_record_and_nested_occurrence_identity(self) -> None:
         spec = definition()
-        record: dict[str, Any] = {"key": "case-1", "data": {"medication": [
+        record: dict[str, Any] = {"key": "case-1", "problems": [], "data": {"medication": [
             {"key": "m1", "data": {"a": {"canonical": "Unknown", "raw": "unknown"},
                                    "dose": [{"key": "d1", "data": {"amount": {"value": 2, "unit": "mg"}}}]}},
             {"key": "m2", "data": {}},

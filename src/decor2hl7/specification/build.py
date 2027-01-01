@@ -12,7 +12,7 @@ from ..cli_support import workspace_root
 from ..i18n import message as _msg
 from ..ui import out as _out, say as _say
 from ..lib.io import load_json, write_json
-from ..lib.paths import load_settings, selected_release, selected_transaction
+from .workspace import load_settings, selected_release, selected_transaction
 from .workspace import release_spec_dir, transaction_model_dir, transaction_spec_dir
 
 

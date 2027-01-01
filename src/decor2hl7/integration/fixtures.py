@@ -49,7 +49,12 @@ def setup_input_fixture(
     config_root = test_dir / "config"
     out_root = test_dir / "out"
     fields = model.get("fields", {})
-    site = synthetic_site(release, cda, cda_mapping)
+    site = synthetic_site(cda, cda_mapping)
+    site["input"] = {
+        "adapter": "csv", "record_key": "case_id", "case_source": "cases",
+        "encoding": "utf-8-sig", "delimiter": ",", "decimal_separator": ".",
+        "empty_is_null": True, "null_values": ["NULL", "NA", "N/A"], "sources": {},
+    }
     scenario_meta: dict[str, Any] | None = None
     repeat_sources: list[dict[str, Any]] = []
     if scenario_dir is not None:
@@ -90,7 +95,7 @@ def setup_input_fixture(
             generated_csv_fields[path] = f"cases:{path}"
         _write_csv(input_root / "cases.csv", case_headers, [case_row])
         site["input"]["sources"]["cases"] = {
-            "file": "cases.csv", "cardinality": "1:1"
+            "path": "cases.csv", "cardinality": "1:1"
         }
 
         for chain, paths in sorted(by_chain.items()):
@@ -120,9 +125,9 @@ def setup_input_fixture(
                 rows.append(row)
             _write_csv(input_root / f"{source}.csv", headers, rows)
             site["input"]["sources"][source] = {
-                "file": f"{source}.csv",
+                "path": f"{source}.csv",
                 "cardinality": "1:n",
-                "occurrence_keys": occurrence_columns,
+                "occurrences": occurrence_columns,
             }
             repeat_sources.append({
                 "source": source, "repeat_chain": list(chain), "rows": row_count
@@ -133,16 +138,16 @@ def setup_input_fixture(
 
     config_root.mkdir(parents=True, exist_ok=True)
     out_root.mkdir(parents=True, exist_ok=True)
-    csv_mapping = {
-        "version": 1,
-        "join": {"column": str(site["input"].get("join_column") or "case_id")},
-        "fields": {path: csv_fields.get(path) for path in fields},
-    }
-    codes_mapping: dict[str, Any] = {"fields": {}}
-    if scenario_meta is not None:
-        codes_mapping.setdefault("fields", {}).update(scenario_meta["codes"])
-    write_json(config_root / "csv-mapping.json", csv_mapping)
-    write_json(config_root / "codes-mapping.json", codes_mapping)
+    config = site["input"]
+    aliases = scenario_meta["codes"] if scenario_meta is not None else {}
+    config["fields"] = {}
+    for path, locator in csv_fields.items():
+        if locator is None:
+            continue
+        source, column = locator.split(":", 1)
+        config["fields"][path] = {"source": source, "column": column}
+        if path in aliases:
+            config["fields"][path]["aliases"] = aliases[path]
     write_json(config_root / "site.json", site)
 
     all_mapped = sorted({

@@ -28,7 +28,7 @@ class AssertionTests(unittest.TestCase):
         }]}
         evidence: dict[str, Any] = {}
         payload, _ = emit(
-            {"key": "x", "values": {}, "instances": {}}, {"fields": {}}, compiled,
+            {'key': 'x', 'data': {}}, {"fields": {}}, compiled,
             {"fields": {}}, {"null_flavor": {}}, validation_evidence=evidence,
         )
         errors, warnings = validate_render_evidence(ET.fromstring(payload), compiled, evidence["cda_evidence"])

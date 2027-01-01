@@ -13,7 +13,7 @@ from typing import Any, Callable, Mapping
 from .. import __version__
 from ..lib.io import load_json
 from ..i18n import Translator
-from ..lib.transport_config import (
+from .transport_config import (
     configured_name,
     transport_configuration,
 )

@@ -1,85 +1,35 @@
-"""Compile one admitted site configuration into an immutable deployment directory."""
-
+"""Package the unchanged portable files and a single authored site mapping."""
 from __future__ import annotations
 
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Mapping
 
-from .configuration import load_site_bundle, validate_site_bundle
+from .configuration import load_site_bundle
 from ..lib.handoff import PORTABLE_FILES, portable_directory
 from ..i18n import message as _msg
-from ..lib.source_config import query_path
 from ..lib.io import write_json
 
 
-def _site_policy(
-    site: Mapping[str, Any], site_dir: Path, destination: Path,
-) -> dict[str, Any]:
-    """Freeze transformation policy and SQL, not private connection settings."""
-    policy = {
-        key: site[key] for key in (
-            "version", "release", "timezone", "organization", "identifiers",
-            "null_flavor", "input", "cda", "operation",
-        ) if key in site
-    }
-    source = site.get("source")
-    if isinstance(source, Mapping):
-        source_policy = {
-            key: source[key] for key in (
-                "adapter", "written_at_column", "window_days", "require_snapshot_advance",
-            ) if key in source
-        }
-        if source.get("adapter") in ("odbc", "sqlite"):
-            queries = {}
-            for index, (name, configured) in enumerate(source["queries"].items()):
-                path = query_path(site_dir, name, configured)
-                if not path.is_file():
-                    raise ValueError(_msg("ui.deployment_query_missing", path=path))
-                # No dependence on original SQL paths or source names as filenames.
-                relative = f"sql/{index:04d}.sql"
-                target = destination / relative
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # Read as extraction does (including UTF-8 BOM), check decoding,
-                # and preserve exact bytes for provenance.
-                contents = path.read_bytes()
-                contents.decode("utf-8-sig")
-                target.write_bytes(contents)
-                queries[name] = relative
-            source_policy["queries"] = queries
-        policy["source"] = source_policy
-    elif "source" in site:
-        policy["source"] = source
-    if "transport" in site:
-        transport = site["transport"]
-        policy["transport"] = {
-            key: transport[key] for key in ("adapter", "timeout") if key in transport
-        }
-    return policy
-
-
-def compile_deployment(
-    root: Path, destination: Path,
-    *, portable_override: str | Path | None = None,
-    site_config_override: str | Path | None = None,
-) -> None:
-    """Combine the already compiled portable files with checked site policy."""
+def compile_deployment(root: Path, destination: Path, *, portable_override: str | Path | None = None,
+                       site_config_override: str | Path | None = None) -> None:
     if destination.exists() or destination.is_symlink():
         raise ValueError(_msg("ui.deployment_output_exists", path=destination))
     portable = portable_directory(root, portable_override)
-    bundle = load_site_bundle(root, portable, site_config_override)
-    validate_site_bundle(bundle)
+    site, query_dir = load_site_bundle(root, portable, site_config_override)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{destination.name}-", dir=destination.parent) as temp:
         staging = Path(temp)
         for name in PORTABLE_FILES:
             shutil.copyfile(portable / name, staging / name)
-        for name, product in (
-            ("csv-mapping.json", bundle.csv_mapping), ("codes-mapping.json", bundle.codes_mapping),
-            ("site.json", _site_policy(bundle.site, bundle.query_dir, staging)),
-        ):
-            write_json(staging / name, product)
+        if site["input"]["adapter"] != "csv":
+            for index, source in enumerate(site["input"]["sources"].values()):
+                relative = f"sql/{index:04d}.sql"
+                target = staging / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(query_dir / source["path"], target)
+                source["path"] = relative
+        write_json(staging / "site.json", site)
         if destination.exists() or destination.is_symlink():
             raise ValueError(_msg("ui.deployment_output_exists", path=destination))
         staging.rename(destination)
