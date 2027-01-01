@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import redirect_stdout, redirect_stderr
+from io import StringIO
+from unittest.mock import patch
 import tempfile
 import unittest
 
 from decor2hl7.specification.bundle import mapping_lock
 from decor2hl7.integration.setup import setup_integration_test
+from decor2hl7.integration.cli import main
 from decor2hl7.specification.scenario import packaged_scenario
 from decor2hl7.lib.io import load_json, write_json
 
@@ -47,6 +51,24 @@ class IntegrationSetupTests(unittest.TestCase):
             packaged_scenario("unpublished-release", "example--1", "valid-reference-cases")
         with self.assertRaisesRegex(ValueError, "identity component"):
             packaged_scenario("example", "../example--1", "valid-reference-cases")
+
+    def test_rehearsal_cli_has_only_integration_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with redirect_stdout(StringIO()) as help_output, self.assertRaises(SystemExit) as exit:
+                main(["--help"])
+            self.assertEqual(exit.exception.code, 0)
+            self.assertIn("setup-integration-test", help_output.getvalue())
+            self.assertNotIn("check-runtime", help_output.getvalue())
+            self.assertNotIn("check-cda-mapping", help_output.getvalue())
+            with patch("decor2hl7.integration.setup.setup_integration_test",
+                       return_value={"cases": ["A"]}) as setup:
+                with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    self.assertEqual(main(["--root", str(root), "setup-integration-test",
+                                           "--output", str(root / "output"),
+                                           "--scenario", "custom"]), 0)
+                self.assertEqual(setup.call_args.args, (root.resolve(), (root / "output").resolve()))
+                self.assertEqual(setup.call_args.kwargs["scenario"], "custom")
 
     def test_existing_output_and_overlap_are_rejected_without_changes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

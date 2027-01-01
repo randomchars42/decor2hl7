@@ -70,10 +70,10 @@ def cmd_construct(args: argparse.Namespace) -> int:
     from .template import read_template
     from .render import emit
 
-    portable = args.portable
-    definition = read_input_definition(portable / INPUT_DEFINITION)
+    template_dir = args.template_dir
+    definition = read_input_definition(template_dir / INPUT_DEFINITION)
     model = input_index(definition)
-    template = read_template(definition, load_json(portable / TEMPLATE), model)
+    template = read_template(definition, load_json(template_dir / TEMPLATE), model)
     site = load_json(explicit_path(args.site_config))
     errors = construction_configuration_errors(site, definition)
     if errors:
@@ -90,7 +90,7 @@ def cmd_construct(args: argparse.Namespace) -> int:
     if len({record["key"] for record in records}) != len(records):
         raise ValueError(_msg("ui.validation_report_invalid"))
     output = explicit_path(args.output)
-    outside_artifacts(output, portable)
+    outside_artifacts(output, template_dir)
     output.mkdir(parents=True, exist_ok=False)
     rows = []
     for index, record in enumerate(records):

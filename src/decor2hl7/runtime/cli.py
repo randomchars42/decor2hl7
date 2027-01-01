@@ -12,7 +12,7 @@ from .commands import (
 from .preflight import cmd_check_runtime
 from .diagnostics import cmd_check_input, cmd_construct
 
-_EXECUTION = ("portable", "site_config")
+_EXECUTION = ("template_dir", "site_config")
 _OPERATION = (*_EXECUTION, "runtime_dir")
 _INPUT = ("input_definition", "site_config")
 

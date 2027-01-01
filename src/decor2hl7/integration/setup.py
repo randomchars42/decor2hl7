@@ -98,16 +98,16 @@ def setup_integration_test(
         from ..runtime.transport_config import configuration_error
         if error := configuration_error({"transport": {**site["transport"], **connections["transport"]}}):
             raise ValueError(error)
-        write_json(bundle / "site.json", site)
+        write_json(bundle / "site.json", site, bom=True)
         (bundle / "connections.json").unlink()
-        write_json(staging / "connections.json", connections)
+        write_json(staging / "connections.json", connections, bom=True)
         errors = verify_manifest(spec_dir)
         if errors:
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
         compiler_inputs(spec_dir, transaction_spec_dir(root, release, transaction))
 
         settings = load_settings(root)
-        write_json(workspace / "decor2hl7.json", settings)
+        write_json(workspace / "decor2hl7.json", settings, bom=True)
         shutil.copytree(spec_dir, release_spec_dir(workspace, release))
         target_model = transaction_model_dir(workspace, release, transaction)
         target_model.mkdir(parents=True)
@@ -117,8 +117,8 @@ def setup_integration_test(
             shutil.copytree(model_dir / "conformance-validation", target_model / "conformance-validation")
         target_mapping_dir = transaction_mapping_dir(workspace, release, transaction)
         target_mapping_dir.mkdir(parents=True)
-        for source, name in ((mapping_path, "cda-mapping.json"), (mapping_path.parent / "mapping-lock.json", "mapping-lock.json")):
-            shutil.copyfile(source, target_mapping_dir / name)
+        write_json(target_mapping_dir / "cda-mapping.json", mapping, bom=True)
+        shutil.copyfile(mapping_path.parent / "mapping-lock.json", target_mapping_dir / "mapping-lock.json")
         if (root / "config").is_dir():
             shutil.copytree(root / "config", workspace / "config")
 
@@ -137,12 +137,12 @@ def setup_integration_test(
         compiler_inputs(copied_spec, transaction_spec_dir(workspace, release, transaction))
 
         from ..specification.template import compile_template
-        compile_template(workspace, staging / "portable")
+        compile_template(workspace, staging / "compiled")
         write_json(staging / "config.json", {
-            "portable": "portable", "site_config": "site/site.json",
+            "template_dir": "compiled", "site_config": "site/site.json",
             "connections": "connections.json", "runtime_dir": "runtime",
             "input": "fixture/input",
-        })
+        }, bom=True)
         checked = _stage_cli("site", None, "en", "check-site", "--config", str(staging / "config.json"))
         if checked.returncode:
             raise ValueError(checked.stderr.strip() or checked.stdout.strip())

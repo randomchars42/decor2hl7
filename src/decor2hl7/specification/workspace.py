@@ -18,21 +18,21 @@ def settings_path(root: Path) -> Path:
 def load_settings(root: Path) -> dict[str, Any]:
     path = settings_path(root)
     if not path.exists():
-        raise ValueError(f"workspace is not initialized: missing {path}; run `decor2hl7 init`")
+        raise ValueError(f"workspace is not initialized: missing {path}; run `decor2hl7-spec init`")
     return load_json(path)
 
 
 def selected_release(root: Path) -> dict[str, Any]:
     release = load_settings(root).get("release")
     if not isinstance(release, dict) or not release.get("key") or not release.get("date"):
-        raise ValueError("no release selected; run `decor2hl7 list-versions` and `decor2hl7 set-version <KEY>`")
+        raise ValueError("no release selected; run `decor2hl7-spec list-versions` and `decor2hl7-spec set-version <KEY>`")
     return dict(release)
 
 
 def selected_transaction(root: Path) -> dict[str, Any]:
     transaction = load_settings(root).get("transaction")
     if not isinstance(transaction, dict) or not transaction.get("key") or not transaction.get("id"):
-        raise ValueError("no transaction selected; run `decor2hl7 list-transactions` and `decor2hl7 set-transaction <KEY>`")
+        raise ValueError("no transaction selected; run `decor2hl7-spec list-transactions` and `decor2hl7-spec set-transaction <KEY>`")
     return dict(transaction)
 
 
@@ -90,7 +90,7 @@ def set_release(root: Path, release: Mapping[str, Any]) -> None:
 def set_transaction(root: Path, transaction: Mapping[str, Any]) -> None:
     current = load_settings(root)
     if not current.get("release"):
-        raise ValueError("no release selected; run `decor2hl7 list-versions` and `decor2hl7 set-version <KEY>`")
+        raise ValueError("no release selected; run `decor2hl7-spec list-versions` and `decor2hl7-spec set-version <KEY>`")
     current["transaction"] = dict(transaction)
     write_json(settings_path(root), current, bom=True)
 

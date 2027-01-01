@@ -90,7 +90,7 @@ def cmd_validate_cda(args: argparse.Namespace) -> int:
     release, transaction = selected_release(root), selected_transaction(root)
     model_dir = transaction_model_dir(root, release, transaction)
     validator = model_dir / "conformance-validation" / "validator-manifest.json"
-    manifest = load_json(require_path(validator, "run `decor2hl7 build` first"))
+    manifest = load_json(require_path(validator, "run `decor2hl7-spec build` first"))
     if manifest.get("transaction") != {key: transaction.get(key) for key in ("id", "effective_date")}:
         raise ValueError(_msg("ui.deployment_validator_mismatch"))
     documents = [require_path(explicit_path(value), "CDA document does not exist") for value in args.files]

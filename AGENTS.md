@@ -96,8 +96,9 @@ durable fixes in this repository.
   data separation; remove obsolete paths rather than retaining compatibility
   wrappers or alternate readers. Preserve mapping semantics and exact-reference
   verification when changing implementation.
-- Prefer procedural, typed, small, unit-testable functions and one coherent CLI.
-  The combined and stage-specific entry points use the same command definitions.
+- Prefer procedural, typed, small, unit-testable functions and consistent stage
+  CLIs. Each stage owns its command definitions; common parsing conventions
+  and localization are shared. Integration setup has its own test-only entry point.
   Do not introduce a class hierarchy without a recorded reason.
 - Preserve exact artifact identity, effective dates, provenance, occurrence
   identity, and crawl-degraded versus build-degraded distinctions.

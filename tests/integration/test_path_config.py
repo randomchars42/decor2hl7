@@ -9,7 +9,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from decor2hl7.cli import main
 from decor2hl7.site.cli import main as site_main
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.lib.io import write_json
@@ -22,15 +21,15 @@ class PathConfigTests(unittest.TestCase):
             root = Path(tmp)
             config = root / "configs" / "config.json"
             write_json(config, {
-                "portable": "../compiled", "site_config": "wrong.json",
+                "template_dir": "../compiled", "site_config": "wrong.json",
                 "runtime_dir": "../runtime", "input": "missing", "connections": "irrelevant.json",
-            })
+            }, bom=True)
             spec = definition()
             spec["site_values"] = {}
             write_json(root / "compiled/input-definition.json", spec)
             site = {"input": {"adapter": "csv", "record_key": "id", "case_source": "cases",
                               "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}}, "fields": {}}}
-            write_json(root / "site.json", site)
+            write_json(root / "site.json", site, bom=True)
             # Even an unrelated malformed workspace selection must not be read.
             (root / "decor2hl7.json").write_text("not JSON")
             old = Path.cwd()
@@ -38,8 +37,9 @@ class PathConfigTests(unittest.TestCase):
                 os.chdir(root)
                 with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                     self.assertEqual(site_main(["check-site", "--config", str(config), "--site-config", "site.json"]), 0)
-                    self.assertEqual(main(["check-site", "--config", str(config), "--site-config", "site.json"]), 0)
-                    self.assertEqual(main(["--root", str(root), "check-site", "--config", str(config), "--site-config", "site.json"]), 2)
+                    with self.assertRaises(SystemExit) as error:
+                        site_main(["--root", str(root), "check-site", "--config", str(config), "--site-config", "site.json"])
+                    self.assertEqual(error.exception.code, 2)
                     with patch("decor2hl7.runtime.diagnostics.ingest", return_value=[]) as ingest:
                         (root / "input").mkdir()
                         self.assertEqual(runtime_main(["check-input", "--config", str(config), "--site-config", "site.json",
@@ -54,7 +54,7 @@ class PathConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             config = root / "config.json"
-            values: list[dict[str, object]] = [{"send": "yes"}, {"runtime_dir": False}, {"site_config": {}}, {"input": ""}, {"report": []}]
+            values: list[dict[str, object]] = [{"portable": "compiled"}, {"send": "yes"}, {"runtime_dir": False}, {"site_config": {}}, {"input": ""}, {"report": []}]
             for value in values:
                 with self.subTest(value=value), redirect_stdout(StringIO()), redirect_stderr(StringIO()) as error:
                     write_json(config, value)

@@ -34,16 +34,16 @@ fixture:
 ```bash
 mkdir /data/decor2hl7-test
 cd /data/decor2hl7-test
-decor2hl7 init
+decor2hl7-spec init
 cp /data/decor2hl7-reference/decor2hl7.json .
 cp -a /data/decor2hl7-reference/config /data/decor2hl7-reference/spec .
 cp -a /data/decor2hl7-reference/model /data/decor2hl7-reference/mapping .
-decor2hl7 check-cda-mapping
-decor2hl7 setup-test --scenario valid-reference-cases
+decor2hl7-spec check-cda-mapping
+decor2hl7-spec setup-test --scenario valid-reference-cases
 ```
 
 Expect the mapping check to succeed. The copied selection, models, reviewed
-mapping, and lock must agree. Expect fictional CSVs, `config/`, and
+mapping, and lock must agree. Expect authored normalized `records.json`, construction `site.json`, and
 `expected.json` under `test/2026.1.2/notaufnahmeregister--60/`. Run the remaining
 commands here. Guide 2 uses this reviewed setup to create a separate site
 practice environment with its own input database.
@@ -61,13 +61,13 @@ specification**, create a separate workspace, then select, fetch, build, and
 initialize its mapping in order:
 
 ```bash
-decor2hl7 list-versions
-decor2hl7 set-version 2026.1.2
-decor2hl7 list-transactions
-decor2hl7 set-transaction notaufnahmeregister--60
-decor2hl7 fetch
-decor2hl7 build
-decor2hl7 init-cda-mapping
+decor2hl7-spec list-versions
+decor2hl7-spec set-version 2026.1.2
+decor2hl7-spec list-transactions
+decor2hl7-spec set-transaction notaufnahmeregister--60
+decor2hl7-spec fetch
+decor2hl7-spec build
+decor2hl7-spec init-cda-mapping
 ```
 
 `fetch --offline` uses the local cache. When changing the selected specification,
@@ -120,8 +120,8 @@ Save the JSON, refresh the guides, and check that the trees and work queue now
 reflect the decision. Generated Markdown and XML previews are read-only.
 
 ```bash
-decor2hl7 init-cda-mapping
-decor2hl7 check-cda-mapping
+decor2hl7-spec init-cda-mapping
+decor2hl7-spec check-cda-mapping
 ```
 
 Ordinary initialization preserves reviewed selections. `--reset` replaces them
@@ -148,7 +148,7 @@ coverage and emitted XML without production state or transport. Mapping-test
 success and complete CDA conformance are separate results.
 
 ```bash
-decor2hl7 test-cda-mapping
+decor2hl7-spec test-cda-mapping
 decor2hl7-spec validate-cda \
   test/2026.1.2/notaufnahmeregister--60/out/*.xml \
   --report test/2026.1.2/notaufnahmeregister--60/out/conformance
@@ -160,7 +160,7 @@ specification, supply an authored directory with `setup-test --scenario PATH`.
 The scenario must include authored normalized records and construction policy;
 there is no generated smoke-test input. Use `--force` when deliberately replacing
 an existing fixture after mapping changes:
-`decor2hl7 setup-test --scenario valid-reference-cases --force`.
+`decor2hl7-spec setup-test --scenario valid-reference-cases --force`.
 Inspect `out/conformance.md` for validation stages and `out/conformance.json`
 for the complete diagnostics.
 
@@ -169,10 +169,10 @@ for the complete diagnostics.
 Publish the site-independent execution files after mapping review:
 
 ```bash
-decor2hl7-spec compile-template --output portable
+decor2hl7-spec compile-template --output compiled
 ```
 
-Share `portable/` containing `input-definition.json` and `template.json`. Retain
+Share `compiled/` containing `input-definition.json` and `template.json`. Retain
 the full compiled dataset and CDA models in the specification workspace.
 Record remaining decisions and the site requirements listed by the mapping
 check; review guides may be shared for context. The original workspace

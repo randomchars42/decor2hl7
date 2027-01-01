@@ -7,7 +7,8 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
-from decor2hl7.cli import main, parser
+from decor2hl7.specification.cli import main, COMMANDS
+from decor2hl7.cli_support import command_parser
 from decor2hl7.specification.compile.artifacts import write_build_diagnostics
 from decor2hl7.specification.mapping.analysis import cda_mapping_audit
 from decor2hl7.specification.mapping.review_report import reason_for
@@ -41,7 +42,7 @@ class OutputLanguageTests(unittest.TestCase):
                 {"language": "de"},
             )
             self.assertIn("workspace initialisiert", stderr.getvalue())
-            self.assertIn("workspace-Struktur anlegen", parser("de").format_help())
+            self.assertIn("workspace-Struktur anlegen", command_parser("decor2hl7-spec", COMMANDS, "de", workspace=True).format_help())
 
             stdout = StringIO()
             with redirect_stdout(stdout), self.assertRaises(SystemExit):

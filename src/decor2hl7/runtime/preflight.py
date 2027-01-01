@@ -48,7 +48,7 @@ def report_configuration(errors: Sequence[str]) -> int:
 
 
 def cmd_check_runtime(args: argparse.Namespace) -> int:
-    runtime = load_execution(args.portable, args.site_config, args.connections, source=True)
+    runtime = load_execution(args.template_dir, args.site_config, args.connections, source=True)
     errors = configured_source_errors(
         runtime.site, runtime.query_dir, runtime.connection_dir,
         output_language=args.output_language,

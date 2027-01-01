@@ -57,20 +57,20 @@ class ExecutionInputs:
     site: dict[str, Any]
     template: PreparedTemplate
     execution_digest: str
-    portable: Path
+    template_dir: Path
     query_dir: Path
     connection_dir: Path
 
 
-def load_execution(portable: Path, site_config: Path, connections: Path | None = None, *,
+def load_execution(template_dir: Path, site_config: Path, connections: Path | None = None, *,
                    source: bool = False) -> ExecutionInputs:
     from .template import read_template
 
-    definition = read_input_definition(portable / INPUT_DEFINITION)
+    definition = read_input_definition(template_dir / INPUT_DEFINITION)
     model = input_index(definition)
     site = load_json(site_config)
     check_site_shape(site, definition, model["fields"])
-    template_data = load_json(portable / TEMPLATE)
+    template_data = load_json(template_dir / TEMPLATE)
     template = read_template(definition, template_data, model)
     local = local_connections(connections)
     connection_dir = connections.parent if connections is not None else site_config.parent
@@ -81,7 +81,7 @@ def load_execution(portable: Path, site_config: Path, connections: Path | None =
     return ExecutionInputs(
         definition["specification"]["release"], definition["specification"]["transaction"],
         model, site, template, json_digest({"input_definition": definition, "template": template_data}),
-        portable, site_config.parent, connection_dir,
+        template_dir, site_config.parent, connection_dir,
     )
 
 

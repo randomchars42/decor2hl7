@@ -11,15 +11,34 @@ original specification. Provide `--input-definition PATH --site-config PATH`
 or supply those paths through `--config PATH` (see the [README](../../README.md#optional-path-configuration)).
 The checker does not write or package any files.
 
-Supply your own source names, filenames or SQL paths, column mappings, aliases,
-case and occurrence keys. The site supplies required construction values in one
+Author a small `site.json` yourself: no empty mapping slots or source guesses
+are generated. Use the compiled `input-definition.json` as the field catalogue:
+
+- Under `dataset`, follow the named groups and leaf names joined by dots
+  (for example `patient.anschrift.postleitzahl`). Each leaf shows its label,
+  datatype and `occurs: [minimum, maximum]`; a null maximum means unbounded.
+  A field may be required only within an active parent group. The optional
+  `required_value` flag refines the minimum. The field's `domain` references
+  the accepted choices under `domains`.
+- Supply a locator in `input.fields` only for fields actually mapped by your
+  site. Omit unused mappings rather than entering empty strings or null slots.
+  Consult Stage 1's reviewed mapping guides to see which fields feed the CDA.
+  Clinical completeness is checked with representative normalized records,
+  not inferred from the presence of a locator.
+- Fill every declared `site_values` entry in `site.json:values` and provide
+  the `identifier_roots` required by the definition. The mapping check also
+  lists site requirements; `check-site` reports missing values or roots.
+
+Supply your own source names, filenames or SQL paths, column mappings, optional
+aliases, case and occurrence keys. The site supplies required construction values in one
 `values` object; Stage 1 specifies how those values are activated. Keep site
 configuration and SQL access-controlled. Database credentials, receiver URLs
 and spool destinations belong to the separate runtime-only `connections.json`.
 
 In Windows Notepad, use **UTF-8 with BOM** when saving local JSON configuration
 or extraction SQL. The marker lets Notepad recognize UTF-8 when it reopens the
-file. `decor2hl7` also reads UTF-8 files saved without the marker.
+file. Generated editable configuration and rehearsal SQL already include it;
+`decor2hl7` also reads UTF-8 files saved without the marker.
 
 ## Populate the practice workspace
 
@@ -32,12 +51,12 @@ Create a separate environment with a matching packaged scenario, then check its
 generated SQLite source:
 
 ```bash
-decor2hl7 --root /data/decor2hl7-test setup-integration-test \
+decor2hl7-test --root /data/decor2hl7-test setup-integration-test \
   --output /data/decor2hl7-site-test
 cd /data/decor2hl7-site-test
 decor2hl7-site check-site --config config.json
 decor2hl7-runtime extract-source --config config.json --output input/baseline-1 --since 2026-06-01
-decor2hl7 check-input --config config.json --input input/baseline-1
+decor2hl7-runtime check-input --config config.json --input input/baseline-1
 cp -a fixture/input /data/decor2hl7-test-input
 ```
 
@@ -58,7 +77,7 @@ For the CSV exercise below, the last command makes an editable copy of the
 authored input. In `site/site.json`, set
 `input.adapter` to `csv`, remove `input.extraction`, and change each source
 path from its SQL query to its corresponding authored CSV filename. Remove
-the database connection from the runtime connections file for CSV operation. Set the config input path to the copied CSV directory. Then adapt two column mappings and a diagnosis key, keeping all
+the database connection from the runtime connections file for CSV operation. Set the config input path to the copied CSV directory. Then adapt three column mappings and a diagnosis key, keeping all
 other supplied data and configuration.
 
 Examples use release `2026.1.2`, transaction `notaufnahmeregister--60`, and
@@ -73,6 +92,7 @@ local export:
 | File | Existing header | New header |
 |---|---|---|
 | `cases.csv` | `patient.anschrift.postleitzahl` | `postcode` |
+| `cases.csv` | `ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem` | `triage_system` |
 | `diagnoses.csv` | `occurrence_1` | `diagnosis_id` |
 | `diagnoses.csv` | `abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose` | `diagnosis_text` |
 
@@ -84,12 +104,13 @@ Keep every other column and row. The relevant part of the input layout is:
 └── diagnoses.csv
 ```
 
-These excerpts show only the renamed columns. `cases.csv` has one row per case:
+These illustrative fictional excerpts show only the renamed columns; the rows
+in your authored scenario may differ. `cases.csv` has one row per case:
 
 ```csv
-case_id,postcode
-SCENARIO-01,10111
-SCENARIO-02,10112
+case_id,postcode,triage_system
+SCENARIO-01,10111,MTS
+SCENARIO-02,10112,ESI
 ```
 
 `diagnoses.csv` has one row per diagnosis, with the same case key and a stable
@@ -98,6 +119,7 @@ diagnosis identifier:
 ```csv
 case_id,diagnosis_id,diagnosis_text
 SCENARIO-01,diagnosis-1,"Kreislaufstillstand, erfolgreich reanimiert"
+SCENARIO-01,diagnosis-2,Vorhofflimmern
 SCENARIO-02,diagnosis-1,Akute schwere Asthmaexazerbation
 ```
 
@@ -130,6 +152,13 @@ while retaining the other sources and mapped fields:
     },
     "fields": {
       "patient.anschrift.postleitzahl": {"source": "cases", "column": "postcode"},
+      "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+        "source": "cases", "column": "triage_system",
+        "aliases": {
+          "MTS": "Manchester Triage System (assessment scale)",
+          "ESI": "Emergency Severity Index (assessment scale)"
+        }
+      },
       "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": {
         "source": "diagnoses", "column": "diagnosis_text"
       }
@@ -140,8 +169,11 @@ while retaining the other sources and mapped fields:
 
 The case identifier connects files. The explicit diagnosis key identifies
 each occurrence within its case. When order matters, use `order_by` columns.
-For a coded field, put the site's reviewed code aliases in the relevant field's
-`aliases` object. Omit unmapped fields rather than guessing.
+For a coded field, `aliases` optionally translates a local input value (such
+as MTS) into an admitted dataset choice. It is not a dataset-to-CDA mapping
+and cannot invent a new member of a bound domain. Omit `aliases` when the source
+already supplies an admitted value, for example when user-authored SQL has
+already converted it. Omit unmapped fields rather than guessing.
 
 Replace fictional identifiers, timezone and organization as needed. Fill all
 declared site values in `site.values`, consulting the Stage 1 mapping reports.
@@ -172,7 +204,7 @@ date parameter, and its column names match the snapshot above.
 `sql/cases.sql`:
 
 ```sql
-SELECT case_id, postcode, written_at
+SELECT case_id, postcode, triage_system, written_at
 FROM source_cases
 WHERE written_at >= ?;
 ```
@@ -205,7 +237,7 @@ add the extraction policy. The field mappings and occurrence keys are unchanged:
 }
 ```
 
-Provide the connection separately in `ROOT/connections.json`:
+Provide the connection separately in `connections.json` (Stage 3 only):
 
 ```json
 {"source": {"database": "/data/source/clinical.sqlite"}}
@@ -243,6 +275,29 @@ replication watermark advances after every successful replication. Otherwise
 leave it disabled and monitor replication separately.
 
 ## 4. Validate a snapshot and hand over
+
+The static site check needs only the definition and authored site file. For
+example, from the directory above `compiled/` (compiled output) and `site/`:
+
+```bash
+decor2hl7-site check-site --input-definition compiled/input-definition.json --site-config site/site.json
+```
+
+Or create this optional `config.json` beside those directories:
+
+```json
+{
+  "template_dir": "compiled",
+  "site_config": "site/site.json",
+  "input": "fixture/input"
+}
+```
+
+The value of `template_dir` is a directory path, relative to the config file, not a
+fixed name. It points to the exact Stage 1 output; Stage 2 derives
+`input-definition.json` from it without loading the template. The `input` path
+is used only by Stage 3; Stage 2 does not open CSV data. An explicit flag
+overrides the corresponding path in the config.
 
 Use a separate test configuration and representative input; see the
 [site test setup](testing.md#2-test-the-site-input). In the practice directory

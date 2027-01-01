@@ -2,15 +2,15 @@
 from __future__ import annotations
 
 from contextlib import closing
-import csv
 import datetime as dt
-import json
 from pathlib import Path
 import sqlite3
 import tempfile
 from typing import Any
 
 from ..i18n import message as _msg
+from ..lib.io import load_json, write_json
+from ..runtime.csv import read_csv_table
 
 
 def _quote(value: str) -> str:
@@ -26,8 +26,8 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
     fixture, output = fixture.resolve(), output.resolve()
     if output.exists():
         raise ValueError(_msg("cli.sqlite_fixture_output_exists", path=output))
-    site = json.loads((fixture / "config" / "site.json").read_text(encoding="utf-8"))
-    expected = json.loads((fixture / "expected.json").read_text(encoding="utf-8"))
+    site = load_json(fixture / "config" / "site.json")
+    expected = load_json(fixture / "expected.json")
     if not expected.get("scenario") or not isinstance(expected.get("cases"), list):
         raise ValueError(_msg("cli.sqlite_fixture_authored_required"))
     config = site["input"]
@@ -47,12 +47,12 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
                     relative = Path(filename)
                     if relative.is_absolute() or ".." in relative.parts:
                         raise ValueError(_msg("cli.sqlite_fixture_relative_file", path=filename))
-                    with (fixture / "input" / relative).open(
-                        encoding=config.get("encoding") or "utf-8-sig", newline="",
-                    ) as handle:
-                        reader = csv.reader(handle, delimiter=config.get("delimiter") or ",")
-                        columns = next(reader)
-                        rows = list(reader)
+                    table = read_csv_table(
+                        fixture / "input" / relative, encoding=config.get("encoding") or "utf-8-sig",
+                        delimiter=config.get("delimiter"),
+                    )
+                    columns = table.columns
+                    rows = [[row[column] for column in columns] for row in table.rows]
                     if written_column in columns:
                         raise ValueError(_msg("cli.sqlite_fixture_reserved_column", column=written_column))
                     if name == case_source:
@@ -80,7 +80,7 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
                     # Source names can be arbitrary logical identifiers; use
                     # numeric filenames rather than interpreting them as paths.
                     query_file = f"sql/source-{len(queries) + 1}.sql"
-                    (staging / query_file).write_text(query, encoding="utf-8")
+                    (staging / query_file).write_text(query, encoding="utf-8-sig")
                     queries[name] = query_file
                     counts[name] = len(rows)
         config["adapter"] = "sqlite"
@@ -89,16 +89,14 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
         for name, query in queries.items():
             sources[name]["path"] = query
         site["transport"] = {"adapter": "spool"}
-        (staging / "site.json").write_text(json.dumps(site, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        (staging / "connections.json").write_text(json.dumps({
+        write_json(staging / "site.json", site, bom=True)
+        write_json(staging / "connections.json", {
             "source": {"database": "source.sqlite"}, "transport": {"directory": str(output / "spool")},
-        }, indent=2) + "\n", encoding="utf-8")
+        }, bom=True)
         evidence = {
             "scenario": expected["scenario"], "cases": expected["cases"],
             "written_at": stamp, "row_counts": counts,
         }
-        (staging / "fixture.json").write_text(
-            json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
-        )
+        write_json(staging / "fixture.json", evidence)
         staging.rename(output)
     return evidence

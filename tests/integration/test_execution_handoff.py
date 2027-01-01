@@ -19,7 +19,7 @@ from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
 from decor2hl7.specification.bundle import mapping_lock
 from decor2hl7.specification.workspace import selected_release, selected_transaction
-from decor2hl7.cli import main
+from decor2hl7.specification.cli import main as spec_main
 from decor2hl7.specification.workspace import (
     init_workspace,
     set_release,
@@ -87,7 +87,7 @@ class ExecutionHandoffTests(unittest.TestCase):
         with sqlite3.connect(site_path.parent / "source.sqlite") as connection:
             connection.execute("CREATE TABLE cases (case_id TEXT, note TEXT, written_at TEXT)")
             connection.execute("INSERT INTO cases VALUES ('case', 'First note', '2026-06-01T12:00:00+00:00')")
-        write_json(root / "config.json", {"portable": "portable", "site_config": "site/site.json",
+        write_json(root / "config.json", {"template_dir": "portable", "site_config": "site/site.json",
                                          "connections": "connections.json", "runtime_dir": "."})
         if compile:
             self.compile(root)
@@ -115,7 +115,7 @@ class ExecutionHandoffTests(unittest.TestCase):
 
             def run_stage(stage: str, root: Path | None, *args: str) -> None:
                 code = base / "code" / stage
-                excluded = (stages - {stage}) | {"cli.py", "__main__.py", "integration"}
+                excluded = (stages - {stage}) | {"integration"}
 
                 def ignore(directory: str, names: list[str]) -> set[str]:
                     omitted = {"__pycache__"}
@@ -161,7 +161,7 @@ class ExecutionHandoffTests(unittest.TestCase):
             })
             config = base / "config.json"
             write_json(config, {
-                "portable": "specification/portable", "site_config": "site/site.json",
+                "template_dir": "specification/portable", "site_config": "site/site.json",
                 "connections": "connections/connections.json", "runtime_dir": "runtime",
             })
             run_stage("runtime", None, "check-runtime", "--config", str(config))
@@ -185,7 +185,7 @@ class ExecutionHandoffTests(unittest.TestCase):
                 "timezone": "UTC", "identifiers": {"document_root": "1.2.3.4"},
                 "source": {"adapter": "invalid"}, "transport": {"adapter": "invalid"},
             })
-            run_stage("runtime", None, "construct", "--portable", str(specification / "portable"),
+            run_stage("runtime", None, "construct", "--template-dir", str(specification / "portable"),
                       "--records", str(record_file), "--site-config", str(diagnostic_site),
                       "--output", str(runtime / "constructed"))
             self.assertIn(b"Construction only", (runtime / "constructed" / "0001.xml").read_bytes())
@@ -196,12 +196,9 @@ class ExecutionHandoffTests(unittest.TestCase):
             self.prepare(root)
             (root / "spec").rmdir()
             options = ["--config", str(root / "config.json")]
-            combined, scoped = StringIO(), StringIO()
-            with redirect_stdout(combined), redirect_stderr(combined):
-                self.assertEqual(main(["check-runtime", *options]), 0, combined.getvalue())
-            with redirect_stdout(scoped), redirect_stderr(scoped):
-                self.assertEqual(runtime_main(["check-runtime", *options]), 0, scoped.getvalue())
-            self.assertEqual(combined.getvalue(), scoped.getvalue())
+            output = StringIO()
+            with redirect_stdout(output), redirect_stderr(output):
+                self.assertEqual(runtime_main(["check-runtime", *options]), 0, output.getvalue())
 
             snapshot = root / "snapshot"
             (root / "portable/template.json").rename(root / "template-for-transform.json")
@@ -215,7 +212,7 @@ class ExecutionHandoffTests(unittest.TestCase):
                 self.assertFalse((root / "state").exists())
                 (root / "template-for-transform.json").rename(root / "portable/template.json")
                 self.assertEqual(runtime_main(["transform", *options, "--input", str(snapshot)]), 0)
-                self.assertNotEqual(main(["--root", str(root), "check-cda-mapping"]), 0)
+                self.assertNotEqual(spec_main(["--root", str(root), "check-cda-mapping"]), 0)
             # Delivery/status need neither the template nor source SQL or a connection to the database.
             (root / "portable/template.json").unlink()
             (root / "site/cases.sql").unlink()

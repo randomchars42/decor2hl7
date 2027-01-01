@@ -80,8 +80,13 @@ to Stage 1; runtime does not recreate or infer them.
 
 ## Stage 2: one user-authored input mapping
 
-The static site contract has `input` and `values`, with optional
-deployment policy. The CSV and SQL adapter configurations use the same
+The static site contract requires `input`, plus `values` and identifier roots
+when declared by the definition, and optional deployment policy. The site
+file contains only user-authored locators and local policy; it is not seeded
+with empty mapping slots. The dataset hierarchy, cardinality, required-value
+flags and referenced domains identify the fields; the reviewed Stage 1 mapping
+guides identify their target usage. Stage 2 checks every declared site value and
+root, but cannot infer whether source data are clinically complete. The CSV and SQL adapter configurations use the same
 named sources, case key, field locators, local aliases and explicit
 occurrence keys. Only the adapter, source path and adapter-specific parsing
 or extraction options differ. For example:
@@ -109,7 +114,10 @@ With ODBC or SQLite the same mapping refers to user-authored SQL queries
 returning the named columns; the credential and database connection belong
 in runtime's separate local connections file. Stage 2 is not to inspect
 clinical source CSVs, propose column mappings or guess code aliases,
-joins or occurrence keys. Its static tests use the input definition and
+joins or occurrence keys. An optional field alias maps an explicitly authored
+local value to an admitted dataset value; omit it when no translation is
+needed. See the [site configuration guide](../user/site-configuration.md) for
+a concrete CSV/SQL example. Its static tests use the input definition and
 user-authored configuration, not the template renderer or source records.
 
 ## Normalized record shape and verification

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 from typing import Sequence
 
 from ..cli_support import Command, add_mapping_override, run_cli
@@ -127,7 +126,7 @@ def _validate_cda_options(parser: argparse.ArgumentParser, translator: Translato
     parser.add_argument("--report", help=translator.text("cli.report_help"))
 
 
-COMMANDS = tuple(replace(command, workspace=True) for command in (
+COMMANDS = (
     Command("init", "cli.init_help", cmd_init, _init_options),
     Command("list-versions", "cli.list_versions_help", cmd_list_versions, _list_options),
     Command("set-version", "cli.set_version_help", cmd_set_version, _selection_options),
@@ -143,11 +142,11 @@ COMMANDS = tuple(replace(command, workspace=True) for command in (
     Command("validate-transformation", "cli.validate_transformation_help", cmd_validate_transformation, _validate_transformation_options),
     Command("validate-cda", "cli.validate_cda_help", cmd_validate_cda, _validate_cda_options),
     Command("test-cda-mapping", "cli.test_mapping_help", cmd_test_cda_mapping, _test_cda_mapping_options),
-))
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    return run_cli("decor2hl7-spec", COMMANDS, argv)
+    return run_cli("decor2hl7-spec", COMMANDS, argv, workspace=True)
 
 
 if __name__ == "__main__":

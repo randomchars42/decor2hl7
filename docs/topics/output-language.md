@@ -20,7 +20,7 @@ translated report.
 Select German output when creating a workspace:
 
 ```bash
-decor2hl7 --output-language de init
+decor2hl7-spec --output-language de init
 ```
 
 For an existing workspace, set:
@@ -36,7 +36,7 @@ For an existing workspace, set:
 The global option overrides the workspace setting for one invocation:
 
 ```bash
-decor2hl7 --output-language de build
+decor2hl7-spec --output-language de build
 ```
 
 The global option appears before the command name. Rerun the artifact-producing

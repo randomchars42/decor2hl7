@@ -91,6 +91,6 @@ def setup_input_fixture(
         target = test_dir / "input" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    write_json(test_dir / "config/site.json", site)
+    write_json(test_dir / "config/site.json", site, bom=True)
     write_json(test_dir / "expected.json", expected)
     return expected

@@ -803,7 +803,7 @@ def build_conformance_artifacts(
     if not validation_packages_available(release_dir):
         stages.append({
             "phase": "packages", "status": "not-run",
-            "detail": "run `decor2hl7 fetch` to cache the validation packages",
+            "detail": "run `decor2hl7-spec fetch` to cache the validation packages",
         })
         return write_conformance_report(
             destination / "build-conformance", scope="build", diagnostics=[],

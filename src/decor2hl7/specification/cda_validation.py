@@ -578,22 +578,22 @@ def validate_cda_documents(
     output_language: str = "en",
 ) -> dict[str, Any]:
     if not validation_packages_available(release_dir):
-        raise ValueError("validation packages are unavailable; run `decor2hl7 fetch`")
+        raise ValueError("validation packages are unavailable; run `decor2hl7-spec fetch`")
     validator = model_dir / "conformance-validation" / "cda-template.xsl"
     if not validator.is_file():
-        raise ValueError("generated CDA Schematron is unavailable; run `decor2hl7 build`")
+        raise ValueError("generated CDA Schematron is unavailable; run `decor2hl7-spec build`")
     validator_manifest_path = (
         model_dir / "conformance-validation" / "validator-manifest.json"
     )
     if not validator_manifest_path.is_file():
-        raise ValueError("generated CDA validator manifest is unavailable; run `decor2hl7 build`")
+        raise ValueError("generated CDA validator manifest is unavailable; run `decor2hl7-spec build`")
     validator_manifest = json.loads(validator_manifest_path.read_text(encoding="utf-8"))
     if not isinstance(validator_manifest, Mapping):
         raise ValueError("generated CDA validator manifest must contain an object")
     if validator_manifest.get("validator_sha256") != sha256_file(validator):
         raise ValueError(
             "generated CDA validator checksum does not match its manifest; "
-            "rerun `decor2hl7 build`"
+            "rerun `decor2hl7-spec build`"
         )
     with tempfile.TemporaryDirectory(prefix="decor2hl7-cda-profile-") as temporary:
         (

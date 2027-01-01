@@ -16,10 +16,10 @@ dev = ["mypy>=2.3,<3"]
 odbc = ["pyodbc>=5.0,<6"]
 
 [project.scripts]
-decor2hl7 = "decor2hl7.cli:main"
 decor2hl7-spec = "decor2hl7.specification.cli:main"
 decor2hl7-site = "decor2hl7.site.cli:main"
 decor2hl7-runtime = "decor2hl7.runtime.cli:main"
+decor2hl7-test = "decor2hl7.integration.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
