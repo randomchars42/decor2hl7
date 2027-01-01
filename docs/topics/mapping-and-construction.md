@@ -206,7 +206,10 @@ unsafe scalar default.
 `site_requirements` delegates one required target to either site `values` or
 `fallback_if_active`, with a reason but no concrete value. Portable mapping
 validation checks the contract; an actual site must provide a binding-valid
-value through the declared channel. Coverage therefore writes `○◆`: there is
+value through the declared channel. The site cannot supply any undeclared
+CDA target, including an otherwise writable or dataset-mapped target. Change
+the reviewed mapping and recompile the portable template to change the set of
+site-owned placeholders. Coverage therefore writes `○◆`: there is
 no dataset-field source (`○`), while construction ownership is explicit (`◆`).
 
 A scalar in site `fallback_if_active` applies to every already active

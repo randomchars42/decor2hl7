@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 from pathlib import Path
 import tempfile
 from typing import Any, Mapping
@@ -19,7 +18,7 @@ from ..i18n import message as _msg
 from ..portable import read_identity
 from ..workspace import load_json, selected_release, selected_transaction, transaction_model_dir, write_json
 from ..ui import out as _out
-from .execution_projection import execution_document, input_constraints, placeholder_constraints
+from .execution_projection import input_constraints, placeholder_constraints, project_template
 
 
 def portable_mapping_errors(
@@ -58,22 +57,23 @@ def compile_template(
     errors = portable_mapping_errors(release, model, cda, mapping)
     if errors:
         raise ValueError("\n".join(errors))
+    site_requirements = {
+        name: channel for channel in sorted(SITE_REQUIREMENT_CHANNELS)
+        for name in sorted(site_requirement_targets(cda, mapping, channels={channel}))
+    }
+    prepared = project_template(PreparedTemplate(
+        compile_bindings(model, cda, mapping), compile_tree(cda),
+        compile_narratives(model, cda, mapping),
+    ), site_requirements)
     constraints = {
         "release": {key: release.get(key) for key in ("key", "date")},
         "transaction": {key: transaction.get(key) for key in ("key", "id", "effective_date")},
-        "site_requirements": {
-            name: channel for channel in sorted(SITE_REQUIREMENT_CHANNELS)
-            for name in sorted(site_requirement_targets(cda, mapping, channels={channel}))
-        },
+        "site_requirements": site_requirements,
         "dataset": input_constraints(model),
-        "placeholders": placeholder_constraints(cda),
+        "placeholders": placeholder_constraints(prepared.tree.cda),
     }
     read_identity(constraints)
-    tree = replace(compile_tree(cda), cda={"document": execution_document(cda)})
-    template = template_json(PreparedTemplate(
-        compile_bindings(model, cda, mapping), tree,
-        compile_narratives(model, cda, mapping),
-    ))
+    template = template_json(prepared)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{destination.name}-", dir=destination.parent) as temp:
         staging = Path(temp)

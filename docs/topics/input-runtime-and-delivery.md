@@ -56,7 +56,11 @@ Share this entire directory with the site administrator. It contains
 physical placeholder constraints and required site values) and `template.json`
 (prepared XML construction, binding and narrative plans). The full dataset and
 CDA models, provenance, source artifacts and formal validation rules stay in
-Stage 1. Stage 2 reads only constraints for site configuration; the template
+Stage 1. The portable products retain reviewed mapping targets, construction
+defaults, declared site placeholders and executable system, datatype and
+narrative dependencies only. Unreachable optional particle expansions are
+removed without changing the source indices of surviving particles. Stage 2
+reads only constraints for site configuration; the template
 is passed through unchanged. The site needs neither the reviewed mapping and
 lock nor the original specification workspace. All site commands accept
 `--portable PATH`; the default is `ROOT/portable`.
@@ -70,7 +74,8 @@ decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
 The combined entry point exposes the same command. It accepts `--portable`
 and `--site-config` overrides. Stage 1 checks the selected mapping lock and
 portable model/mapping. Stage 2 checks site-owned input/configuration and
-required placeholder values without compiling the CDA. This
+required placeholder values without compiling the CDA. Local CDA values or
+fallbacks for undeclared targets (or the wrong declared channel) are rejected. This
 is a static operation: it does not connect to a database, execute SQL, inspect
 a patient snapshot, send documents or touch state. Query files for an active
 ODBC or SQLite adapter must exist and be valid UTF-8 (with or without BOM).
@@ -98,12 +103,14 @@ against a database at compile time.
 
 The JSON template stores the existing prepared plans and projected XML particles,
 referencing executable constraints by field, target and physical location.
-Physical particle order and the diagnostic assertion-context markers survive
-projection so Stage 1 can validate diagnostic output against its full models;
+Physical particle order and the diagnostic assertion-context markers of
+retained particles survive projection so Stage 1 can validate diagnostic output against its full models;
 the assertions themselves are not deployed. The two portable files are copied
 unchanged. There is no deployment manifest, inventory or checksum verification.
 The reader loads the required named products and reconstructs the existing plan
-types without compiling the mapping or physical/narrative rules again.
+types without compiling the mapping or physical/narrative rules again. Target
+locations and subtree membership are simple indexes derived from the retained
+constraints and particles at load time, not duplicated in the JSON.
 Distribute only trusted compiled deployments and keep the files together.
 
 Private connection fields (ODBC DSN/server/driver/database/login and

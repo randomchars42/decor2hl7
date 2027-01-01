@@ -31,7 +31,10 @@ The practice workspace includes the original specification only for testing:
 
 Read field names and site placeholder requirements from
 `portable/constraints.json`. The site does not read or modify the template. Record local filenames, columns, codes, and
-joins in `site/`.
+joins in `site/`. The `cda.values` and `cda.fallback_if_active` objects may
+contain only the targets delegated to their respective channels by the reviewed
+Stage 1 mapping. To change the available placeholders, update the reviewed
+mapping and compile a new portable template.
 
 Store deployment-specific SQL and input mappings in a private repository or
 an access-controlled configuration directory. Keep credentials, populated

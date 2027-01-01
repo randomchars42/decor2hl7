@@ -15,7 +15,7 @@ from ..contracts import cda_model
 from ..i18n import message as _msg
 from .narrative import NarrativeLink, NarrativePlan, NarrativeSection, NarrativeSource
 from .render import PreparedNode, TreePlan
-from .tree import Location, document_index
+from .tree import Location, document_index, parse_location
 
 
 @dataclass(frozen=True)
@@ -61,15 +61,13 @@ def template_json(template: PreparedTemplate) -> dict[str, Any]:
             "document": tree.cda["document"],
             "nodes": {
                 _location_key(location): {
-                    **vars(node),
+                    **{key: item for key, item in vars(node).items() if key != "subtree_targets"},
                     "ordered_children": [index for index, _ in node.ordered_children],
-                    "subtree_targets": sorted(node.subtree_targets),
                     "representation_target": target_ref(node.representation_target),
                     "represented_attributes": sorted(node.represented_attributes),
                 }
                 for location, node in tree.nodes.items()
             },
-            "target_locations": tree.target_locations,
             "repeat_sources": {
                 _location_key(location): sources
                 for location, sources in tree.repeat_sources.items()
@@ -128,7 +126,14 @@ def read_template(
 
     try:
         cda = cda_model({**placeholders, "document": value["tree"]["document"]})
-        document, _ = document_index(cda)
+        document, parents = document_index(cda)
+        # Index only the remaining assignable names, bottom-up, including attributes.
+        subtree_targets: dict[Location, set[str]] = {}
+        for location, particle in reversed(tuple(document.items())):
+            names = subtree_targets.setdefault(location, set())
+            names.update(particle.get("targets", []))
+            if location in parents:
+                subtree_targets.setdefault(parents[location], set()).update(names)
         binding = value["bindings"]
         binding_plan = BindingPlan(
             tuple(
@@ -157,7 +162,7 @@ def read_template(
                 "ordered_children": tuple(
                     (index, document[location + (index,)]) for index in row["ordered_children"]
                 ),
-                "subtree_targets": frozenset(row["subtree_targets"]),
+                "subtree_targets": frozenset(subtree_targets[location]),
                 "attribute_qnames": tuple(row["attribute_qnames"]),
                 "fixed_attributes": tuple(tuple(item) for item in row["fixed_attributes"]),
                 "representation_target": target_ref(row["representation_target"]),
@@ -172,8 +177,10 @@ def read_template(
                 raise ValueError(_msg("ui.template_metadata_invalid"))
         tree_plan = TreePlan(
             cda, nodes,
-            {name: tuple(tuple(location) for location in locations)
-             for name, locations in tree["target_locations"].items()},
+            {name: tuple(
+                parsed for raw in target.get("locations", [])
+                if (parsed := parse_location(raw)) is not None
+            ) for name, target in targets.items()},
             {location_key(key): tuple(tuple(item) for item in sources)
              for key, sources in tree["repeat_sources"].items()},
             tuple(tuple(item) for item in tree["namespaces"]),

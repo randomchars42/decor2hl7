@@ -127,6 +127,105 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connect.assert_called_once()
             self.assertNotIn("model_sha256", error.getvalue())
 
+    def test_portable_projection_removes_unmapped_targets_and_expansions(self) -> None:
+        from decor2hl7.specification.template import compile_template
+        from decor2hl7.site.deployment import compile_deployment
+        from decor2hl7.deployment import load_deployment
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site_path = self.prepare(root, compile=False)
+            cda_path = transaction_model_dir(root) / "cda.json"
+            cda = load_json(cda_path)
+            unused = {
+                "kind": "element", "name": "hl7:unused", "min": 0, "max": 1,
+                "children": [{
+                    "kind": "element", "name": "hl7:text", "datatype": "ST",
+                    "min": 1, "max": 1, "targets": ["Unused.text"],
+                }],
+            }
+            cda["document"][0]["children"].insert(1, unused)
+            cda["targets"]["Unused.text"] = {
+                **cda["targets"]["Document.note"], "locations": ["0.1.0"],
+            }
+            write_json(cda_path, cda)
+            write_json(transaction_mapping_dir(root) / "mapping-lock.json", mapping_lock(
+                selected_release(root), selected_transaction(root),
+                load_json(transaction_model_dir(root) / "model.json"), cda,
+                load_json(transaction_mapping_dir(root) / "cda-mapping.json"),
+            ))
+            compile_template(root, root / "portable")
+            constraints = load_json(root / "portable/constraints.json")
+            template = load_json(root / "portable/template.json")
+            self.assertEqual(set(constraints["placeholders"]["targets"]), {"Document.note"})
+            self.assertNotIn("Unused.text", json.dumps(template))
+            self.assertNotIn("0.1.0", template["tree"]["nodes"])
+            self.assertNotIn("target_locations", template["tree"])
+            self.assertTrue(all("subtree_targets" not in node for node in template["tree"]["nodes"].values()))
+            # The next sibling retains its original source index for diagnostics.
+            self.assertIn("0.2", template["tree"]["nodes"])
+            site = load_json(site_path)
+            site["cda"] = {"values": {"Document.note": "not delegated"}}
+            write_json(site_path, site)
+            with self.assertRaisesRegex(ValueError, "not declared for this channel"):
+                compile_deployment(root, root / "deployment")
+            site.pop("cda")
+            write_json(site_path, site)
+            compile_deployment(root, root / "deployment")
+            deployment = load_deployment(root / "deployment")
+            self.assertEqual(deployment.template.tree.nodes[(0,)].subtree_targets, {"Document.note"})
+            self.assertEqual(deployment.template.tree.target_locations["Document.note"], ((0, 0),))
+
+    def test_projection_preserves_required_choice_construction(self) -> None:
+        from decor2hl7.bindings import compile_bindings
+        from decor2hl7.cda.narrative import compile_narratives
+        from decor2hl7.cda.render import compile_tree, emit
+        from decor2hl7.cda.template import PreparedTemplate, read_template, template_json
+        from decor2hl7.specification.execution_projection import project_template, placeholder_constraints
+
+        model: dict[str, object] = {"fields": {}}
+        mapping: dict[str, object] = {"fields": {}}
+        target = {
+            "datatype": "CS", "locations": ["0.0.0.0"],
+            "value_representation": {"kind": "coded", "scalar_attribute": "code", "attributes": ["code", "codeSystem"]},
+            "required_binding_constraints": ["required"],
+        }
+        leaf = {
+            "kind": "element", "name": "hl7:code", "min": 0, "max": 1,
+            "targets": ["Fixed.code"], "codes": [{"code": "A"}],
+        }
+        cda = {
+            "document": [{
+                "kind": "element", "name": "hl7:ClinicalDocument", "min": 1, "max": 1,
+                "children": [{
+                    "kind": "choice", "min": 1, "max": 1,
+                    "children": [{"kind": "choice", "min": 0, "max": 1, "children": [leaf]}],
+                }],
+            }],
+            "targets": {"Fixed.code": target},
+            "terminology_constraints": {
+                "required": {"resolved": True, "members": [["A", "1.2.3"]]},
+                "unused": {"resolved": True, "members": [["B", "1.2.3"]]},
+            },
+        }
+        full = PreparedTemplate(
+            compile_bindings(model, cda, mapping), compile_tree(cda),
+            compile_narratives(model, cda, mapping),
+        )
+        projected = project_template(full, {})
+        constraints = placeholder_constraints(projected.tree.cda)
+        self.assertEqual(set(constraints["targets"]), {"Fixed.code"})
+        self.assertEqual(set(constraints["terminology_constraints"]), {"required"})
+        self.assertEqual(projected.tree.cda["document"][0]["children"][0]["children"][0]["children"][0]["targets"], [])
+        restored = read_template(json.loads(json.dumps(template_json(projected))), model, constraints)
+        record = {"key": "case"}
+        site = {"identifiers": {"document_root": "1.2.3"}}
+        def render(plan: PreparedTemplate) -> tuple[bytes, list[str]]:
+            return emit(record, site, binding_plan=plan.bindings, tree_plan=plan.tree,
+                        narrative_plan=plan.narratives)
+        self.assertEqual(render(full), render(restored))
+        self.assertIn(b'<code code="A"', render(restored)[0])
+
     def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
         from decor2hl7 import data
         from decor2hl7.specification import validation as validate

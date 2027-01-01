@@ -4,7 +4,12 @@
 constraints with the pinned CDA R2/RIM and HL7 V3 datatype graph before mapping
 or rendering begins. After mapping admission, the specification workflow
 projects only executable constraints and prepared construction particles into
-its two portable files. The full model remains the formal validation authority.
+its two portable files. Only targets used by the reviewed execution plan and
+its construction dependencies survive, including representation constraints
+for required/fixed elements and potential choice alternatives. Unreachable
+optional branches are pruned; surviving source indices are unchanged so
+render evidence still resolves against the full CDA model. The full model
+remains the formal validation authority.
 
 Related decisions: DEC-013, DEC-014, DEC-017, DEC-019, DEC-020, DEC-021,
 DEC-023, DEC-024, DEC-026, DEC-028, DEC-030, DEC-031, DEC-032, DEC-039,

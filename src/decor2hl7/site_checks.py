@@ -12,7 +12,10 @@ from .cda.semantics import valid_oid
 from .bindings import site_requirement_value_errors
 from .transforms import validate_transform
 
-def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) -> list[str]:
+def check_site(
+    site: Mapping[str, Any], cda: Mapping[str, Any] | None = None,
+    *, requirements: Mapping[str, str] | None = None,
+) -> list[str]:
     errors: list[str] = []
     if "transport" in site:
         from .transport_config import configuration_error
@@ -149,6 +152,11 @@ def check_site(site: Mapping[str, Any], cda: Mapping[str, Any] | None = None) ->
                 errors.append(f"site: cda.{key} must be an object")
             elif isinstance(values, Mapping):
                 for name in values:
+                    if requirements is not None and requirements.get(name) != key:
+                        errors.append(Translator().text(
+                            "ui.site_placeholder_undeclared", channel=key, target=repr(name),
+                        ))
+                        continue
                     target = targets.get(name)
                     if not target or not target.get("writable") or len(target.get("locations", [])) != 1:
                         errors.append(
@@ -255,7 +263,7 @@ def check_site_configuration(
     """Check site settings against the input and prepared placeholder contracts."""
     errors = model_mapping_errors(model, "csv-mapping", csv_mapping)
     errors.extend(input_mapping_errors(model, csv_mapping, codes_mapping))
-    errors.extend(check_site(site, cda))
+    errors.extend(check_site(site, cda, requirements=requirements))
     site_cda = site.get("cda", {})
     if not isinstance(site_cda, Mapping):
         site_cda = {}
