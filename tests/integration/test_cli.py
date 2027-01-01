@@ -618,6 +618,18 @@ class CliTests(unittest.TestCase):
             self.assertEqual({path.name for path in portable.iterdir()}, {"input-definition.json", "template.json"})
             self.assertEqual({name: row["channel"] for name, row in load_json(portable / "input-definition.json")["site_values"].items()},
                              {"Header.confidentialityCode": "values"})
+            for language, title in (("en", "# Input definition"), ("de", "# Eingabedefinition")):
+                compiled = site_root / language
+                self.assertEqual(spec_main(["--root", str(root), "--output-language", language,
+                                            "compile-template", "--output", str(compiled), "--catalogue"]), 0)
+                self.assertEqual({path.name for path in compiled.iterdir()},
+                                 {"input-definition.json", "template.json", "input-definition.md"})
+                for filename in ("input-definition.json", "template.json"):
+                    self.assertEqual((compiled / filename).read_bytes(), (portable / filename).read_bytes())
+                report = (compiled / "input-definition.md").read_text(encoding="utf-8")
+                self.assertTrue(report.startswith(title))
+                self.assertIn("`Header.confidentialityCode`", report)
+
             config = site_root / "config"
             site_path = config / "site.json"
             write_json(site_path, {"input": {"adapter": "csv", "record_key": "id", "case_source": "cases", "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}}, "fields": {}}, "values": {'Header.confidentialityCode': None}})

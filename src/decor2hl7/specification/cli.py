@@ -92,6 +92,7 @@ def _init_cda_mapping_options(parser: argparse.ArgumentParser, translator: Trans
 
 def _compile_template_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     parser.add_argument("--output", required=True, help=translator.text("cli.template_output_help"))
+    parser.add_argument("--catalogue", action="store_true", help=translator.text("cli.catalogue_help"))
     add_mapping_override(parser, translator)
 
 

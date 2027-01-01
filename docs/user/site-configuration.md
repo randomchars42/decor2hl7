@@ -12,7 +12,19 @@ or supply those paths through `--config PATH` (see the [README](../../README.md#
 The checker does not write or package any files.
 
 Author a small `site.json` yourself: no empty mapping slots or source guesses
-are generated. Use the compiled `input-definition.json` as the field catalogue:
+are generated. For a human-readable field catalogue, ask the specification
+maintainer to publish the optional report:
+
+```bash
+decor2hl7-spec --output-language de compile-template --output compiled --catalogue
+```
+
+Open `compiled/input-definition.md`. It lists the exact paths to use in
+`input.fields`, group cardinalities, datatypes, constraints, terminology
+domains, explicitly required site values and identifier roots. No site mapping
+is proposed. The report is optional and is never read by Stage 2 or Stage 3.
+
+The underlying compiled `input-definition.json` remains authoritative:
 
 - Under `dataset`, follow the named groups and leaf names joined by dots
   (for example `patient.anschrift.postleitzahl`). Each leaf shows its label,
