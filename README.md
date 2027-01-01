@@ -99,11 +99,11 @@ also provides three optional entry points with stage-specific help.
 | Stage | Entry point | Example |
 | --- | --- | --- |
 | Specification and mapping | `decor2hl7-spec` | `decor2hl7-spec check-cda-mapping` |
-| Site input configuration | `decor2hl7-site` | `decor2hl7-site propose-input --input /data/clinical-export` |
+| Site input configuration | `decor2hl7-site` | `decor2hl7-site check-site` |
 | Runtime operation | `decor2hl7-runtime` | `decor2hl7-runtime check-deployment` |
 
 Use the same global options and command arguments with either entry point.
-The full `check` and `setup-integration-test` are combined CLI commands.
+`setup-integration-test` is the combined CLI command for cross-stage rehearsals.
 
 ```bash
 #
@@ -142,10 +142,9 @@ decor2hl7-spec compile-template --output portable
 # Stage 2: site configuration, once per site
 #
 
-# generate a mapping proposal / skeleton
-decor2hl7 propose-input --input /data/clinical-export
-decor2hl7 init-site-config
-decor2hl7 check-input --input /data/clinical-export
+# Author site.json, csv-mapping.json and codes-mapping.json yourself.
+# No source data or mapping guesses are needed.
+decor2hl7-site check-site
 
 # Compile the reviewed site into a new deployment directory
 decor2hl7 compile-deployment --output deployment
@@ -162,6 +161,7 @@ decor2hl7 setup-integration-test --output /tmp/decor2hl7-integration
 #
 
 decor2hl7-runtime check-deployment
+decor2hl7-runtime check-input --input /data/clinical-export
 decor2hl7-runtime extract-source --output /data/snapshots/review-1
 decor2hl7-runtime transform --input /data/clinical-export
 decor2hl7-runtime send
@@ -179,9 +179,7 @@ Stage 2 accepts `--portable PATH` on all site commands
 unchanged and adds checked site policy, input/code mappings and active SQL in
 a new deployment directory. No deployment manifest or checksum verification
 is needed. Runtime restores the prepared products without
-compilation. Mapping-fixture verification uses the
-same site compilation and runtime CLIs in a disposable workspace, then validates
-actual output through the specification CLI. Formal dataset and CDA validation
+compilation. Mapping-fixture verification uses authored normalized records with the runtime construction diagnostic in a disposable directory, then validates actual output through the specification CLI. No site compilation, ingestion or state is involved. Formal dataset and CDA validation
 are separate from execution. Use `decor2hl7-spec validate-dataset REPORT` or
 `validate-transformation REPORT` on a fresh diagnostic `transform --report REPORT`,
 and `decor2hl7-spec validate-cda XML...` with the selected specification workspace
@@ -193,8 +191,7 @@ transformation policy change. See
 [Compile a deployment](docs/topics/input-runtime-and-delivery.md#compile-a-deployment).
 
 `check-deployment` loads the required execution files and checks any configured
-source connection. Use `decor2hl7 check` where the fetched ART-DECOR cache is
-available to also verify release integrity and compiled-to-source parity.
+source connection. `check-cda-mapping` verifies release integrity and compiled-to-source parity; `check-site` checks only site configuration and SQL files; `check-input` checks and normalizes a real input snapshot using the deployment.
 
 Use `decor2hl7 run --input /data/clinical-export --send` only after the separate
 validation and delivery steps are understood for the deployment.

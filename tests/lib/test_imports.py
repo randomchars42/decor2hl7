@@ -13,7 +13,7 @@ class ImportTests(unittest.TestCase):
     @staticmethod
     def _run_isolated(source_text: str) -> subprocess.CompletedProcess[str]:
         environment = os.environ.copy()
-        source = Path(__file__).resolve().parents[1] / "src"
+        source = Path(__file__).resolve().parents[2] / "src"
         environment["PYTHONPATH"] = os.pathsep.join(filter(None, (
             str(source), environment.get("PYTHONPATH", ""),
         )))
@@ -55,9 +55,9 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_workflow_imports_do_not_cross_stage_boundaries(self) -> None:
-        source = Path(__file__).resolve().parents[1] / "src"
+        source = Path(__file__).resolve().parents[2] / "src"
         stages = {"specification", "site", "runtime"}
-        composed = {"decor2hl7.cli", "decor2hl7.__main__", "decor2hl7.integration_testing"}
+        composed = {"decor2hl7.cli", "decor2hl7.__main__", "decor2hl7.integration_testing", "decor2hl7.integration_fixtures", "decor2hl7.integration_scenario"}
         for path in (source / "decor2hl7").rglob("*.py"):
             module = ".".join(path.relative_to(source).with_suffix("").parts)
             if module in composed:
@@ -83,6 +83,8 @@ class ImportTests(unittest.TestCase):
         for stage in stages:
             with self.subTest(stage=stage):
                 forbidden = {f"decor2hl7.{other}" for other in stages if other != stage}
+                if stage != "runtime":
+                    forbidden.update({"decor2hl7.data", "decor2hl7.csv_input"})
                 result = self._run_isolated(
                     "import sys; "
                     f"import decor2hl7.{stage}.cli; "

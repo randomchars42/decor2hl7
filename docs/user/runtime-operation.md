@@ -74,10 +74,7 @@ decor2hl7-runtime check-deployment
 ```
 
 `check-deployment` checks the compiled products and configured database access.
-Input and record checks run during transformation. The setup-only
-`decor2hl7-site check-input` remains available in a reviewed setup workspace. Use the full
-`decor2hl7 check` when the fetched ART-DECOR cache is available and you also
-want to verify the source artifacts and compiled-to-source parity.
+Input and record checks run during transformation. To check normalization alone, run `decor2hl7-runtime check-input --input PATH --report REPORT`. For source artifact integrity and compiled-to-source parity, use `check-cda-mapping` in the specification workspace.
 
 For a configured database source, first create a snapshot with
 `extract-source --output /data/snapshots/review-1` and use that path as

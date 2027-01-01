@@ -6,7 +6,7 @@ from pathlib import Path
 
 class TestFixturePortabilityTests(unittest.TestCase):
     def test_selected_profile_identifiers_stay_in_reference_suites(self) -> None:
-        tests_dir = Path(__file__).parent
+        tests_dir = Path(__file__).parents[1]
         allowed = {
             "test_closure.py",
             "test_reference_sources.py",
@@ -21,7 +21,7 @@ class TestFixturePortabilityTests(unittest.TestCase):
             "Notaufnahme" + "register Transitionsversion",
         )
         violations: list[str] = []
-        for path in sorted(tests_dir.glob("test_*.py")):
+        for path in sorted(tests_dir.rglob("test_*.py")):
             if path.name in allowed:
                 continue
             source = path.read_text(encoding="utf-8")

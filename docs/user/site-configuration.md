@@ -43,8 +43,7 @@ deployment settings, and clinical snapshots outside source control.
 If you already have a site bundle, pass the directory containing `site.json`,
 `csv-mapping.json`, `codes-mapping.json`, and any extraction SQL as
 `--site-config`. Use `extract-source` to create the first CSV snapshot from
-the configured database. The commands in the practice exercise generate a
-bundle for a new CSV layout.
+the configured database. The practice exercise edits an explicitly authored test bundle for a changed CSV layout.
 
 In Windows Notepad, use **UTF-8 with BOM** when saving local JSON configuration
 or extraction SQL. The marker lets Notepad recognize UTF-8 when it reopens the
@@ -64,8 +63,8 @@ generated SQLite source:
 decor2hl7 --root /data/decor2hl7-test setup-integration-test \
   --output /data/decor2hl7-site-test
 cd /data/decor2hl7-site-test/workspace
-decor2hl7 check
-decor2hl7 extract-source --output ../input/baseline-1 --since 2026-06-01
+decor2hl7-site check-site
+decor2hl7-runtime extract-source --output ../input/baseline-1 --since 2026-06-01
 decor2hl7 check-input --input ../input/baseline-1
 cp -a ../fixture/input /data/decor2hl7-test-input
 ```
@@ -132,14 +131,9 @@ All files in a snapshot describe the same cases and related rows. For your own
 site, replace this fictional export with representative source files and retain
 the selected dataset's required values.
 
-Generate proposals using the actual join column, then initialize the site files:
+The site author supplies mappings and joins. No proposal is generated from source headers or values.
 
-```bash
-decor2hl7 propose-input --input /data/decor2hl7-test-input --join-column case_id
-decor2hl7 init-site-config
-```
-
-## 2. Review the generated files in order
+## 2. Review the site files in order
 
 The default layout separates release-wide settings from transaction mappings:
 
@@ -148,22 +142,15 @@ site/2026.1.2/
 ├── site.json
 └── notaufnahmeregister--60/
     ├── csv-mapping.json
-    ├── csv-mapping.md
-    ├── codes-mapping.json
-    ├── codes-mapping.md
-    └── *.proposed.json
+    └── codes-mapping.json
 ```
 
-1. Open `csv-mapping.md`. Find the intended dataset path and compare the
-   proposed source and column with the CSV headers. Expect gaps where names do
-   not match. Record the corrected choices in `csv-mapping.json`.
-2. Open `codes-mapping.md`. Look for raw local values without a canonical
-   dataset value. Record approved aliases in `codes-mapping.json`.
+1. Refer to the input definitions in `portable/constraints.json` and explicitly record each dataset field and source column in `csv-mapping.json`. Use null for intentionally unmapped fields.
+2. Record approved local aliases in `codes-mapping.json`.
 3. Edit `site.json` to describe the files, joins, repeated rows, timezone,
    identifiers, and deployment values.
 
-The Markdown guides explain generated proposals; your edited JSON controls the
-run. Initialization preserves the seeded JSON choices. Align them with the
+The authored JSON controls the run. Align it with the
 renamed sample columns by merging these entries into
 `site/2026.1.2/notaufnahmeregister--60/csv-mapping.json`:
 
@@ -317,13 +304,12 @@ First follow the [site test setup](testing.md#2-test-the-site-input) to copy you
 site bundle, prepare representative input, and check both valid and invalid
 cases in an isolated workspace.
 
-For CSV input, run the site check below. Review errors for the source filename,
-column, dataset path, and offending value before changing the owning JSON file.
-The combined `decor2hl7 check` is available only in a workspace that also
-contains the reviewed specification and mapping.
+Check site configuration statically, then compile it into a new deployment. Runtime checks actual input and reports source filename, column, dataset path and offending value.
 
 ```bash
-decor2hl7-site check-input --input /data/decor2hl7-test-input
+decor2hl7-site check-site
+decor2hl7-site compile-deployment --output /data/csv-test-deployment
+decor2hl7-runtime check-input --deployment /data/csv-test-deployment --input /data/decor2hl7-test-input
 ```
 
 For a database source, the runtime preflight verifies queries and connectivity. Extract
@@ -335,7 +321,7 @@ specification-side test:
 decor2hl7-site compile-deployment --output /data/acceptance-deployment
 decor2hl7-runtime check-deployment --deployment /data/acceptance-deployment
 decor2hl7-runtime extract-source --deployment /data/acceptance-deployment --output /data/snapshots/acceptance-1
-decor2hl7-site check-input --input /data/snapshots/acceptance-1
+decor2hl7-runtime check-input --deployment /data/acceptance-deployment --input /data/snapshots/acceptance-1
 ```
 
 Expect the configured CSV files and `.decor2hl7-snapshot.json` in the extracted

@@ -8,7 +8,6 @@ from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
 from ..contracts import NormalizedRecord
-from .contracts import ReviewedBundle
 from ..domain import accepted_values, admitted_logical_values
 from ..i18n import Translator, message as _msg
 
@@ -25,14 +24,14 @@ from .bindings import (
     validate_structures,
     validate_target_defaults,
 )
-from ..data import field_required_in_scope, mapping_locator
+from ..lib.records import field_required_in_scope
 from ..occurrences import present, value_at
-from ..site_checks import check_site, input_mapping_errors, model_mapping_errors
+from ..lib.mapping import model_mapping_errors
 from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
 )
-from ..cda.semantics import identifier_root_for_target, valid_oid
+from ..cda.semantics import valid_oid
 from .cda_semantics import transformed_compatibility
 from .contracts import mapping_rules
 from ..transforms import validate_transform
@@ -52,33 +51,24 @@ class TargetClaims:
     presence_only: Mapping[str, bool]
 
 
-def _mapping_shape_errors(
-    csv_mapping: Mapping[str, Any], cda_mapping: Mapping[str, Any],
-) -> list[str]:
-    errors: list[str] = []
-    for label, mapping, parse in (
-        ("cda-mapping", cda_mapping, mapping_rules),
-        ("csv-mapping", csv_mapping, mapping_locator),
-    ):
-        raw_fields = mapping.get("fields", {})
-        if not isinstance(raw_fields, Mapping):
-            errors.append(_msg('ui.mapping_fields_type', label=label))
-            continue
-        for path, raw in raw_fields.items():
-            try:
-                parse(raw)
-            except ValueError as error:
-                errors.append(f"{label}: {path}: {error}")
+def _mapping_shape_errors(mapping: Mapping[str, Any]) -> list[str]:
+    fields = mapping.get("fields", {})
+    if not isinstance(fields, Mapping):
+        return [_msg("ui.mapping_fields_type", label="cda-mapping")]
+    errors = []
+    for path, raw in fields.items():
+        try:
+            mapping_rules(raw)
+        except ValueError as error:
+            errors.append(f"cda-mapping: {path}: {error}")
     return errors
 
 
 def _mapping_identity_errors(
     model: Mapping[str, Any], cda: Mapping[str, Any],
-    csv_mapping: Mapping[str, Any], cda_mapping: Mapping[str, Any],
+    cda_mapping: Mapping[str, Any],
 ) -> list[str]:
-    errors: list[str] = []
-    for name, mapping in (("csv-mapping", csv_mapping), ("cda-mapping", cda_mapping)):
-        errors.extend(model_mapping_errors(model, name, mapping))
+    errors = model_mapping_errors(model, "cda-mapping", cda_mapping)
     configured_target = cda_mapping.get("target", {})
     compiled_template = cda.get("document_template", {})
     if isinstance(configured_target, Mapping) and isinstance(compiled_template, Mapping):
@@ -139,7 +129,7 @@ def _mapping_identity_errors(
 
 def _target_field_errors(
     model: Mapping[str, Any], cda: Mapping[str, Any],
-    cda_mapping: Mapping[str, Any], site: Mapping[str, Any] | None,
+    cda_mapping: Mapping[str, Any],
 ) -> tuple[list[str], TargetClaims]:
     errors: list[str] = []
     targets = cda.get("targets", {})
@@ -342,44 +332,25 @@ def _target_field_errors(
             if not compatible:
                 wording = "not directly executable" if not transform else "not executable with configured transform"
                 errors.append(f"cda-mapping: {path} -> {target_name} is {wording}: " + "; ".join(reasons))
-            representation = target.get("value_representation", {})
-            if (
-                isinstance(representation, Mapping)
-                and representation.get("kind") == ValueRepresentationKind.IDENTIFIER.value
-                and site is not None
-            ):
-                if not identifier_root_for_target(cda_target_name, target, site):
-                    errors.append(f"cda-mapping: {path} -> {target_name} is an II without a fixed/configured root")
     return errors, TargetClaims(claims, configured_targets, configured_target_modes)
 
 
 def _construction_errors(
     cda: Mapping[str, Any], cda_mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None, claims: TargetClaims,
+    claims: TargetClaims,
 ) -> list[str]:
     errors: list[str] = []
     targets = cda.get("targets", {})
+    declared_site_targets = site_requirement_targets(cda, cda_mapping)
     for target_name, problems in unavoidable_targets_problems(
-        cda, claims.presence_only,
+        cda, {**dict.fromkeys(declared_site_targets, False), **claims.presence_only},
     ).items():
         for problem in problems:
             errors.append(
                 f"cda-mapping: target {target_name} is not admissible: "
                 + cooccurrence_problem_message(problem)
             )
-    site_cda = site.get("cda", {}) if isinstance(site, Mapping) else {}
-    site_targets = {
-        str(name)
-        for key in ("values", "fallback_if_active")
-        for name in (
-            site_cda.get(key, {})
-            if isinstance(site_cda, Mapping)
-            and isinstance(site_cda.get(key, {}), Mapping)
-            else {}
-        )
-    }
-    declared_site_targets = site_requirement_targets(cda, cda_mapping)
-    supplied_targets = claims.targets | site_targets | declared_site_targets
+    supplied_targets = claims.targets | declared_site_targets
     for target_name in sorted(claims.targets | declared_site_targets):
         for required_target in map(
             str, targets.get(target_name, {}).get("non_null_requires", [])
@@ -398,60 +369,22 @@ def _construction_errors(
     return errors
 
 
-def check_config(
-    model: Mapping[str, Any], cda: Mapping[str, Any], csv_mapping: Mapping[str, Any],
-    cda_mapping: Mapping[str, Any], codes_mapping: Mapping[str, Any] | None = None,
-    site: Mapping[str, Any] | None = None,
-    *, require_site_configuration: bool = True,
+def check_mapping(
+    model: Mapping[str, Any], cda: Mapping[str, Any], cda_mapping: Mapping[str, Any],
 ) -> list[str]:
-    errors = _mapping_shape_errors(csv_mapping, cda_mapping)
+    """Validate portable mapping decisions; no site values or input configuration."""
+    errors = _mapping_shape_errors(cda_mapping)
     if errors:
         return errors
-    errors.extend(_mapping_identity_errors(model, cda, csv_mapping, cda_mapping))
-    target_errors, claims = _target_field_errors(model, cda, cda_mapping, site)
+    errors.extend(_mapping_identity_errors(model, cda, cda_mapping))
+    target_errors, claims = _target_field_errors(model, cda, cda_mapping)
     errors.extend(target_errors)
-    errors.extend(_construction_errors(cda, cda_mapping, site, claims))
-    errors.extend(input_mapping_errors(model, csv_mapping, codes_mapping))
-    if site is not None:
-        errors.extend(check_site(site, cda))
-        site_cda = site.get("cda", {})
-        site_values = {
-            str(name): value
-            for key in ("values", "fallback_if_active")
-            for name, value in (
-                site_cda.get(key, {}).items()
-                if isinstance(site_cda, Mapping)
-                and isinstance(site_cda.get(key, {}), Mapping)
-                else []
-            )
-        }
-        if isinstance(site_values, Mapping):
-            for problem in datatype_cooccurrence_problems(cda, site_values):
-                errors.append(
-                    f"site: cda.values[{problem.get('target')!r}] is not admissible: "
-                    + cooccurrence_problem_message(problem)
-                )
-    errors.extend(validate_site_requirements(
-        cda, cda_mapping, site,
-        require_configured=require_site_configuration,
-    ))
+    errors.extend(_construction_errors(cda, cda_mapping, claims))
+    errors.extend(validate_site_requirements(cda, cda_mapping))
     errors.extend(validate_target_defaults(cda, cda_mapping))
     errors.extend(validate_structures(model, cda, cda_mapping))
     errors.extend(validate_narratives(model, cda, cda_mapping))
-    errors.extend(
-        f"cda-mapping: {problem}"
-        for problem in required_construction_gaps(cda, cda_mapping, site)
-    )
-    return errors
-
-
-def check_compiled_configuration(bundle: ReviewedBundle) -> list[str]:
-    """Check all reviewed inputs when both specification and site are available."""
-    errors = verify_compiled_cda(bundle.cda)
-    errors.extend(check_config(
-        bundle.model, bundle.cda, bundle.csv_mapping, bundle.cda_mapping,
-        bundle.codes_mapping, bundle.site,
-    ))
+    errors.extend(f"cda-mapping: {problem}" for problem in required_construction_gaps(cda, cda_mapping))
     return errors
 
 

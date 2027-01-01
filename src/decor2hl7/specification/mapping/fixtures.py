@@ -1,16 +1,14 @@
 """Workspace-facing synthetic and authored CDA mapping tests.
 
-The generated fixture is deliberately plain CSV + JSON. Verification runs the
-site and runtime CLIs in a disposable deployment/workspace, with no production
-state or transport output.
+The mapping fixture contains independent normalized records. Verification uses
+the runtime construction CLI in a disposable directory with no operational state.
 """
 
 from __future__ import annotations
 
-from ..scenario import case_filename_key, prepare_scenario_input
+from ..scenario import case_filename_key
 from ...hashing import json_digest
 
-import csv
 import hashlib
 import json
 import os
@@ -22,18 +20,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from ...code_mapping import code_mapping_defaults
 from ...domain import accepted_values
 from ...i18n import message as _msg, localized
 from ...cda.model import ValueRepresentationKind
 from ..narrative import narrative_blocks, narrative_source_rules
 from ...workspace import load_json, write_json
-
-
-def _source_name(chain: tuple[str, ...]) -> str:
-    label = case_filename_key(chain[-1].rsplit(".", 1)[-1])
-    digest = hashlib.sha1("\0".join(chain).encode("utf-8")).hexdigest()[:7]
-    return f"repeat-{label}-{digest}"
 
 
 def _bounded_text(field: Mapping[str, Any], value: str) -> str:
@@ -89,16 +80,6 @@ def synthetic_value(path: str, field: Mapping[str, Any], occurrence: int = 0) ->
         return "SYNTHETIC"
     prefix = "TEST-ID" if kind == "identifier" else "Synthetic"
     return _bounded_text(field, f"{prefix}-{hashlib.sha1(path.encode()).hexdigest()[:10]}")
-
-
-def _write_csv(
-    path: Path, headers: list[str], rows: Iterable[Mapping[str, str]],
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=headers)
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def _replace_managed_fixture(
@@ -222,184 +203,93 @@ def synthetic_site(
 
 
 def setup_fixture(
-    test_dir: Path,
-    release: Mapping[str, Any],
-    transaction: Mapping[str, Any],
-    model: Mapping[str, Any],
-    cda: Mapping[str, Any],
-    cda_mapping: Mapping[str, Any],
-    *,
-    force: bool = False,
-    scenario_dir: Path | None = None,
+    test_dir: Path, release: Mapping[str, Any], transaction: Mapping[str, Any],
+    model: Mapping[str, Any], cda: Mapping[str, Any], cda_mapping: Mapping[str, Any],
+    *, force: bool = False, scenario_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Create generated or authored CSV/config input for a compiled model."""
-    managed = [test_dir / "input", test_dir / "config", test_dir / "expected.json"]
-    input_root = test_dir / "input"
-    config_root = test_dir / "config"
-    out_root = test_dir / "out"
+    """Prepare a mapping-only fixture: normalized records, construction policy and expectations."""
+    from ...contracts import normalized_record
+    from ...lib.input_values import normalize_value
+    from ...lib.records import _complete_missing_required_values, _ensure_occurrence, field_value
+    from ...occurrences import present
+
+    identity = {"release": {key: release[key] for key in ("key", "date")},
+                "transaction": {key: transaction[key] for key in ("key", "id", "effective_date")}}
     fields = model.get("fields", {})
     site = synthetic_site(release, cda, cda_mapping)
+    site.pop("input")
+    site.pop("transport")
     scenario_meta: dict[str, Any] | None = None
-    repeat_sources: list[dict[str, Any]] = []
-    if scenario_dir is not None:
-        # Validate and stage the complete authored source before replacing an
-        # existing fixture, so a malformed new scenario cannot destroy the
-        # last usable one even when --force was explicit.
-        with tempfile.TemporaryDirectory(prefix="decor2hl7-scenario-") as tmp:
-            staged_input = Path(tmp) / "input"
-            scenario = prepare_scenario_input(
-                scenario_dir.resolve(), staged_input,
-                release, transaction, model, site,
-            )
-            csv_fields = scenario.fields
-            scenario_meta = scenario.metadata
-            repeat_sources = scenario.repeats
-            _replace_managed_fixture(test_dir, managed, force=force)
-            input_root.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(staged_input, input_root, dirs_exist_ok=True)
-        expected_cfg = scenario_meta["expected"]
-        expected_cases = list(expected_cfg["cases"])
-        expected_documents = int(
-            expected_cfg.get("documents", len(expected_cases))
-        )
+    if scenario_dir:
+        scenario = load_json(scenario_dir / "scenario.json")
+        source = load_json(scenario_dir / "records.json")
+        if any(source.get(key) != value for key, value in identity.items()) or scenario.get("release") != release["key"] or scenario.get("transaction") != identity["transaction"]:
+            raise ValueError("scenario identity mismatch")
+        if not isinstance(source.get("records"), list) or not source["records"]:
+            raise ValueError("scenario requires explicit normalized records")
+        records = [normalized_record(record) for record in source["records"]]
+        expected_cfg = scenario["expected"]
+        expected_cases = expected_cfg["cases"]
+        if [record["key"] for record in records] != expected_cases or len(set(expected_cases)) != len(expected_cases):
+            raise ValueError("scenario normalized records do not match expected cases")
+        site["cda"].update(scenario.get("site", {}).get("cda", {}))
+        scenario_meta = {"name": scenario["name"], "source": str(scenario_dir.resolve()),
+                         "sha256": json_digest({"scenario": scenario, "records": source})}
     else:
-        _replace_managed_fixture(test_dir, managed, force=force)
-        input_root.mkdir(parents=True, exist_ok=True)
+        site["input"] = {}
+        record: dict[str, Any] = {"key": "TEST-1", "values": {}, "instances": {}, "problems": []}
         by_chain: dict[tuple[str, ...], list[str]] = {}
         for path, field in fields.items():
-            chain = tuple(str(item) for item in field.get("repeat_chain", []))
-            by_chain.setdefault(chain, []).append(str(path))
-
-        generated_csv_fields: dict[str, str | None] = {}
-        scalar_paths = sorted(by_chain.pop((), []))
-        case_headers = ["case_id", *scalar_paths]
-        case_row = {"case_id": "TEST-1"}
-        for path in scalar_paths:
-            case_row[path] = synthetic_value(path, fields[path])
-            generated_csv_fields[path] = f"cases:{path}"
-        _write_csv(input_root / "cases.csv", case_headers, [case_row])
-        site["input"]["sources"]["cases"] = {
-            "file": "cases.csv", "cardinality": "1:1"
-        }
-
+            by_chain.setdefault(tuple(field.get("repeat_chain", [])), []).append(path)
         for chain, paths in sorted(by_chain.items()):
-            source = _source_name(chain)
-            occurrence_columns = {
-                repeat: f"occurrence_{index + 1}"
-                for index, repeat in enumerate(chain)
-            }
-            headers = ["case_id", *occurrence_columns.values(), *sorted(paths)]
-            # Two rows prove repetition; up to four rows also exercise small
-            # coded domains such as diagnosis certainty V/A/Z/G without
-            # exploding large terminology sets into unwieldy fixtures.
-            row_count = max(
-                [2, *[
-                    min(4, len(accepted_values(fields[path])))
-                    for path in paths if accepted_values(fields[path])
-                ]]
-            )
-            rows: list[dict[str, str]] = []
-            for occurrence in range(row_count):
-                row = {"case_id": "TEST-1"}
-                for index, column in enumerate(occurrence_columns.values()):
-                    row[column] = f"{index + 1}-{occurrence + 1}"
-                for path in sorted(paths):
-                    row[path] = synthetic_value(path, fields[path], occurrence)
-                    generated_csv_fields[path] = f"{source}:{path}"
-                rows.append(row)
-            _write_csv(input_root / f"{source}.csv", headers, rows)
-            site["input"]["sources"][source] = {
-                "file": f"{source}.csv",
-                "cardinality": "1:n",
-                "occurrence_keys": occurrence_columns,
-            }
-            repeat_sources.append({
-                "source": source, "repeat_chain": list(chain), "rows": row_count
-            })
-        csv_fields = generated_csv_fields
+            num = max([2, *[min(4, len(accepted_values(fields[path]))) for path in paths]]) if chain else 1
+            for index in range(num):
+                values = (_ensure_occurrence(record["instances"], list(chain),
+                          [f"{depth + 1}-{index + 1}" for depth in range(len(chain))], "fixture", index + 1)["values"]
+                          if chain else record["values"])
+                for path in paths:
+                    try:
+                        values[path] = normalize_value(synthetic_value(path, fields[path], index), fields[path], {}, site)
+                    except ValueError as error:
+                        record["problems"].append({"severity": "error", "path": path, "message": str(error)})
+        _complete_missing_required_values(record["values"], record["instances"], model, "NI")
+        records = [normalized_record(record)]
         expected_cases = ["TEST-1"]
-        expected_documents = 1
-
-    config_root.mkdir(parents=True, exist_ok=True)
-    out_root.mkdir(parents=True, exist_ok=True)
-    csv_mapping = {
-        "version": 1,
-        "join": {"column": str(site["input"].get("join_column") or "case_id")},
-        "fields": {path: csv_fields.get(path) for path in fields},
-    }
-    codes_mapping = code_mapping_defaults(model)
-    if scenario_meta is not None:
-        codes_mapping.setdefault("fields", {}).update(scenario_meta["codes"])
-    write_json(config_root / "csv-mapping.json", csv_mapping)
-    write_json(config_root / "codes-mapping.json", codes_mapping)
-    write_json(config_root / "site.json", site)
-
-    all_mapped = sorted({
-        path for path, selected in cda_mapping.get("fields", {}).items()
-        if selected is not None
-    } | set(narrative_source_rules(cda_mapping)))
-    coverage = (
-        scenario_meta["expected"].get("coverage", "all-mapped")
-        if scenario_meta is not None else "all-mapped"
-    )
+        expected_cfg = {"cases": expected_cases, "documents": 1, "coverage": "all-mapped"}
+        site.pop("input")
+    all_mapped = set(path for path, selected in cda_mapping.get("fields", {}).items() if selected is not None)
+    all_mapped.update(narrative_source_rules(cda_mapping))
+    coverage = expected_cfg.get("coverage", "all-mapped")
     if coverage == "all-mapped":
         mapped = all_mapped
-    elif (
-        isinstance(coverage, Mapping)
-        and isinstance(coverage.get("all_mapped_except"), list)
-    ):
-        excluded = [str(path) for path in coverage["all_mapped_except"]]
-        unknown = sorted(set(excluded) - set(all_mapped))
-        if unknown:
-            raise ValueError(
-                "scenario expected.coverage.all_mapped_except contains "
-                "unselected model path(s): " + ", ".join(unknown)
-            )
-        mapped = sorted(set(all_mapped) - set(excluded))
-    elif isinstance(coverage, list) and all(
-        isinstance(path, str) and path in all_mapped for path in coverage
-    ):
-        mapped = sorted(coverage)
+    elif isinstance(coverage, Mapping) and isinstance(coverage.get("all_mapped_except"), list):
+        excluded = set(coverage["all_mapped_except"])
+        if excluded - all_mapped:
+            raise ValueError("scenario coverage excludes unknown mapped fields")
+        mapped = all_mapped - excluded
+    elif isinstance(coverage, list) and set(coverage) <= all_mapped:
+        mapped = set(coverage)
     else:
-        raise ValueError(
-            "scenario expected.coverage must be 'all-mapped', an "
-            "all_mapped_except object, or a list of selected model paths"
-        )
-    generated_fields = sorted(
-        path for path, locator in csv_fields.items() if locator is not None
-    )
-    expected = {
-        "version": 1,
-        "release": release.get("key"),
-        "transaction": {
-            "key": transaction.get("key"),
-            "id": transaction.get("id"),
-            "effective_date": transaction.get("effective_date"),
-        },
-        "model_sha256": json_digest(model),
-        "cda_sha256": json_digest(cda),
-        "cda_mapping_sha256": json_digest(cda_mapping),
-        "cases": expected_cases,
-        "expected_documents": expected_documents,
-        "generated_fields": generated_fields,
-        "mapped_fields": mapped,
-        "unmapped_fields": sorted(set(fields) - set(all_mapped)),
-        "repeat_sources": repeat_sources,
-        "limitations": (
-            list(scenario_meta["expected"].get("limitations", []))
-            if scenario_meta is not None else [
-                "One generated document cannot cover mutually exclusive template branches.",
-                "Unbound coded fields use target-neutral SYNTHETIC wording.",
-            ]
-        ),
-    }
-    if scenario_meta is not None:
-        expected["scenario"] = {
-            key: scenario_meta[key] for key in ("name", "source", "sha256")
-        }
-        expected["case_fields"] = dict(
-            scenario_meta["expected"].get("case_fields", {})
-        )
+        raise ValueError("invalid scenario coverage")
+    case_fields = expected_cfg.get("case_fields", {})
+    for expectation in case_fields.values():
+        for key in ("present", "absent"):
+            if set(expectation.get(key, [])) - fields.keys():
+                raise ValueError("scenario references unknown field")
+    generated = sorted(path for path, field in fields.items()
+                       if any(present(field_value(record, path, field)) for record in records))
+    expected = {"version": 1, "release": release["key"], "transaction": identity["transaction"],
+                "model_sha256": json_digest(model), "cda_sha256": json_digest(cda),
+                "cda_mapping_sha256": json_digest(cda_mapping), "cases": expected_cases,
+                "expected_documents": expected_cfg.get("documents", len(expected_cases)),
+                "generated_fields": generated, "mapped_fields": sorted(mapped), "case_fields": case_fields,
+                "unmapped_fields": sorted(set(fields) - all_mapped), "limitations": expected_cfg.get("limitations", [])}
+    if scenario_meta:
+        expected["scenario"] = scenario_meta
+    managed = [test_dir / name for name in ("records.json", "site.json", "expected.json", "input", "config")]
+    _replace_managed_fixture(test_dir, managed, force=force)
+    write_json(test_dir / "records.json", {**identity, "records": records})
+    write_json(test_dir / "site.json", site)
     write_json(test_dir / "expected.json", expected)
     return expected
 
@@ -473,28 +363,25 @@ def run_fixture(
 
     with tempfile.TemporaryDirectory(prefix="decor2hl7-mapping-test-") as tmp:
         runtime_root = Path(tmp)
-        deployment = runtime_root / "deployment"
-        report = runtime_root / "transformation.json"
+        diagnostic = runtime_root / "diagnostic"
+        report = diagnostic / "transformation.json"
         portable = runtime_root / "portable"
         prepared = _stage_cli(
             "specification", root, output_language, "compile-template",
             "--output", str(portable), "--cda-mapping", str(mapping_path),
         )
-        compiled = prepared if prepared.returncode else _stage_cli(
-            "site", runtime_root, output_language, "compile-deployment",
-            "--output", str(deployment), "--site-config", str(test_dir / "config"),
-        )
-        if compiled.returncode:
-            errors.append(compiled.stderr.strip() or compiled.stdout.strip() or f"compile-deployment exited {compiled.returncode}")
+        if prepared.returncode:
+            errors.append(prepared.stderr.strip() or prepared.stdout.strip() or f"compile-template exited {prepared.returncode}")
         elif json_digest(load_json(mapping_path)) != mapping_digest:
             errors.append(_msg("ui.fixture_mapping_changed_during_test"))
         else:
             transformed = _stage_cli(
-                "runtime", runtime_root, output_language, "transform",
-                "--input", str(test_dir / "input"), "--report", str(report),
+                "runtime", runtime_root, output_language, "construct",
+                "--records", str(test_dir / "records.json"), "--site-config", str(test_dir / "site.json"),
+                "--output", str(diagnostic),
             )
             if not report.is_file():
-                errors.append(transformed.stderr.strip() or transformed.stdout.strip() or f"transform exited {transformed.returncode} without a report")
+                errors.append(transformed.stderr.strip() or transformed.stdout.strip() or f"construct exited {transformed.returncode} without a report")
             else:
                 evidence = load_json(report)
                 records = evidence["records"]
@@ -513,7 +400,7 @@ def run_fixture(
                 actual_cases = [row["key"] for row in records]
                 expected_cases = [str(item) for item in expected.get("cases", [])]
                 if actual_cases != expected_cases:
-                    errors.append(f"expected cases {expected_cases!r}, ingested {actual_cases!r}")
+                    errors.append(f"expected cases {expected_cases!r}, constructed from {actual_cases!r}")
                 if transformed.returncode:
                     errors.append(_msg("ui.fixture_runtime_failed", status=transformed.returncode))
                 if not summary["errors"] and actual_cases == expected_cases and validation_rows:
@@ -611,9 +498,9 @@ def run_fixture(
         lines.append(f"- {_msg('markdown.authored_scenario_set')} {expected['scenario'].get('name')}")
     lines.extend([
         f"- {_msg('markdown.generated_documents')} {len(documents)}/{expected_count}",
-        f"- {_msg('markdown.model_fields_represented_in_csv')} {len(expected.get('generated_fields', []))}",
+        f"- {_msg('markdown.model_fields_represented_in_records')} {len(expected.get('generated_fields', []))}",
         f"- {_msg('markdown.cda_mapped_fields')} {len(expected.get('mapped_fields', []))}",
-        f"- {_msg('markdown.fields_exercised_after_normalization')} {len(exercised)}", "",
+        f"- {_msg('markdown.fields_exercised_in_construction')} {len(exercised)}", "",
     ])
     if errors:
         lines.extend([(_msg('markdown.errors')), ""] + [f"- {item}" for item in errors] + [""])
@@ -621,7 +508,7 @@ def run_fixture(
         lines.extend([(_msg('markdown.warnings')), ""] + [f"- {item}" for item in test_warnings] + [""])
     lines.extend([
         (_msg('markdown.scope')), "",
-        (_msg('markdown.this_test_uses_the_production_ingestion_normalization_validation')),
+        (_msg('markdown.mapping_test_construction_only')),
         (_msg('markdown.it_does_not_write_production_state_and_never')), "",
     ])
     (out_dir / "results.md").write_text(

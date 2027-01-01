@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from decor2hl7.lib.input_values import normalize_value
 from decor2hl7 import data
 from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
@@ -170,9 +171,7 @@ class MappingAnalysisTests(unittest.TestCase):
             "targets": {"T.value": {"renderable": True, "locations": ["0.0", "0.1"]}},
             "document": [{"kind": "element", "name": "hl7:ClinicalDocument", "min": 1, "max": 1, "mandatory": True, "attributes": [], "children": []}],
         }
-        errors = validate.check_config(
-            {"fields": {"a": {}}}, compiled, {"fields": {"a": "cases:a"}}, {"fields": {"a": "T.value"}}
-        )
+        errors = validate.check_mapping({"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}})
         self.assertTrue(any("physical locations" in error for error in errors))
         with self.assertRaises(ValueError):
             emit({"key": "1", "values": {"a": "x"}}, {"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}}, {})
@@ -618,9 +617,7 @@ class MappingAnalysisTests(unittest.TestCase):
             self.assertIn("1 exact code/code-system pairs", guide)
 
             csv_mapping = {"fields": {"allergies.agent": None}}
-            valid_errors = validate.check_config(
-                model, compiled, csv_mapping, proposal,
-            )
+            valid_errors = validate.check_mapping(model, compiled, proposal)
             self.assertFalse([
                 error for error in valid_errors if "coded_fallback" in error
             ])
@@ -629,9 +626,7 @@ class MappingAnalysisTests(unittest.TestCase):
             wrong_flavor["fields"]["allergies.agent"]["transform"][
                 "null_flavor"
             ] = "UNK"
-            wrong_flavor_errors = validate.check_config(
-                model, compiled, csv_mapping, wrong_flavor,
-            )
+            wrong_flavor_errors = validate.check_mapping(model, compiled, wrong_flavor)
             self.assertTrue(any(
                 "coded_fallback null flavor" in error
                 or "coded_fallback requires a null flavor" in error
@@ -642,16 +637,14 @@ class MappingAnalysisTests(unittest.TestCase):
             incomplete_members["fields"]["allergies.agent"]["transform"][
                 "allowed"
             ] = []
-            incomplete_errors = validate.check_config(
-                model, compiled, csv_mapping, incomplete_members,
-            )
+            incomplete_errors = validate.check_mapping(model, compiled, incomplete_members)
             self.assertTrue(any(
                 "allowed members must equal" in error
                 for error in incomplete_errors
             ))
 
             field = model["fields"]["allergies.agent"]
-            raw = data.normalize_value(
+            raw = normalize_value(
                 "Latex", field, {},
                 {"null_flavor": {"unmapped_code": "UNK"}},
             )
@@ -799,13 +792,11 @@ class MappingAnalysisTests(unittest.TestCase):
                     "target": target_name, "transform": transform,
                 }},
             }
-            errors = validate.check_config(
-                model, compiled, {"fields": {"referral": None}}, mapping_cfg,
-            )
+            errors = validate.check_mapping(model, compiled, mapping_cfg)
             self.assertEqual(errors, [])
 
             field = model["fields"]["referral"]
-            internal = data.normalize_value("Internal", field, {}, {})
+            internal = normalize_value("Internal", field, {}, {})
             payload, problems = emit(
                 {"key": "P1", "values": {"referral": internal}, "instances": {}},
                 model, compiled, mapping_cfg, {},
@@ -817,7 +808,7 @@ class MappingAnalysisTests(unittest.TestCase):
             self.assertEqual(code.get("code"), "1")
             self.assertEqual(code.get("codeSystem"), "1.2.3")
 
-            other = data.normalize_value("Other", field, {}, {})
+            other = normalize_value("Other", field, {}, {})
             evidence: dict[str, Any] = {}
             payload, problems = emit(
                 {"key": "P2", "values": {"referral": other}, "instances": {}},
@@ -842,9 +833,7 @@ class MappingAnalysisTests(unittest.TestCase):
             incomplete["fields"]["referral"]["transform"]["map"].pop(
                 "referral.other"
             )
-            incomplete_errors = validate.check_config(
-                model, compiled, {"fields": {"referral": None}}, incomplete,
-            )
+            incomplete_errors = validate.check_mapping(model, compiled, incomplete)
             self.assertTrue(any(
                 "source_options must equal every executable logical source option"
                 in error for error in incomplete_errors
@@ -855,9 +844,7 @@ class MappingAnalysisTests(unittest.TestCase):
             resolved["terminology_constraints"][binding_key]["members"] = [
                 ["1", "1.2.3"],
             ]
-            resolved_errors = validate.check_config(
-                model, resolved, {"fields": {"referral": None}}, mapping_cfg,
-            )
+            resolved_errors = validate.check_mapping(model, resolved, mapping_cfg)
             self.assertTrue(any(
                 "now-resolved target binding" in error
                 for error in resolved_errors
@@ -888,10 +875,7 @@ class MappingAnalysisTests(unittest.TestCase):
             "datatype": "BL", "path": "hl7:act/@negationInd", "renderable": True,
             "locations": ["0.100000"], "fixed": {},
         }}}
-        errors = validate.check_config(
-            model, cda_model, {"fields": {"a": None, "b": None}},
-            {"fields": {"a": "T.negationInd", "b": "T.negationInd"}}, {"fields": {}},
-        )
+        errors = validate.check_mapping(model, cda_model, {"fields": {"a": "T.negationInd", "b": "T.negationInd"}})
         self.assertTrue(any("not directly executable" in error for error in errors))
         self.assertTrue(any("multiple model fields" in error for error in errors))
 
@@ -989,10 +973,7 @@ class MappingAnalysisTests(unittest.TestCase):
             }},
         }
         self.assertEqual(
-            validate.check_config(
-                model, cda_model, csv_mapping, valid_mapping,
-                require_site_configuration=False,
-            ),
+            validate.check_mapping(model, cda_model, valid_mapping),
             [],
         )
         invalid_mapping = {
@@ -1001,10 +982,7 @@ class MappingAnalysisTests(unittest.TestCase):
         }
         self.assertIn(
             "cda-mapping: field_reviews['a'] requires a reason",
-            validate.check_config(
-                model, cda_model, csv_mapping, invalid_mapping,
-                require_site_configuration=False,
-            ),
+            validate.check_mapping(model, cda_model, invalid_mapping),
         )
 
     def test_quantity_range_requires_compiled_bound_targets(self) -> None:

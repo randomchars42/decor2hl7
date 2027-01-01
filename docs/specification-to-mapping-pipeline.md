@@ -142,8 +142,7 @@ bind only to an exact complete local ValueSet revision. Their explicit source,
 reason, status, and configuration hash remain in `model.json`; this does not
 put CDA targets into the target-neutral model.
 
-Source-side code proposals are generated from this model. CSV inspection is a
-separate `propose-input` step and cannot affect `model.json`.
+Site authors explicitly supply source column mappings and local code aliases; no source inspection affects `model.json`.
 
 Current dataset rules:
 [`topics/dataset-and-terminology.md`](topics/dataset-and-terminology.md).
@@ -267,7 +266,7 @@ in [`reference-transaction.md`](reference-transaction.md).
 | CDA structure and values | `specification/compile/cda.py`, `specification/compile/core.py`, `specification/compile/datatypes.py` |
 | conformance evidence | `specification/conformance.py`, `specification/compile/schematron.py` |
 | mapping and reports | `analysis.py`, `structural.py` and `reports.py` in `specification/mapping/` |
-| site input proposals | `site/proposals.py` |
+| site configuration checks | `site/configuration.py`, `site_checks.py` |
 
 Site input, runtime construction, state, and delivery are documented in
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md).

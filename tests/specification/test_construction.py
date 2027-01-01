@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any, Mapping
 from unittest.mock import patch
 
+from decor2hl7.site_checks import construction_site_errors
+from decor2hl7.lib.records import field_value
 from decor2hl7 import data
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.bindings import compile_bindings, target_default_values
@@ -502,11 +504,7 @@ class ConstructionTests(unittest.TestCase):
                 },
             },
         }
-        errors = validate.check_config(
-            model, compiled,
-            {"fields": {"encounter.admission": None, "allergy.agent": None}},
-            mapping,
-        )
+        errors = validate.check_mapping(model, compiled, mapping)
         self.assertEqual(errors, [])
 
         admission = "2026-09-09T10:15:00+02:00"
@@ -698,16 +696,7 @@ class ConstructionTests(unittest.TestCase):
             {"values": {"diagnoses.value": "B"}},
         ]}}
         complete_fixture_value_targets(compiled)
-        errors = validate.check_config(
-            model, compiled,
-            {"fields": {
-                "diagnoses.value": None,
-                "diagnoses.onset": None,
-                "diagnoses.note": None,
-                "diagnoses.mood": None,
-            }},
-            mapping,
-        )
+        errors = validate.check_mapping(model, compiled, mapping)
         self.assertEqual(errors, [])
         payload, problems = emit(
             record, model, compiled, mapping,
@@ -802,9 +791,7 @@ class ConstructionTests(unittest.TestCase):
             "Coded.value": {"value": "completed"},
             "Compound.value": {"value": "20260907", "reason": "Incomplete compound."},
         }}
-        errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, mapping
-        )
+        errors = validate.check_mapping({"fields": {}}, compiled, mapping)
         self.assertTrue(any("Boolean.value" in error and "must be boolean" in error for error in errors))
         self.assertTrue(any("Coded.value" in error and "reason must be non-empty" in error for error in errors))
         self.assertTrue(any("Coded.value" in error and "compiled code constraint" in error for error in errors))
@@ -846,21 +833,15 @@ class ConstructionTests(unittest.TestCase):
                 "reason": "The deployment supplies the assertion lifecycle.",
             },
         }}
-        valid = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, mapping,
-            site={"cda": {
+        valid = construction_site_errors(compiled, {"cda": {
                 "values": {},
                 "fallback_if_active": {"Act.statusCode": "completed"},
-            }},
-        )
+            }}, {"Act.statusCode": "fallback_if_active"}, [])
         self.assertEqual(valid, [])
-        invalid = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, mapping,
-            site={"cda": {
+        invalid = construction_site_errors(compiled, {"cda": {
                 "values": {},
                 "fallback_if_active": {"Act.statusCode": "active"},
-            }},
-        )
+            }}, {"Act.statusCode": "fallback_if_active"}, [])
         self.assertTrue(any(
             "outside required ART-DECOR binding" in error for error in invalid
         ))
@@ -922,9 +903,7 @@ class ConstructionTests(unittest.TestCase):
             },
         }}
 
-        errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, mapping
-        )
+        errors = validate.check_mapping({"fields": {}}, compiled, mapping)
         self.assertTrue(any(
             "Diagnosis.code" in error and "ambiguous compiled coding companions" in error
             for error in errors
@@ -953,9 +932,7 @@ class ConstructionTests(unittest.TestCase):
                 name: {"nullFlavor": "NI"} for name in compiled["targets"]
             },
         }
-        errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, mapping
-        )
+        errors = validate.check_mapping({"fields": {}}, compiled, mapping)
         self.assertTrue(any("invalid nullFlavor 'BAD'" in error for error in errors))
         self.assertTrue(any("Optional.value" in error and "optional" in error for error in errors))
         self.assertTrue(any("Required.attribute" in error and "attribute" in error for error in errors))
@@ -1411,10 +1388,7 @@ class ConstructionTests(unittest.TestCase):
             ]}},
         }
         self.assertEqual(
-            validate.check_config(
-                model, cda_model, csv_mapping, valid_mapping,
-                require_site_configuration=False,
-            ),
+            validate.check_mapping(model, cda_model, valid_mapping),
             [],
         )
         counts = coverage_headline_counts(
@@ -1433,10 +1407,7 @@ class ConstructionTests(unittest.TestCase):
         }
         self.assertTrue(any(
             "source is repeated; use for_each" in error
-            for error in validate.check_config(
-                model, cda_model, csv_mapping, invalid,
-                require_site_configuration=False,
-            )
+            for error in validate.check_mapping(model, cda_model, invalid)
         ))
 
     def test_transform_rules_render_negation_nullflavor_and_ordinal(self) -> None:
@@ -1502,8 +1473,8 @@ class ConstructionTests(unittest.TestCase):
                 "details": {"file": "details.csv", "cardinality": "1:n", "occurrence_keys": {"med": "med_id", "med.dose": "dose_id"}},
             }}}
             records = data.ingest(raw, model, csv_map, {"fields": {}}, site)
-            self.assertEqual(data.field_value(records[0], "med.drug", model["fields"]["med.drug"]), ["A", "B"])
-            self.assertEqual(data.field_value(records[0], "med.dose.amount", model["fields"]["med.dose.amount"]), [[1, 2], [3]])
+            self.assertEqual(field_value(records[0], "med.drug", model["fields"]["med.drug"]), ["A", "B"])
+            self.assertEqual(field_value(records[0], "med.dose.amount", model["fields"]["med.dose.amount"]), [[1, 2], [3]])
 
     def test_nested_repetition_renders_matching_cda_occurrences(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

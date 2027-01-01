@@ -4,6 +4,8 @@ This authored set contains six complete, fictional emergency-department
 records for release `2026.1.2`, transaction `notaufnahmeregister--60`. It is
 mapping evidence, not clinical advice, and contains no patient data.
 
+`records.json` holds the authored normalized records used directly for CDA mapping tests. The CSVs and explicitly declared aliases are for integration tests; both input adapters must produce the same normalized cases.
+
 | Case | Triage branch | Disposition |
 |---|---|---|
 | `SCENARIO-01` | ESI red | Transfer |

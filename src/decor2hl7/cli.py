@@ -31,55 +31,6 @@ def cmd_setup_integration_test(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_check(args: argparse.Namespace) -> int:
-    from .specification import validation as validate
-    from .site_checks import check_site
-    from .artifact_config import site_paths
-    from .specification.configuration import load_reviewed_bundle
-    from .specification.bindings import required_unmapped_null_flavor
-    from .specification.narrative import narrative_blocks
-    from .ui import out as _out
-    from .runtime.preflight import (
-        configured_source_errors,
-        report_configuration,
-    )
-    from .specification.build import _print_source_parity, _verify_compiled_sources
-    from .specification.retrieval.fetch import verify_manifest
-    from .workspace import release_spec_dir, selected_release, selected_transaction
-
-    root = workspace_root(args)
-    release = selected_release(root)
-    bundle = load_reviewed_bundle(root, args.cda_mapping, args.site_config)
-    errors = verify_manifest(release_spec_dir(root, release))
-    errors.extend(validate.check_compiled_configuration(bundle))
-    source_errors, parity = _verify_compiled_sources(root, bundle.cda)
-    errors.extend(source_errors)
-    query_dir, _, _, site_path = site_paths(root, release, selected_transaction(root), args.site_config)
-    errors.extend(configured_source_errors(
-        bundle.site, query_dir, site_path.parent, output_language=args.output_language,
-        connection_allowed=not check_site(bundle.site, bundle.cda),
-    ))
-    model, cda = bundle.model, bundle.cda
-    csv_mapping, cda_mapping = bundle.csv_mapping, bundle.cda_mapping
-    _out(f"{_msg('ui.model_datapoints')} {len(model.get('fields', {}))}")
-    _out(f"CSV mapped: {sum(value is not None for value in csv_mapping.get('fields', {}).values())}")
-    _out(f"CDA mapped: {sum(value is not None for value in cda_mapping.get('fields', {}).values())}")
-    _out(f"CDA narrative-only mapped: {len(narrative_blocks(cda_mapping))}")
-    _out(f"CDA target defaults: {len(cda_mapping.get('target_defaults', {}))}")
-    try:
-        completion_flavor = required_unmapped_null_flavor(cda_mapping)
-    except ValueError:
-        completion_flavor = "invalid"
-    _out(f"{_msg('ui.required_unmapped_cda_leaves')} nullFlavor={completion_flavor}")
-    _out(f"{_msg('ui.cda_unresolved_templates')} {len(cda.get('unresolved_templates', []))}")
-    _print_source_parity(parity)
-    closure = model.get("meta", {}).get("artifact_closure", {})
-    unavailable = closure.get("unavailable_artifacts", [])
-    if unavailable:
-        _out(f"build {_msg('ui.warning')} {len(unavailable)} {_msg('ui.unavailable_dependency_artifacts')}")
-    return report_configuration(errors)
-
-
 def _setup_integration_test_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     help_text = translator.text
     parser.add_argument("--output", required=True, help=help_text("cli.integration_output_help"))
@@ -90,7 +41,6 @@ def _setup_integration_test_options(parser: argparse.ArgumentParser, translator:
 
 
 _COMBINED_COMMANDS = (
-    Command("check", "cli.check_help", cmd_check, add_configuration_overrides),
     Command("setup-integration-test", "cli.integration_help", cmd_setup_integration_test, _setup_integration_test_options),
 )
 

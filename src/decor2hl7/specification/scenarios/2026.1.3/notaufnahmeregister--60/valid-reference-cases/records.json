@@ -1,0 +1,1810 @@
+{
+  "release": {
+    "key": "2026.1.3",
+    "date": "2026-09-21T20:52:02"
+  },
+  "transaction": {
+    "key": "notaufnahmeregister--60",
+    "id": "2.16.840.1.113883.2.6.60.3.4.60",
+    "effective_date": "2026-03-25T00:00:00"
+  },
+  "records": [
+    {
+      "key": "SCENARIO-01",
+      "values": {
+        "patient.anschrift.postleitzahl": "10111",
+        "patient.identifikatoren.patienten_id": "PAT-0001",
+        "hauptkostentrager.kostentrager.name": "Beispielkrankenkasse",
+        "hauptkostentrager.versicherungsverhaltnis.identifikation": "VERS-0001",
+        "administrative_aufnahmeinformationen.aufnahmezeitpunkt": "2026-05-01T10:00:00+02:00",
+        "administrative_aufnahmeinformationen.fallnummer": "FALL-2026-0001",
+        "administrative_aufnahmeinformationen.episodennummer": "EP-2026-0001",
+        "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+          "raw": "Rettungsdienst",
+          "canonical": "Rettungsdienst",
+          "code": "RD",
+          "codeSystem": "1.2.276.0.76.5.440",
+          "displayName": "Rettungsdienst"
+        },
+        "administrative_aufnahmeinformationen.transport.transportmittel": {
+          "raw": "Ground transport ambulance (physical object)",
+          "canonical": "Ground transport ambulance (physical object)",
+          "code": "44613004",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Ground transport ambulance (physical object)"
+        },
+        "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+          "raw": "nicht-ärztlich begleitet",
+          "canonical": "Escorting subject of care (procedure)",
+          "code": "1156336002",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Escorting subject of care (procedure)"
+        },
+        "ersteinschatzung.direkter_arztkontakt": true,
+        "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+          "raw": "rot",
+          "canonical": "rot"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": "2026-05-01T10:05:00+02:00",
+        "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+          "raw": "ESI",
+          "canonical": "Emergency Severity Index (assessment scale)",
+          "code": "713010006",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Emergency Severity Index (assessment scale)"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.esitriage": {
+          "raw": "sofortige lebensrettende Maßnahme notwendig",
+          "canonical": "sofortige lebensrettende Maßnahme notwendig"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": "Kreislaufstillstand nach beobachtetem Kollaps; Reanimation bei Aufnahme.",
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_cedis": {
+          "raw": "Kardiovaskulär",
+          "canonical": "Kardiovaskulär",
+          "code": "CV",
+          "codeSystem": "1.2.276.0.76.5.439",
+          "displayName": "Kardiovaskulär"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "2026-05-01",
+        "notfallanamnese.zeitpunkt_erster_arztkontakt": "2026-05-01T10:10:00+02:00",
+        "notfallanamnese.notfallanamnese_des_patienten": "Plötzlicher Kollaps, sofortige Laienreanimation; ROSC nach Defibrillation.",
+        "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+          "raw": "Patient is not influenced by substance use",
+          "canonical": "Patient is not influenced by substance use",
+          "code": "LA28145-3",
+          "codeSystem": "2.16.840.1.113883.6.1",
+          "displayName": "Patient is not influenced by substance use"
+        },
+        "klinische_basisdaten_patient.allergien.allergie_beschreibung": "Keine Allergien bekannt",
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": false,
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": false,
+        "klinische_basisdaten_patient.schwangerschaft": {
+          "raw": "Unbekannt",
+          "canonical": "Unbekannt",
+          "code": "UNK",
+          "codeSystem": "2.16.840.1.113883.5.1008",
+          "displayName": "Unbekannt"
+        },
+        "klinische_basisdaten_patient.tetanusschutz": {
+          "raw": "Patient hat Tetanusschutz",
+          "canonical": "Patient hat Tetanusschutz"
+        },
+        "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": 1,
+        "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": 1,
+        "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": 1,
+        "scores.glasgow_coma_scale_gcs.gcs_summe": 3,
+        "scores.modified_rankin_skala_score": {
+          "raw": "keine Symptome",
+          "canonical": "keine Symptome"
+        },
+        "scores.schmerzmessung.numerischen_rating_skala": {
+          "value": 0
+        },
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": true,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": true,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+          "raw": "nein",
+          "canonical": "nein"
+        },
+        "masnahmen.isolation.isolation": {
+          "raw": "Patient muss isoliert werden",
+          "canonical": "Patient muss isoliert werden"
+        },
+        "masnahmen.isolation.isolation_begrundung": {
+          "raw": "COVID-19",
+          "canonical": "Disease caused by severe acute respiratory syndrome coronavirus 2 (disorder)",
+          "code": "840539006",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Disease caused by severe acute respiratory syndrome coronavirus 2 (disorder)"
+        },
+        "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": "Stationäre Weiterbehandlung und kontinuierliches Monitoring.",
+        "administrative_verlegungsentlassungsinformationen.typ_verlegung": {
+          "raw": "Intensivstation",
+          "canonical": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)",
+          "code": "3",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+          "displayName": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)"
+        },
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": "2026-05-01T12:00:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": "2026-05-01T12:30:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": "2026-05-01T13:00:00+02:00",
+        "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+          "value": 180,
+          "unit": "Stunden"
+        },
+        "dokumentationsinformationen.datenbereitstellung.name_des_edis": "decor2hl7 Referenz-EDIS",
+        "dokumentationsinformationen.datenbereitstellung.version_des_edis": "2026.1",
+        "patient.geschlecht": {
+          "raw": "m",
+          "canonical": "Male",
+          "code": "M",
+          "codeSystem": "2.16.840.1.113883.5.1",
+          "displayName": "Male"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+          "raw": "self",
+          "canonical": "self",
+          "code": "SELF",
+          "codeSystem": "2.16.840.1.113883.5.111",
+          "displayName": "self"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+          "raw": "Mitglied",
+          "canonical": "Mitglied",
+          "code": "1",
+          "codeSystem": "2.16.840.1.113883.3.7.1.1",
+          "displayName": "Mitglied"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+          "raw": "LOCAL-A",
+          "code": "LOCAL-A",
+          "codeSystem": "1.2.276.0.76.999.2",
+          "displayName": "Lokaler Versichertenstatus A"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+          "raw": "KV-Fall",
+          "canonical": "KV-Fall",
+          "code": "AKV",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.97",
+          "displayName": "KV-Fall"
+        },
+        "administrative_aufnahmeinformationen.transport.ankunftszeit": "2026-05-01T09:55:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung": {
+          "raw": "Innere Medizin",
+          "canonical": "Innere Medizin",
+          "code": "0100",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.104",
+          "displayName": "Innere Medizin"
+        }
+      },
+      "instances": {
+        "vitalparameter": [
+          {
+            "key": "vitals-1",
+            "source": "vitals",
+            "row": 2,
+            "values": {
+              "vitalparameter.zeitpunkt": "2026-05-01T10:05:00+02:00",
+              "vitalparameter.atemfrequenz": {
+                "value": 12
+              },
+              "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+                "value": 92,
+                "unit": "%"
+              },
+              "vitalparameter.blutdruck.systolischer_blutdruck": {
+                "value": 90,
+                "unit": "mmHg"
+              },
+              "vitalparameter.blutdruck.diastolischer_blutdruck": {
+                "value": 60,
+                "unit": "mmHg"
+              },
+              "vitalparameter.herzfrequenz": {
+                "value": 110,
+                "unit": "/min"
+              },
+              "vitalparameter.puls.pulsfrequenz": {
+                "value": 110,
+                "unit": "/min"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_rechts": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_links": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+                "value": 36.2,
+                "unit": "°C"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "abschlussdiagnosen.abschlussdiagnose": [
+          {
+            "key": "diagnosis-1",
+            "source": "diagnoses",
+            "row": 2,
+            "values": {
+              "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Kreislaufstillstand, erfolgreich reanimiert",
+              "abschlussdiagnosen.abschlussdiagnose.icd10": {
+                "raw": "I46.9"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": null,
+              "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+                "raw": "gesicherte Diagnose",
+                "canonical": "gesicherte Diagnose"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": 1,
+              "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+                "raw": "Unbekannt",
+                "canonical": "Unbekannt",
+                "code": "UNK",
+                "codeSystem": "2.16.840.1.113883.5.1008",
+                "displayName": "Unbekannt"
+              }
+            },
+            "instances": {}
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "key": "SCENARIO-02",
+      "values": {
+        "patient.anschrift.postleitzahl": "10112",
+        "patient.identifikatoren.patienten_id": "PAT-0002",
+        "hauptkostentrager.kostentrager.name": "Beispielkrankenkasse",
+        "hauptkostentrager.versicherungsverhaltnis.identifikation": "VERS-0002",
+        "administrative_aufnahmeinformationen.aufnahmezeitpunkt": "2026-05-02T10:00:00+02:00",
+        "administrative_aufnahmeinformationen.fallnummer": "FALL-2026-0002",
+        "administrative_aufnahmeinformationen.episodennummer": "EP-2026-0002",
+        "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+          "raw": "Rettungsdienst",
+          "canonical": "Rettungsdienst",
+          "code": "RD",
+          "codeSystem": "1.2.276.0.76.5.440",
+          "displayName": "Rettungsdienst"
+        },
+        "administrative_aufnahmeinformationen.transport.transportmittel": {
+          "raw": "Ground transport ambulance (physical object)",
+          "canonical": "Ground transport ambulance (physical object)",
+          "code": "44613004",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Ground transport ambulance (physical object)"
+        },
+        "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+          "raw": "nicht-ärztlich begleitet",
+          "canonical": "Escorting subject of care (procedure)",
+          "code": "1156336002",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Escorting subject of care (procedure)"
+        },
+        "ersteinschatzung.direkter_arztkontakt": true,
+        "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+          "raw": "rot",
+          "canonical": "rot"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": "2026-05-02T10:05:00+02:00",
+        "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+          "raw": "MTS",
+          "canonical": "Manchester Triage System (assessment scale)",
+          "code": "713009001",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Manchester Triage System (assessment scale)"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": {
+          "raw": "Atemproblem bei Erwachsenen",
+          "canonical": "Atemproblem bei Erwachsenen",
+          "code": "7",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.101",
+          "displayName": "Atemproblem bei Erwachsenen"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_rot": {
+          "raw": "B-Problem (Atmung)",
+          "canonical": "B-Problem (Atmung)",
+          "code": "B",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.102",
+          "displayName": "B-Problem (Atmung)"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": "Schwere Atemnot bei bekanntem Asthma, Sprechen nur in einzelnen Worten.",
+        "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "2026-05-02",
+        "notfallanamnese.zeitpunkt_erster_arztkontakt": "2026-05-02T10:10:00+02:00",
+        "notfallanamnese.notfallanamnese_des_patienten": "Seit dem Morgen progrediente Dyspnoe trotz Bedarfsmedikation.",
+        "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+          "raw": "Patient is not influenced by substance use",
+          "canonical": "Patient is not influenced by substance use",
+          "code": "LA28145-3",
+          "codeSystem": "2.16.840.1.113883.6.1",
+          "displayName": "Patient is not influenced by substance use"
+        },
+        "klinische_basisdaten_patient.allergien.allergie_beschreibung": "Penicillinallergie mit Exanthem",
+        "klinische_basisdaten_patient.allergien.agens": {
+          "raw": "Penicillin"
+        },
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": true,
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": false,
+        "klinische_basisdaten_patient.schwangerschaft": {
+          "raw": "Unbekannt",
+          "canonical": "Unbekannt",
+          "code": "UNK",
+          "codeSystem": "2.16.840.1.113883.5.1008",
+          "displayName": "Unbekannt"
+        },
+        "klinische_basisdaten_patient.tetanusschutz": {
+          "raw": "Patient hat Tetanusschutz",
+          "canonical": "Patient hat Tetanusschutz"
+        },
+        "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": 4,
+        "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": 5,
+        "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": 6,
+        "scores.glasgow_coma_scale_gcs.gcs_summe": 15,
+        "scores.modified_rankin_skala_score": {
+          "raw": "keine Symptome",
+          "canonical": "keine Symptome"
+        },
+        "scores.schmerzmessung.numerischen_rating_skala": {
+          "value": 2
+        },
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": true,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": true,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": true,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+          "raw": "nein",
+          "canonical": "nein"
+        },
+        "masnahmen.isolation.isolation": {
+          "raw": "Patient muss isoliert werden",
+          "canonical": "Patient muss isoliert werden"
+        },
+        "masnahmen.isolation.isolation_begrundung": {
+          "raw": "Influenza",
+          "canonical": "Influenza (disorder)",
+          "code": "6142004",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Influenza (disorder)"
+        },
+        "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": "Stationäre Weiterbehandlung und kontinuierliches Monitoring.",
+        "administrative_verlegungsentlassungsinformationen.typ_verlegung": {
+          "raw": "Intensivstation",
+          "canonical": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)",
+          "code": "3",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+          "displayName": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)"
+        },
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": "2026-05-02T12:00:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": "2026-05-02T12:30:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": "2026-05-02T13:00:00+02:00",
+        "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+          "value": 180,
+          "unit": "Stunden"
+        },
+        "dokumentationsinformationen.datenbereitstellung.name_des_edis": "decor2hl7 Referenz-EDIS",
+        "dokumentationsinformationen.datenbereitstellung.version_des_edis": "2026.1",
+        "patient.geschlecht": {
+          "raw": "w",
+          "canonical": "Female",
+          "code": "F",
+          "codeSystem": "2.16.840.1.113883.5.1",
+          "displayName": "Female"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+          "raw": "self",
+          "canonical": "self",
+          "code": "SELF",
+          "codeSystem": "2.16.840.1.113883.5.111",
+          "displayName": "self"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+          "raw": "Mitglied",
+          "canonical": "Mitglied",
+          "code": "1",
+          "codeSystem": "2.16.840.1.113883.3.7.1.1",
+          "displayName": "Mitglied"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+          "raw": "LOCAL-A",
+          "code": "LOCAL-A",
+          "codeSystem": "1.2.276.0.76.999.2",
+          "displayName": "Lokaler Versichertenstatus A"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+          "raw": "KV-Fall",
+          "canonical": "KV-Fall",
+          "code": "AKV",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.97",
+          "displayName": "KV-Fall"
+        },
+        "administrative_aufnahmeinformationen.transport.ankunftszeit": "2026-05-02T09:55:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung": {
+          "raw": "Innere Medizin",
+          "canonical": "Innere Medizin",
+          "code": "0100",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.104",
+          "displayName": "Innere Medizin"
+        }
+      },
+      "instances": {
+        "vitalparameter": [
+          {
+            "key": "vitals-1",
+            "source": "vitals",
+            "row": 3,
+            "values": {
+              "vitalparameter.zeitpunkt": "2026-05-02T10:05:00+02:00",
+              "vitalparameter.atemfrequenz": {
+                "value": 32
+              },
+              "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+                "value": 88,
+                "unit": "%"
+              },
+              "vitalparameter.blutdruck.systolischer_blutdruck": {
+                "value": 130,
+                "unit": "mmHg"
+              },
+              "vitalparameter.blutdruck.diastolischer_blutdruck": {
+                "value": 80,
+                "unit": "mmHg"
+              },
+              "vitalparameter.herzfrequenz": {
+                "value": 120,
+                "unit": "/min"
+              },
+              "vitalparameter.puls.pulsfrequenz": {
+                "value": 120,
+                "unit": "/min"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_rechts": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_links": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+                "value": 37.8,
+                "unit": "°C"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "diagnostik.bildgebende_diagnostik.rontgen": [
+          {
+            "key": "xray-1",
+            "source": "xray",
+            "row": 2,
+            "values": {
+              "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion": {
+                "raw": "Thorax",
+                "canonical": "Thorax"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "masnahmen.wildcard_therapie": [
+          {
+            "key": "therapy-1",
+            "source": "additional-therapies",
+            "row": 2,
+            "values": {
+              "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitpunkt": null,
+              "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitraum": null,
+              "masnahmen.wildcard_therapie.code": {
+                "raw": "OXYGEN",
+                "code": "OXYGEN",
+                "codeSystem": "2.25.1021511283152997440161685070563521730",
+                "displayName": "Sauerstofftherapie"
+              },
+              "masnahmen.wildcard_therapie.definitorischer_link": "https://example.org/aktin/services/oxygen-therapy"
+            },
+            "instances": {}
+          }
+        ],
+        "abschlussdiagnosen.abschlussdiagnose": [
+          {
+            "key": "diagnosis-1",
+            "source": "diagnoses",
+            "row": 3,
+            "values": {
+              "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Akute schwere Asthmaexazerbation",
+              "abschlussdiagnosen.abschlussdiagnose.icd10": {
+                "raw": "J45.901"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": null,
+              "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+                "raw": "gesicherte Diagnose",
+                "canonical": "gesicherte Diagnose"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": 1,
+              "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+                "raw": "Unbekannt",
+                "canonical": "Unbekannt",
+                "code": "UNK",
+                "codeSystem": "2.16.840.1.113883.5.1008",
+                "displayName": "Unbekannt"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "masnahmen.medikamentose_therapie": [
+          {
+            "key": "medication-1",
+            "source": "medications",
+            "row": 2,
+            "values": {
+              "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname": "Salbutamol Dosieraerosol 100 Mikrogramm",
+              "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode": {
+                "raw": "SALBUTAMOL-100UG"
+              },
+              "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform": {
+                "raw": "Dosieraerosol"
+              },
+              "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname": "Salbutamol",
+              "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode": {
+                "raw": "SALBUTAMOL"
+              },
+              "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq": true,
+              "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke": "100 Mikrogramm pro Hub",
+              "masnahmen.medikamentose_therapie.medikation.medikament.chargennummer": "REFERENZ-CHARGE-01",
+              "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.startzeitpunkt_der_anwendung": "2026-05-02T10:07:00+02:00",
+              "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.stoppzeitpunkt_der_anwendung": null,
+              "masnahmen.medikamentose_therapie.medikation.dosierung.sequenznummer": 1,
+              "masnahmen.medikamentose_therapie.medikation.dosierung.freitext": "Vier Hübe über Spacer unter Monitoring.",
+              "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise": {
+                "raw": "Kann Herzklopfen verursachen."
+              },
+              "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme": "Vor Gebrauch schütteln und über den Spacer inhalieren.",
+              "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.zeitpunkt": null,
+              "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.ereignis": null,
+              "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset": {
+                "value": 30,
+                "unit": "min"
+              },
+              "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf": true,
+              "masnahmen.medikamentose_therapie.medikation.dosierung.korperstelle": {
+                "raw": "Respirationstrakt"
+              },
+              "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung": {
+                "raw": "Inhalation"
+              },
+              "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung": "Inhalation",
+              "masnahmen.medikamentose_therapie.medikation.dosierung.dosismenge_und_einheit": {
+                "value": 4,
+                "unit": "{actuation}"
+              },
+              "masnahmen.medikamentose_therapie.medikation.dosierung.kontinuierliche_gabe_rate": {
+                "value": 2,
+                "unit": "g/h"
+              },
+              "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext": "Akuter Asthmaanfall",
+              "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung": {
+                "raw": "Asthma"
+              }
+            },
+            "instances": {}
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "key": "SCENARIO-03",
+      "values": {
+        "patient.anschrift.postleitzahl": "10113",
+        "patient.identifikatoren.patienten_id": "PAT-0003",
+        "hauptkostentrager.kostentrager.name": "Beispielkrankenkasse",
+        "hauptkostentrager.versicherungsverhaltnis.identifikation": "VERS-0003",
+        "administrative_aufnahmeinformationen.aufnahmezeitpunkt": "2026-05-03T10:00:00+02:00",
+        "administrative_aufnahmeinformationen.fallnummer": "FALL-2026-0003",
+        "administrative_aufnahmeinformationen.episodennummer": "EP-2026-0003",
+        "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+          "raw": "Rettungsdienst",
+          "canonical": "Rettungsdienst",
+          "code": "RD",
+          "codeSystem": "1.2.276.0.76.5.440",
+          "displayName": "Rettungsdienst"
+        },
+        "administrative_aufnahmeinformationen.transport.transportmittel": {
+          "raw": "Ground transport ambulance (physical object)",
+          "canonical": "Ground transport ambulance (physical object)",
+          "code": "44613004",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Ground transport ambulance (physical object)"
+        },
+        "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+          "raw": "nicht-ärztlich begleitet",
+          "canonical": "Escorting subject of care (procedure)",
+          "code": "1156336002",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Escorting subject of care (procedure)"
+        },
+        "ersteinschatzung.direkter_arztkontakt": true,
+        "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+          "raw": "orange",
+          "canonical": "orange"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": "2026-05-03T10:05:00+02:00",
+        "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+          "raw": "MTS",
+          "canonical": "Manchester Triage System (assessment scale)",
+          "code": "713009001",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Manchester Triage System (assessment scale)"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": {
+          "raw": "Krampfanfall",
+          "canonical": "Krampfanfall",
+          "code": "31",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.101",
+          "displayName": "Krampfanfall"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_orange": {
+          "raw": "Bericht über Krampfanfall",
+          "canonical": "Bericht über Krampfanfall",
+          "code": "33",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.102",
+          "displayName": "Bericht über Krampfanfall"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": "Postiktaler Zustand nach erstmaligem generalisiertem Krampfanfall.",
+        "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "2026-05-03",
+        "notfallanamnese.zeitpunkt_erster_arztkontakt": "2026-05-03T10:10:00+02:00",
+        "notfallanamnese.notfallanamnese_des_patienten": "Fremdanamnestisch zwei Minuten tonisch-klonischer Krampfanfall, bei Aufnahme postiktal.",
+        "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+          "raw": "Patient is not influenced by substance use",
+          "canonical": "Patient is not influenced by substance use",
+          "code": "LA28145-3",
+          "codeSystem": "2.16.840.1.113883.6.1",
+          "displayName": "Patient is not influenced by substance use"
+        },
+        "klinische_basisdaten_patient.allergien.allergie_beschreibung": "Keine Allergien bekannt",
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": false,
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": false,
+        "klinische_basisdaten_patient.schwangerschaft": {
+          "raw": "Unbekannt",
+          "canonical": "Unbekannt",
+          "code": "UNK",
+          "codeSystem": "2.16.840.1.113883.5.1008",
+          "displayName": "Unbekannt"
+        },
+        "klinische_basisdaten_patient.tetanusschutz": {
+          "raw": "Patient hat Tetanusschutz",
+          "canonical": "Patient hat Tetanusschutz"
+        },
+        "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": 3,
+        "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": 4,
+        "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": 6,
+        "scores.glasgow_coma_scale_gcs.gcs_summe": 13,
+        "scores.modified_rankin_skala_score": {
+          "raw": "keine Symptome",
+          "canonical": "keine Symptome"
+        },
+        "scores.schmerzmessung.numerischen_rating_skala": {
+          "value": 1
+        },
+        "diagnostik.bildgebende_diagnostik.magnetresonanztomographie.untersuchungsregion": {
+          "raw": "Kopf",
+          "canonical": "Kopf"
+        },
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": true,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+          "raw": "nein",
+          "canonical": "nein"
+        },
+        "masnahmen.isolation.isolation": {
+          "raw": "Patient muss isoliert werden",
+          "canonical": "Patient muss isoliert werden"
+        },
+        "masnahmen.isolation.isolation_begrundung": {
+          "raw": "Meningitis",
+          "canonical": "Meningitis (disorder)",
+          "code": "7180009",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Meningitis (disorder)"
+        },
+        "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": "Stationäre Weiterbehandlung und kontinuierliches Monitoring.",
+        "administrative_verlegungsentlassungsinformationen.typ_verlegung": {
+          "raw": "Überwachungsstation",
+          "canonical": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)",
+          "code": "3",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+          "displayName": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)"
+        },
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": "2026-05-03T12:00:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": "2026-05-03T12:30:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": "2026-05-03T13:00:00+02:00",
+        "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+          "value": 180,
+          "unit": "Stunden"
+        },
+        "dokumentationsinformationen.datenbereitstellung.name_des_edis": "decor2hl7 Referenz-EDIS",
+        "dokumentationsinformationen.datenbereitstellung.version_des_edis": "2026.1",
+        "patient.geschlecht": {
+          "raw": "d",
+          "canonical": "Undifferentiated",
+          "code": "UN",
+          "codeSystem": "2.16.840.1.113883.5.1",
+          "displayName": "Undifferentiated"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+          "raw": "self",
+          "canonical": "self",
+          "code": "SELF",
+          "codeSystem": "2.16.840.1.113883.5.111",
+          "displayName": "self"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+          "raw": "Familienangehörige",
+          "canonical": "Familienangehörige",
+          "code": "3",
+          "codeSystem": "2.16.840.1.113883.3.7.1.1",
+          "displayName": "Familienangehörige"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+          "raw": "LOCAL-A",
+          "code": "LOCAL-A",
+          "codeSystem": "1.2.276.0.76.999.2",
+          "displayName": "Lokaler Versichertenstatus A"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+          "raw": "KV-Fall",
+          "canonical": "KV-Fall",
+          "code": "AKV",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.97",
+          "displayName": "KV-Fall"
+        },
+        "administrative_aufnahmeinformationen.transport.ankunftszeit": "2026-05-03T09:55:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung": {
+          "raw": "Neurologie",
+          "canonical": "Neurologie",
+          "code": "2800",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.104",
+          "displayName": "Neurologie"
+        }
+      },
+      "instances": {
+        "vitalparameter": [
+          {
+            "key": "vitals-1",
+            "source": "vitals",
+            "row": 4,
+            "values": {
+              "vitalparameter.zeitpunkt": "2026-05-03T10:05:00+02:00",
+              "vitalparameter.atemfrequenz": {
+                "value": 18
+              },
+              "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+                "value": 97,
+                "unit": "%"
+              },
+              "vitalparameter.blutdruck.systolischer_blutdruck": {
+                "value": 125,
+                "unit": "mmHg"
+              },
+              "vitalparameter.blutdruck.diastolischer_blutdruck": {
+                "value": 75,
+                "unit": "mmHg"
+              },
+              "vitalparameter.herzfrequenz": {
+                "value": 92,
+                "unit": "/min"
+              },
+              "vitalparameter.puls.pulsfrequenz": {
+                "value": 92,
+                "unit": "/min"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_rechts": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_links": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+                "value": 38.1,
+                "unit": "°C"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "diagnostik.wildcard_diagnostik": [
+          {
+            "key": "diagnostic-1",
+            "source": "additional-diagnostics",
+            "row": 2,
+            "values": {
+              "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitpunkt": "2026-05-03T11:00:00+02:00",
+              "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitraum": null,
+              "diagnostik.wildcard_diagnostik.code": {
+                "raw": "EEG",
+                "code": "EEG",
+                "codeSystem": "2.25.186589136976866630731912149362364494481",
+                "displayName": "Elektroenzephalographie"
+              },
+              "diagnostik.wildcard_diagnostik.wert": "Kein epilepsietypisches Potenzial im Routine-EEG.",
+              "diagnostik.wildcard_diagnostik.definitorischer_link": "https://example.org/aktin/services/electroencephalography"
+            },
+            "instances": {}
+          }
+        ],
+        "abschlussdiagnosen.abschlussdiagnose": [
+          {
+            "key": "diagnosis-1",
+            "source": "diagnoses",
+            "row": 4,
+            "values": {
+              "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Erstmaliger generalisierter Krampfanfall",
+              "abschlussdiagnosen.abschlussdiagnose.icd10": {
+                "raw": "R56.8"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": null,
+              "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+                "raw": "gesicherte Diagnose",
+                "canonical": "gesicherte Diagnose"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": 1,
+              "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+                "raw": "Unbekannt",
+                "canonical": "Unbekannt",
+                "code": "UNK",
+                "codeSystem": "2.16.840.1.113883.5.1008",
+                "displayName": "Unbekannt"
+              }
+            },
+            "instances": {}
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "key": "SCENARIO-04",
+      "values": {
+        "patient.anschrift.postleitzahl": "10114",
+        "patient.identifikatoren.patienten_id": "PAT-0004",
+        "hauptkostentrager.kostentrager.name": "Beispielkrankenkasse",
+        "hauptkostentrager.versicherungsverhaltnis.identifikation": "VERS-0004",
+        "administrative_aufnahmeinformationen.aufnahmezeitpunkt": "2026-05-04T10:00:00+02:00",
+        "administrative_aufnahmeinformationen.fallnummer": "FALL-2026-0004",
+        "administrative_aufnahmeinformationen.episodennummer": "EP-2026-0004",
+        "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+          "raw": "Rettungsdienst",
+          "canonical": "Rettungsdienst",
+          "code": "RD",
+          "codeSystem": "1.2.276.0.76.5.440",
+          "displayName": "Rettungsdienst"
+        },
+        "administrative_aufnahmeinformationen.transport.transportmittel": {
+          "raw": "Ground transport ambulance (physical object)",
+          "canonical": "Ground transport ambulance (physical object)",
+          "code": "44613004",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Ground transport ambulance (physical object)"
+        },
+        "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+          "raw": "nicht-ärztlich begleitet",
+          "canonical": "Escorting subject of care (procedure)",
+          "code": "1156336002",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Escorting subject of care (procedure)"
+        },
+        "ersteinschatzung.direkter_arztkontakt": false,
+        "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+          "raw": "gelb",
+          "canonical": "gelb"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": "2026-05-04T10:05:00+02:00",
+        "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+          "raw": "MTS",
+          "canonical": "Manchester Triage System (assessment scale)",
+          "code": "713009001",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Manchester Triage System (assessment scale)"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": {
+          "raw": "Extremitätenprobleme",
+          "canonical": "Extremitätenprobleme",
+          "code": "17",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.101",
+          "displayName": "Extremitätenprobleme"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_gelb": {
+          "raw": "Bericht über Unfall",
+          "canonical": "Bericht über Unfall",
+          "code": "35",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.102",
+          "displayName": "Bericht über Unfall"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": "Schmerzen und Schwellung am linken Unterschenkel nach Fahrradunfall.",
+        "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "2026-05-04",
+        "notfallanamnese.zeitpunkt_erster_arztkontakt": "2026-05-04T10:10:00+02:00",
+        "notfallanamnese.notfallanamnese_des_patienten": "Kollision mit einem abbiegenden Pkw, kein Bewusstseinsverlust; bekannte MRSA-Besiedelung.",
+        "notfallanamnese.unfallanamnese.unfallursache": {
+          "raw": "Accidental event (event)",
+          "canonical": "Accidental event (event)",
+          "code": "418019003",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Accidental event (event)"
+        },
+        "notfallanamnese.unfallanamnese.fahrzeug_des_verunfallten": {
+          "raw": "Fahrrad",
+          "canonical": "Pedal cycle, device (physical object)",
+          "code": "31493009",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Pedal cycle, device (physical object)"
+        },
+        "notfallanamnese.unfallanamnese.unfallkinetik": {
+          "raw": "Fahrzeug gegen sich bewegendes Objekt",
+          "canonical": "Injury of unknown intent due to impact with moving vehicle (disorder)",
+          "code": "242984003",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Injury of unknown intent due to impact with moving vehicle (disorder)"
+        },
+        "notfallanamnese.unfallanamnese.unfallart_trauma_register": {
+          "raw": "Verkehr – Fahrrad",
+          "canonical": "Pedal cycle rider injured in other and unspecified transport accidents",
+          "code": "V19",
+          "codeSystem": "2.16.840.1.113883.6.3",
+          "displayName": "Pedal cycle rider injured in other and unspecified transport accidents"
+        },
+        "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+          "raw": "Patient is not influenced by substance use",
+          "canonical": "Patient is not influenced by substance use",
+          "code": "LA28145-3",
+          "codeSystem": "2.16.840.1.113883.6.1",
+          "displayName": "Patient is not influenced by substance use"
+        },
+        "klinische_basisdaten_patient.allergien.allergie_beschreibung": "Keine Allergien bekannt",
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": false,
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": false,
+        "klinische_basisdaten_patient.schwangerschaft": {
+          "raw": "Unbekannt",
+          "canonical": "Unbekannt",
+          "code": "UNK",
+          "codeSystem": "2.16.840.1.113883.5.1008",
+          "displayName": "Unbekannt"
+        },
+        "klinische_basisdaten_patient.tetanusschutz": {
+          "raw": "Patient hat Tetanusschutz",
+          "canonical": "Patient hat Tetanusschutz"
+        },
+        "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": 4,
+        "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": 5,
+        "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": 6,
+        "scores.glasgow_coma_scale_gcs.gcs_summe": 15,
+        "scores.modified_rankin_skala_score": {
+          "raw": "keine Symptome",
+          "canonical": "keine Symptome"
+        },
+        "scores.schmerzmessung.numerischen_rating_skala": {
+          "value": 6
+        },
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+          "raw": "nein",
+          "canonical": "nein"
+        },
+        "masnahmen.isolation.isolation": {
+          "raw": "Patient muss isoliert werden",
+          "canonical": "Patient muss isoliert werden"
+        },
+        "masnahmen.isolation.isolation_begrundung": {
+          "raw": "multiresistenter Keim",
+          "canonical": "Infection caused by multi antimicrobial drug resistant bacteria (disorder)",
+          "code": "32811000119109",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Infection caused by multi antimicrobial drug resistant bacteria (disorder)"
+        },
+        "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": "Ambulante Weiterbehandlung mit klaren Wiedervorstellungskriterien.",
+        "administrative_verlegungsentlassungsinformationen.typ_entlassung": {
+          "raw": "Entlassung nach Hause",
+          "canonical": "Entlassung nach Hause",
+          "code": "4",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.56",
+          "displayName": "Entlassung nach Hause"
+        },
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": "2026-05-04T12:00:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": "2026-05-04T12:30:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": "2026-05-04T13:00:00+02:00",
+        "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+          "value": 180,
+          "unit": "Stunden"
+        },
+        "dokumentationsinformationen.datenbereitstellung.name_des_edis": "decor2hl7 Referenz-EDIS",
+        "dokumentationsinformationen.datenbereitstellung.version_des_edis": "2026.1",
+        "patient.geschlecht": {
+          "raw": "w",
+          "canonical": "Female",
+          "code": "F",
+          "codeSystem": "2.16.840.1.113883.5.1",
+          "displayName": "Female"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+          "raw": "self",
+          "canonical": "self",
+          "code": "SELF",
+          "codeSystem": "2.16.840.1.113883.5.111",
+          "displayName": "self"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+          "raw": "Mitglied",
+          "canonical": "Mitglied",
+          "code": "1",
+          "codeSystem": "2.16.840.1.113883.3.7.1.1",
+          "displayName": "Mitglied"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+          "raw": "LOCAL-A",
+          "code": "LOCAL-A",
+          "codeSystem": "1.2.276.0.76.999.2",
+          "displayName": "Lokaler Versichertenstatus A"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+          "raw": "kein KV-Fall",
+          "canonical": "kein KV-Fall",
+          "code": "AOTH",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.97",
+          "displayName": "kein KV-Fall"
+        },
+        "administrative_aufnahmeinformationen.transport.ankunftszeit": "2026-05-04T09:55:00+02:00"
+      },
+      "instances": {
+        "vitalparameter": [
+          {
+            "key": "vitals-1",
+            "source": "vitals",
+            "row": 5,
+            "values": {
+              "vitalparameter.zeitpunkt": "2026-05-04T10:05:00+02:00",
+              "vitalparameter.atemfrequenz": {
+                "value": 16
+              },
+              "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+                "value": 99,
+                "unit": "%"
+              },
+              "vitalparameter.blutdruck.systolischer_blutdruck": {
+                "value": 128,
+                "unit": "mmHg"
+              },
+              "vitalparameter.blutdruck.diastolischer_blutdruck": {
+                "value": 78,
+                "unit": "mmHg"
+              },
+              "vitalparameter.herzfrequenz": {
+                "value": 84,
+                "unit": "/min"
+              },
+              "vitalparameter.puls.pulsfrequenz": {
+                "value": 84,
+                "unit": "/min"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_rechts": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_links": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+                "value": 36.8,
+                "unit": "°C"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "diagnostik.bildgebende_diagnostik.rontgen": [
+          {
+            "key": "xray-1",
+            "source": "xray",
+            "row": 3,
+            "values": {
+              "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion": {
+                "raw": "Untere Extremität",
+                "canonical": "Untere Extremität"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "abschlussdiagnosen.abschlussdiagnose": [
+          {
+            "key": "diagnosis-1",
+            "source": "diagnoses",
+            "row": 5,
+            "values": {
+              "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Verletzung des linken Unterschenkels",
+              "abschlussdiagnosen.abschlussdiagnose.icd10": {
+                "raw": "S89.92"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": null,
+              "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+                "raw": "gesicherte Diagnose",
+                "canonical": "gesicherte Diagnose"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": 1,
+              "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+                "raw": "Left",
+                "canonical": "Left",
+                "code": "L",
+                "codeSystem": "1.2.276.0.76.5.412",
+                "displayName": "Left"
+              }
+            },
+            "instances": {}
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "key": "SCENARIO-05",
+      "values": {
+        "patient.anschrift.postleitzahl": "10115",
+        "patient.identifikatoren.patienten_id": "PAT-0005",
+        "hauptkostentrager.kostentrager.name": "Beispielkrankenkasse",
+        "hauptkostentrager.versicherungsverhaltnis.identifikation": "VERS-0005",
+        "administrative_aufnahmeinformationen.aufnahmezeitpunkt": "2026-05-05T10:00:00+02:00",
+        "administrative_aufnahmeinformationen.fallnummer": "FALL-2026-0005",
+        "administrative_aufnahmeinformationen.episodennummer": "EP-2026-0005",
+        "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+          "raw": "ohne",
+          "canonical": "ohne",
+          "code": "NPHYS",
+          "codeSystem": "1.2.276.0.76.5.440",
+          "displayName": "Zuweisung nicht durch Arzt"
+        },
+        "administrative_aufnahmeinformationen.transport.transportmittel": {
+          "raw": "None (qualifier value)",
+          "canonical": "None (qualifier value)",
+          "code": "260413007",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "None (qualifier value)"
+        },
+        "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+          "raw": "nicht-ärztlich begleitet",
+          "canonical": "Escorting subject of care (procedure)",
+          "code": "1156336002",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Escorting subject of care (procedure)"
+        },
+        "ersteinschatzung.direkter_arztkontakt": false,
+        "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+          "raw": "grün",
+          "canonical": "grün"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": "2026-05-05T10:05:00+02:00",
+        "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+          "raw": "MTS",
+          "canonical": "Manchester Triage System (assessment scale)",
+          "code": "713009001",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Manchester Triage System (assessment scale)"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": {
+          "raw": "Augenprobleme",
+          "canonical": "Augenprobleme",
+          "code": "10",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.101",
+          "displayName": "Augenprobleme"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_grun": {
+          "raw": "Fremdkörpergefühl",
+          "canonical": "Fremdkörpergefühl",
+          "code": "48",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.102",
+          "displayName": "Fremdkörpergefühl"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": "Fremdkörpergefühl am rechten Auge nach Schleifarbeiten.",
+        "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "2026-05-05",
+        "notfallanamnese.zeitpunkt_erster_arztkontakt": "2026-05-05T10:10:00+02:00",
+        "notfallanamnese.notfallanamnese_des_patienten": "Seit zwei Stunden Fremdkörpergefühl, kein Visusverlust; bekannte chemotherapiebedingte Neutropenie.",
+        "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+          "raw": "Patient is not influenced by substance use",
+          "canonical": "Patient is not influenced by substance use",
+          "code": "LA28145-3",
+          "codeSystem": "2.16.840.1.113883.6.1",
+          "displayName": "Patient is not influenced by substance use"
+        },
+        "klinische_basisdaten_patient.allergien.allergie_beschreibung": "Keine Allergien bekannt",
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": false,
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": false,
+        "klinische_basisdaten_patient.schwangerschaft": {
+          "raw": "Unbekannt",
+          "canonical": "Unbekannt",
+          "code": "UNK",
+          "codeSystem": "2.16.840.1.113883.5.1008",
+          "displayName": "Unbekannt"
+        },
+        "klinische_basisdaten_patient.tetanusschutz": {
+          "raw": "Patient hat Tetanusschutz",
+          "canonical": "Patient hat Tetanusschutz"
+        },
+        "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": 4,
+        "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": 5,
+        "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": 6,
+        "scores.glasgow_coma_scale_gcs.gcs_summe": 15,
+        "scores.modified_rankin_skala_score": {
+          "raw": "keine Symptome",
+          "canonical": "keine Symptome"
+        },
+        "scores.schmerzmessung.numerischen_rating_skala": {
+          "value": 3
+        },
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+          "raw": "nein",
+          "canonical": "nein"
+        },
+        "masnahmen.isolation.isolation": {
+          "raw": "Patient muss isoliert werden",
+          "canonical": "Patient muss isoliert werden"
+        },
+        "masnahmen.isolation.isolation_begrundung": {
+          "raw": "Neutropenie",
+          "canonical": "Neutropenic disorder (disorder)",
+          "code": "303011007",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Neutropenic disorder (disorder)"
+        },
+        "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": "Ambulante Weiterbehandlung mit klaren Wiedervorstellungskriterien.",
+        "administrative_verlegungsentlassungsinformationen.typ_entlassung": {
+          "raw": "Entlassung zu weiterbehandelnden Arzt",
+          "canonical": "Entlassung zu weiterbehandelnden Arzt",
+          "code": "5",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.56",
+          "displayName": "Entlassung zu weiterbehandelnden Arzt"
+        },
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": "2026-05-05T12:00:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": "2026-05-05T12:30:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": "2026-05-05T13:00:00+02:00",
+        "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+          "value": 180,
+          "unit": "Stunden"
+        },
+        "dokumentationsinformationen.datenbereitstellung.name_des_edis": "decor2hl7 Referenz-EDIS",
+        "dokumentationsinformationen.datenbereitstellung.version_des_edis": "2026.1",
+        "patient.geschlecht": {
+          "raw": "m",
+          "canonical": "Male",
+          "code": "M",
+          "codeSystem": "2.16.840.1.113883.5.1",
+          "displayName": "Male"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+          "raw": "self",
+          "canonical": "self",
+          "code": "SELF",
+          "codeSystem": "2.16.840.1.113883.5.111",
+          "displayName": "self"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+          "raw": "Rentner",
+          "canonical": "Rentner",
+          "code": "5",
+          "codeSystem": "2.16.840.1.113883.3.7.1.1",
+          "displayName": "Rentner"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+          "raw": "LOCAL-A",
+          "code": "LOCAL-A",
+          "codeSystem": "1.2.276.0.76.999.2",
+          "displayName": "Lokaler Versichertenstatus A"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+          "raw": "KV-Fall",
+          "canonical": "KV-Fall",
+          "code": "AKV",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.97",
+          "displayName": "KV-Fall"
+        },
+        "administrative_aufnahmeinformationen.transport.ankunftszeit": "2026-05-05T09:55:00+02:00"
+      },
+      "instances": {
+        "vitalparameter": [
+          {
+            "key": "vitals-1",
+            "source": "vitals",
+            "row": 6,
+            "values": {
+              "vitalparameter.zeitpunkt": "2026-05-05T10:05:00+02:00",
+              "vitalparameter.atemfrequenz": {
+                "value": 14
+              },
+              "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+                "value": 99,
+                "unit": "%"
+              },
+              "vitalparameter.blutdruck.systolischer_blutdruck": {
+                "value": 122,
+                "unit": "mmHg"
+              },
+              "vitalparameter.blutdruck.diastolischer_blutdruck": {
+                "value": 76,
+                "unit": "mmHg"
+              },
+              "vitalparameter.herzfrequenz": {
+                "value": 72,
+                "unit": "/min"
+              },
+              "vitalparameter.puls.pulsfrequenz": {
+                "value": 72,
+                "unit": "/min"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_rechts": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_links": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+                "value": 36.7,
+                "unit": "°C"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "abschlussdiagnosen.abschlussdiagnose": [
+          {
+            "key": "diagnosis-1",
+            "source": "diagnoses",
+            "row": 6,
+            "values": {
+              "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Oberflächlicher Fremdkörper am rechten Auge",
+              "abschlussdiagnosen.abschlussdiagnose.icd10": {
+                "raw": "T15.91"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": null,
+              "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+                "raw": "gesicherte Diagnose",
+                "canonical": "gesicherte Diagnose"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": 1,
+              "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+                "raw": "Right",
+                "canonical": "Right",
+                "code": "R",
+                "codeSystem": "1.2.276.0.76.5.412",
+                "displayName": "Right"
+              }
+            },
+            "instances": {}
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "key": "SCENARIO-06",
+      "values": {
+        "patient.anschrift.postleitzahl": "10116",
+        "patient.identifikatoren.patienten_id": "PAT-0006",
+        "hauptkostentrager.kostentrager.name": "Beispielkrankenkasse",
+        "hauptkostentrager.versicherungsverhaltnis.identifikation": "VERS-0006",
+        "administrative_aufnahmeinformationen.aufnahmezeitpunkt": "2026-05-06T10:00:00+02:00",
+        "administrative_aufnahmeinformationen.fallnummer": "FALL-2026-0006",
+        "administrative_aufnahmeinformationen.episodennummer": "EP-2026-0006",
+        "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+          "raw": "ohne",
+          "canonical": "ohne",
+          "code": "NPHYS",
+          "codeSystem": "1.2.276.0.76.5.440",
+          "displayName": "Zuweisung nicht durch Arzt"
+        },
+        "administrative_aufnahmeinformationen.transport.transportmittel": {
+          "raw": "None (qualifier value)",
+          "canonical": "None (qualifier value)",
+          "code": "260413007",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "None (qualifier value)"
+        },
+        "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+          "raw": "nicht-ärztlich begleitet",
+          "canonical": "Escorting subject of care (procedure)",
+          "code": "1156336002",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Escorting subject of care (procedure)"
+        },
+        "ersteinschatzung.direkter_arztkontakt": false,
+        "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+          "raw": "blau",
+          "canonical": "blau"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": "2026-05-06T10:05:00+02:00",
+        "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+          "raw": "MTS",
+          "canonical": "Manchester Triage System (assessment scale)",
+          "code": "713009001",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Manchester Triage System (assessment scale)"
+        },
+        "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": {
+          "raw": "Durchfälle und Erbrechen",
+          "canonical": "Durchfälle und Erbrechen",
+          "code": "16",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.101",
+          "displayName": "Durchfälle und Erbrechen"
+        },
+        "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": "Leichte Übelkeit und zwei Episoden Erbrechen ohne Dehydratationszeichen.",
+        "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "2026-05-06",
+        "notfallanamnese.zeitpunkt_erster_arztkontakt": "2026-05-06T10:10:00+02:00",
+        "notfallanamnese.notfallanamnese_des_patienten": "Beschwerden seit dem Vorabend, orale Flüssigkeitsaufnahme möglich.",
+        "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+          "raw": "Patient is not influenced by substance use",
+          "canonical": "Patient is not influenced by substance use",
+          "code": "LA28145-3",
+          "codeSystem": "2.16.840.1.113883.6.1",
+          "displayName": "Patient is not influenced by substance use"
+        },
+        "klinische_basisdaten_patient.allergien.allergie_beschreibung": "Keine Allergien bekannt",
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": false,
+        "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": false,
+        "klinische_basisdaten_patient.schwangerschaft": {
+          "raw": "Unbekannt",
+          "canonical": "Unbekannt",
+          "code": "UNK",
+          "codeSystem": "2.16.840.1.113883.5.1008",
+          "displayName": "Unbekannt"
+        },
+        "klinische_basisdaten_patient.tetanusschutz": {
+          "raw": "Patient hat Tetanusschutz",
+          "canonical": "Patient hat Tetanusschutz"
+        },
+        "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": 4,
+        "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": 5,
+        "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": 6,
+        "scores.glasgow_coma_scale_gcs.gcs_summe": 15,
+        "scores.modified_rankin_skala_score": {
+          "raw": "keine Symptome",
+          "canonical": "keine Symptome"
+        },
+        "scores.schmerzmessung.numerischen_rating_skala": {
+          "value": 1
+        },
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": false,
+        "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+          "raw": "nein",
+          "canonical": "nein"
+        },
+        "masnahmen.isolation.isolation": {
+          "raw": "Patient muss isoliert werden",
+          "canonical": "Patient muss isoliert werden"
+        },
+        "masnahmen.isolation.isolation_begrundung": {
+          "raw": "Gastroenteritis",
+          "canonical": "Inflammation of stomach and intestine (disorder)",
+          "code": "25374005",
+          "codeSystem": "2.16.840.1.113883.6.96",
+          "displayName": "Inflammation of stomach and intestine (disorder)"
+        },
+        "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": "Ambulante Weiterbehandlung mit klaren Wiedervorstellungskriterien.",
+        "administrative_verlegungsentlassungsinformationen.typ_entlassung": {
+          "raw": "Entlassung nach Hause",
+          "canonical": "Entlassung nach Hause",
+          "code": "4",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.56",
+          "displayName": "Entlassung nach Hause"
+        },
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": "2026-05-06T12:00:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": "2026-05-06T12:30:00+02:00",
+        "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": "2026-05-06T13:00:00+02:00",
+        "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+          "value": 180,
+          "unit": "Stunden"
+        },
+        "dokumentationsinformationen.datenbereitstellung.name_des_edis": "decor2hl7 Referenz-EDIS",
+        "dokumentationsinformationen.datenbereitstellung.version_des_edis": "2026.1",
+        "patient.geschlecht": {
+          "raw": "d",
+          "canonical": "Undifferentiated",
+          "code": "UN",
+          "codeSystem": "2.16.840.1.113883.5.1",
+          "displayName": "Undifferentiated"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+          "raw": "self",
+          "canonical": "self",
+          "code": "SELF",
+          "codeSystem": "2.16.840.1.113883.5.111",
+          "displayName": "self"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+          "raw": "Familienangehörige",
+          "canonical": "Familienangehörige",
+          "code": "3",
+          "codeSystem": "2.16.840.1.113883.3.7.1.1",
+          "displayName": "Familienangehörige"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+          "raw": "LOCAL-A",
+          "code": "LOCAL-A",
+          "codeSystem": "1.2.276.0.76.999.2",
+          "displayName": "Lokaler Versichertenstatus A"
+        },
+        "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+          "raw": "kein KV-Fall",
+          "canonical": "kein KV-Fall",
+          "code": "AOTH",
+          "codeSystem": "1.2.276.0.76.3.1.195.5.97",
+          "displayName": "kein KV-Fall"
+        },
+        "administrative_aufnahmeinformationen.transport.ankunftszeit": "2026-05-06T09:55:00+02:00"
+      },
+      "instances": {
+        "vitalparameter": [
+          {
+            "key": "vitals-1",
+            "source": "vitals",
+            "row": 7,
+            "values": {
+              "vitalparameter.zeitpunkt": "2026-05-06T10:05:00+02:00",
+              "vitalparameter.atemfrequenz": {
+                "value": 18
+              },
+              "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+                "value": 98,
+                "unit": "%"
+              },
+              "vitalparameter.blutdruck.systolischer_blutdruck": {
+                "value": 112,
+                "unit": "mmHg"
+              },
+              "vitalparameter.blutdruck.diastolischer_blutdruck": {
+                "value": 70,
+                "unit": "mmHg"
+              },
+              "vitalparameter.herzfrequenz": {
+                "value": 88,
+                "unit": "/min"
+              },
+              "vitalparameter.puls.pulsfrequenz": {
+                "value": 88,
+                "unit": "/min"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_rechts": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenweite.pupillenweite_links": {
+                "raw": "mittel",
+                "canonical": "mittel",
+                "code": "M",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.49",
+                "displayName": "mittel"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+                "raw": "prompt",
+                "canonical": "prompt",
+                "code": "B",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.50",
+                "displayName": "prompt"
+              },
+              "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+                "value": 37.2,
+                "unit": "°C"
+              }
+            },
+            "instances": {}
+          }
+        ],
+        "abschlussdiagnosen.abschlussdiagnose": [
+          {
+            "key": "diagnosis-1",
+            "source": "diagnoses",
+            "row": 7,
+            "values": {
+              "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Akute Gastroenteritis",
+              "abschlussdiagnosen.abschlussdiagnose.icd10": {
+                "raw": "A09.9"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": null,
+              "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+                "raw": "gesicherte Diagnose",
+                "canonical": "gesicherte Diagnose"
+              },
+              "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": 1,
+              "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+                "raw": "Unbekannt",
+                "canonical": "Unbekannt",
+                "code": "UNK",
+                "codeSystem": "2.16.840.1.113883.5.1008",
+                "displayName": "Unbekannt"
+              }
+            },
+            "instances": {}
+          }
+        ]
+      },
+      "problems": []
+    }
+  ]
+}

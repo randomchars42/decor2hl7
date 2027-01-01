@@ -3,6 +3,8 @@
 These authored cases retain the six clinical branches from the 2026.1.2 fixture
 and use the exact selected 2026.1.3 transaction and terminology domains.
 
+`records.json` holds the authored normalized records used directly for CDA mapping tests. CSVs and explicitly declared aliases are for integration tests.
+
 - Transport facts are authored directly as ground ambulance or no transport in
   the new SNOMED CT domain. This fixture supplies no deployment conversion from
   legacy KTW/RTW/NEF categories.

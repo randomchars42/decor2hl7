@@ -53,7 +53,7 @@ class ReferenceClosureTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        project_root = Path(__file__).resolve().parents[2]
+        project_root = Path(__file__).resolve().parents[3]
         cls.workspace = Path(os.environ.get(
             "DECOR2HL7_REFERENCE_WORKSPACE", str(project_root / "test-workplace"),
         )).resolve()
@@ -218,6 +218,16 @@ class ReferenceClosureTests(unittest.TestCase):
                 self.assertEqual(result, 0, output.getvalue() + detail)
 
             run("check-deployment")
+            # Compare both ingestion paths against the independent mapping-only records.
+            expected = load_json(relocated / "scenario/records.json")["records"]
+            snapshot = relocated / "normalized-source"
+            run("extract-source", "--output", str(snapshot), "--since", "2026-01-01")
+            for label, inputs in (("sqlite", snapshot), ("csv", relocated / "fixture/input")):
+                report = relocated / f"{label}-normalized.json"
+                run("check-input", "--input", str(inputs), "--report", str(report))
+                actual = [row["normalized"] for row in load_json(report)["records"]]
+                self.assertEqual(actual, expected, label)
+            self.assertFalse((root / "out").exists())
             run("run-source", "--since", "2026-01-01", "--dry-run")
             self.assertEqual(state.load_state(root / "state")["documents"], {})
             out_dir = transaction_out_dir(root, release, transaction)
@@ -535,7 +545,7 @@ class ReferenceClosureTests(unittest.TestCase):
 
     def test_mapping_delta_matches_reviewed_reference_boundary(self) -> None:
         baseline = self._load(
-            Path(__file__).parent / "fixtures" / "reference-mapping-audit.json"
+            Path(__file__).parents[1] / "fixtures" / "reference-mapping-audit.json"
         )
         current = self._load(self.model_dir / "mapping-audit.json")
         delta = mapping_field_delta(baseline, current)
@@ -567,7 +577,7 @@ class ReferenceClosureTests(unittest.TestCase):
         self.assertEqual(current_counts["no_target_datapoints"], 34)
 
     def test_reviewed_recovery_overlay_matches_authoritative_mapping(self) -> None:
-        repository = Path(__file__).resolve().parents[1]
+        repository = Path(__file__).resolve().parents[2]
         recovery = self._load(
             repository / "docs" / "recovery"
             / "2026.1.2-notaufnahmeregister--60-reviewed-cda-overrides.json"
@@ -747,7 +757,7 @@ class ReferenceClosureTests(unittest.TestCase):
         )
 
     def test_suspended_edis_mappings_remain_recoverable_and_inactive(self) -> None:
-        recovery_dir = Path(__file__).resolve().parents[1] / "docs" / "recovery"
+        recovery_dir = Path(__file__).resolve().parents[2] / "docs" / "recovery"
         suspended = self._load(
             recovery_dir / "2026.1.2-notaufnahmeregister--60-suspended-cda-mappings.json"
         )

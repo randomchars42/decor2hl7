@@ -11,6 +11,7 @@ from .commands import (
     cmd_extract_source, cmd_run, cmd_run_source, cmd_send, cmd_status, cmd_transform,
 )
 from .preflight import cmd_check_deployment
+from .diagnostics import cmd_check_input, cmd_construct
 
 
 def _deployment_options(parser: argparse.ArgumentParser, translator: Translator, *, connection: bool = True) -> None:
@@ -37,6 +38,19 @@ def _transform_options(parser: argparse.ArgumentParser, translator: Translator) 
     _deployment_options(parser, translator)
 
 
+def _check_input_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    parser.add_argument("--input", help=translator.text("cli.input_help"))
+    parser.add_argument("--report", help=translator.text("cli.transform_report_help"))
+    _deployment_options(parser, translator, connection=False)
+
+
+def _construct_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    parser.add_argument("--portable", help=translator.text("cli.portable_help"))
+    parser.add_argument("--records", required=True, help=translator.text("cli.normalized_records_help"))
+    parser.add_argument("--site-config", required=True, help=translator.text("cli.runtime_site_config_help"))
+    parser.add_argument("--output", required=True, help=translator.text("cli.diagnostic_output_help"))
+
+
 def _send_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     parser.add_argument("files", nargs="*")
     _deployment_options(parser, translator)
@@ -60,6 +74,8 @@ def _run_source_options(parser: argparse.ArgumentParser, translator: Translator)
 
 
 COMMANDS = (
+    Command("check-input", "cli.check_input_help", cmd_check_input, _check_input_options),
+    Command("construct", "cli.construct_help", cmd_construct, _construct_options),
     Command("check-deployment", "cli.check_deployment_help", cmd_check_deployment, _deployment_options),
     Command("extract-source", "cli.extract_source_help", cmd_extract_source, _extract_source_options),
     Command("transform", "cli.transform_help", cmd_transform, _transform_options),

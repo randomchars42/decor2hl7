@@ -133,22 +133,18 @@ with the generated proposal. The check also lists site requirements and their
 
 For workspace isolation and instructions for authoring your own cases, follow
 the [specification and mapping test setup](testing.md#1-test-the-specification-and-mapping).
-It explains `scenario.json`, source CSVs, coverage, and expected fields/templates.
+It explains `scenario.json`, normalized records, coverage, and expected fields/templates.
 
 Use the packaged [valid reference cases](../../src/decor2hl7/specification/scenarios/2026.1.2/notaufnahmeregister--60/valid-reference-cases/README.md)
-prepared during setup. The fixture contains `input/` CSVs, a `config/` site
-bundle, and `expected.json` below
+prepared during setup. The fixture contains `records.json`, `site.json` construction values, and `expected.json` below
 `test/2026.1.2/notaufnahmeregister--60/`. The test writes `out/results.md`,
 `out/results.json`, and the example XML documents.
 
 Open `results.md` first: expect `PASS`. Resolve errors for unexercised mapped
 fields and review warnings about unassigned target branches. Use `results.json`
 for configuration errors, render warnings, and per-document details. Open the
-XML and compare values and repeated occurrences with the fixture CSVs.
-The mapping test compiles the portable files and invokes the site CLI with
-them and the fixture configuration, then invokes the runtime CLI and validates the
-actual normalized records and compiled CDA evidence through the specification
-CLI. It checks actual
+XML and compare values and repeated occurrences with the authored normalized records.
+The mapping test compiles the portable files, invokes runtime `construct` with normalized records and test construction policy, and validates the records and compiled CDA evidence through the specification CLI. It checks actual
 coverage and emitted XML without production state or transport. Mapping-test
 success and complete CDA conformance are separate results.
 

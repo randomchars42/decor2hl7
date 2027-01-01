@@ -218,7 +218,11 @@ def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7 build`")))
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
     cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
-    errors = portable_mapping_errors(release, model, cda, cda_mapping)
+    from ..retrieval.fetch import verify_manifest
+    from ...workspace import release_spec_dir
+
+    errors = portable_mapping_errors(model, cda, cda_mapping)
+    errors.extend(verify_manifest(release_spec_dir(root, release)))
     source_errors, parity = _verify_compiled_sources(root, cda)
     errors.extend(source_errors)
     try:
@@ -282,7 +286,7 @@ def cmd_setup_test(args: argparse.Namespace) -> int:
     _say(f"{_msg('ui.test_fixture')} {test_dir}")
     if args.scenario:
         _say(f"{_msg('ui.authored_scenario_set')} {expected['scenario']['name']}")
-    _say(f"{_msg('ui.generated')}{len(expected['generated_fields'])} {_msg('ui.model_datapoint_columns')}")
+    _say(f"{_msg('ui.generated')}{len(expected['generated_fields'])} {_msg('ui.model_datapoints_in_records')}")
     _say(f"{_msg('ui.cda_mapped_fields_covered_by_input')} {len(expected['mapped_fields'])}")
     return 0
 

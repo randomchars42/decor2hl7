@@ -1,11 +1,10 @@
 """Checked reviewed mapping and mapping-audit products, owned by Stage 1."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any, Mapping, TypeAlias, TypeGuard, TypedDict
 
 from ..contracts import (
-    JsonObject, JsonValue, DatasetModel, CdaModel, InputMapping, CodeMapping, SiteConfig,
+    JsonObject, JsonValue,
     _array, _boolean, _dictionary, _integer, _json_object, _nullable, _object, _shape, _string,
 )
 from ..i18n import message
@@ -98,16 +97,6 @@ class MappingAudit(TypedDict):
     structures: dict[str, JsonObject]
     unresolved_templates: list[JsonObject]
     summary: AuditSummary
-
-
-@dataclass(frozen=True)
-class ReviewedBundle:
-    model: DatasetModel
-    cda: CdaModel
-    csv_mapping: InputMapping
-    codes_mapping: CodeMapping
-    cda_mapping: TargetMapping
-    site: SiteConfig
 
 
 def _rule(value: object) -> TypeGuard[MappingRule]:

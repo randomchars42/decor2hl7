@@ -20,13 +20,10 @@ and deployment policy. `csv-mapping.json` maps columns into the target-neutral
 model; `codes-mapping.json` normalizes local representations.
 
 Local JSON configuration and extraction SQL accept UTF-8 with an optional
-byte order mark (BOM). `init` and `init-site-config` write a UTF-8 BOM in the
-workspace settings and newly created site JSON files. The query hashes are
+byte order mark (BOM). `init` writes a UTF-8 BOM in the workspace settings. The query hashes are
 computed from the decoded SQL, so adding a BOM keeps the source baseline.
 
-`propose-input` may inspect filenames, headers, and observed codes, but it does
-not infer joins, cardinality, or occurrence identity. `build` and
-`check-cda-mapping` never read site CSV input.
+Source mappings, local aliases, joins and occurrence identities are supplied by the site. No stage proposes them. `build`, `check-cda-mapping`, and `check-site` never read site CSV input.
 
 CSV mappings may specify parsing and small input transforms. Local code or unit
 aliases are input policy and cannot extend a bound formal dataset terminology.
@@ -40,9 +37,7 @@ unknown executable keys and invalid transforms fail configuration admission.
 CSV headers must be non-empty and unique, and every row must have exactly the
 header width. Integer parsing preserves exact values and rejects fractions;
 all numeric input must be finite. An invalid scalar quarantines its record.
-Runtime, authored scenarios and input proposals share the same strict CSV parser.
-Header discovery and observed-value sampling can stream files; runtime and
-scenario preparation materialize validated tables.
+Runtime and authored integration scenarios share the same strict CSV parser.
 
 A scalar field read from multiple rows requires exactly one explicitly marked
 primary row. Source order alone never selects a scalar clinical fact. Repeated
@@ -246,9 +241,7 @@ specification conformance.
 `check-deployment` loads the required execution products and restores the prepared plans.
 It checks a configured ODBC or SQLite source by checking the query files and
 opening a connection. Run it as `decor2hl7 check-deployment` or
-`decor2hl7-runtime check-deployment` in deployed workspaces. The full
-`decor2hl7 check` includes the release cache and compiled-to-source parity and
-is available where those source artifacts are present.
+`decor2hl7-runtime check-deployment` in deployed workspaces. Stage 1 `check-cda-mapping` checks the release cache and compiled-to-source parity. Stage 2 `check-site` checks static site configuration. Runtime `check-input` checks only input normalization, without needing the execution template or opening source connections.
 
 Loading the deployment checks the stable shapes of its constraints, mappings,
 site policy and restored plans. The returned bundle has named products; malformed
@@ -381,28 +374,15 @@ this guard or provide a replication watermark with the stated property.
 
 ## Mapping scenarios
 
-Authored scenarios are versioned CSV source sets with a manifest pinned to the
-release and exact transaction. The manifest declares every source relationship,
-case identity, expected present/absent fields or templates, and optional local
-site/code values. Generated CDA is never accepted as its own oracle.
+Authored scenarios contain normalized `records.json` and `scenario.json` pinned to the exact release and transaction. Expected presence/absence, template coverage and test-site construction values are explicit. Integration scenarios additionally contain CSVs and explicit source relationships and aliases. Generated CDA is never its own oracle.
 
-Scenario admission first builds a complete validated input plan without changing
-files or site values. Only an admitted plan can copy sources and apply its site
-configuration. The fixture command still stages those files before replacing an
-existing fixture.
+Scenario admission checks exact identity and declared expectations before replacing existing fixtures.
 
-`setup-test --scenario` creates an isolated fixture. `test-cda-mapping` invokes
-`compile-template` through the specification CLI, then `compile-deployment`
-through the site CLI using only the portable files and fixture configuration,
-then invokes `transform --report PATH` through the
-runtime CLI in a new temporary operational root, then invokes
-`validate-transformation` through the specification CLI. The verifier checks
+`setup-test --scenario` creates an isolated normalized record fixture. `test-cda-mapping` invokes `compile-template` through the specification CLI, `construct` through the runtime CLI in a new temporary directory, then `validate-transformation` through the specification CLI. The verifier checks
 formal dataset and compiled CDA outcomes as well as actual
 normalized field presence, assigned target names, conversion/render outcomes
 and emitted XML against the scenario. It copies XML and writes the existing
-fixture results; it deletes the temporary deployment/state and never sends.
-This exercises the actual deployed path, not a second renderer or direct
-per-record compilation. A compile or runtime failure fails the mapping test. The deterministic synthetic generator
+fixture results; it deletes the temporary diagnostic directory and never sends or creates operational state. This uses the same prepared renderer, independently of source normalization. A compile or runtime failure fails the mapping test. The deterministic synthetic generator
 remains available for broad smoke coverage, but it cannot prove mutually
 exclusive clinical branches.
 
