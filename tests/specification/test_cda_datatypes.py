@@ -4,13 +4,14 @@ from tests.input_helpers import data_from_paths
 import tempfile
 import unittest
 from dataclasses import replace
-from decor2hl7.specification.bindings import compile_bindings
+from tests.render_helpers import prepare_bindings, prepare_tree
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 import xml.etree.ElementTree as ET
 
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.validation import non_null_requirement_problems
+from decor2hl7.specification.cda_semantics import direct_compatibility
 from decor2hl7.lib.json_types import JsonObject
 from tests.render_helpers import emit
 from decor2hl7.specification import tree as cda
@@ -95,6 +96,40 @@ def target_at(compiled: Mapping[str, Any], suffix: str) -> tuple[str, dict[str, 
 
 
 class CdaDatatypeTests(unittest.TestCase):
+    def test_quantity_unit_accepts_german_hour_label_for_ucum_h(self) -> None:
+        field = {"type": "quantity", "unit": "Stunden"}
+        target = {
+            "datatype": "PQ",
+            "path": "hl7:observation/hl7:value",
+            "writable": True,
+            "logical_types": ["quantity", "decimal", "duration"],
+            "value_representation": {
+                "kind": "quantity",
+                "logical_types": ["quantity", "decimal", "duration"],
+                "attributes": ["value", "unit"],
+                "scalar_attribute": "value",
+            },
+            "unit": "h",
+        }
+
+        self.assertEqual(direct_compatibility(field, target), (True, []))
+
+    def test_quantity_validation_checks_each_range_bound(self) -> None:
+        problems = validate.validate_record(
+            {'data': {'dose': {'low': {'value': 0, 'unit': 'mg'}, 'high': {'value': 12, 'unit': 'mg'}}}},
+            {"fields": {"dose": {
+                "type": "quantity", "min_value": 1, "max_value": 10,
+                "repeat_chain": [],
+            }}},
+        )
+        self.assertEqual(
+            [(item["path"], item["message"]) for item in problems],
+            [
+                ("dose.low", "0 is below minimum 1"),
+                ("dose.high", "12 is above maximum 10"),
+            ],
+        )
+
     def test_required_interval_width_rules_out_parent_value_but_not_low(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -683,7 +718,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 compiled, "/hl7:value/hl7:originalText"
             )
             self.assertEqual(text_target["content_role"], "coded_original_text")
-            tree = cda.compile_tree(compiled)
+            tree = prepare_tree(compiled)
 
             record: dict[str, Any] = {'key': 'P1', 'data': {'coded': {'raw': 'Original wording', 'canonical': 'X', 'code': 'X', 'codeSystem': '1.2.3'}}}
             payload, problems = emit(
@@ -1169,6 +1204,8 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertEqual(name.get("nullFlavor"), "NI")
 
             compiled["document"][0]["children"][0]["attributes"] = []
+            # Keep the physical target catalogue consistent with the altered tree.
+            del compiled["targets"]["Document.nullFlavor"]
             with self.assertRaisesRegex(ValueError, "required complex CDA element"):
                 emit(
                     {'key': 'P1', 'data': {}},
@@ -2702,7 +2739,7 @@ class CdaDatatypeTests(unittest.TestCase):
             empty, problems = emit(
                 {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {"fact": value_name}}, site,
-                binding_plan=replace(compile_bindings(model, compiled, {"fields": {"fact": value_name}}), site_requirements={mood_name: "fallback_if_active", time_name: "fallback_if_active"}),
+                binding_plan=replace(prepare_bindings(model, compiled, {"fields": {"fact": value_name}}), site_requirements={mood_name: "fallback_if_active", time_name: "fallback_if_active"}),
             )
             self.assertEqual(problems, [])
             self.assertIsNone(
@@ -2712,7 +2749,7 @@ class CdaDatatypeTests(unittest.TestCase):
             payload, problems = emit(
                 {'key': 'P2', 'data': {'fact': 'present'}},
                 model, compiled, {"fields": {"fact": value_name}}, site,
-                binding_plan=replace(compile_bindings(model, compiled, {"fields": {"fact": value_name}}), site_requirements={mood_name: "fallback_if_active", time_name: "fallback_if_active"}),
+                binding_plan=replace(prepare_bindings(model, compiled, {"fields": {"fact": value_name}}), site_requirements={mood_name: "fallback_if_active", time_name: "fallback_if_active"}),
             )
             self.assertEqual(problems, [])
             observation = ET.fromstring(payload).find(

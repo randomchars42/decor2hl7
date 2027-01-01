@@ -6,9 +6,9 @@ from ..lib.occurrences import present as _present, value_at as _value_at_occurre
 from typing import Any, Mapping
 from ..lib.records import field_value
 from ..lib.values import identifier_root_for_target
-from ..lib.template import ValueRepresentationKind
+from ..lib.value_representation import ValueRepresentationKind
 from ..lib.transforms import OMIT, REVIEWED_CODED_MAP_MARKER, apply_transform
-from ..lib.template import BindingPlan
+from .plans import BindingPlan
 
 
 FALLBACK_IF_ACTIVE_MARKER = "__fallback_if_active__"
@@ -476,9 +476,6 @@ def execute_bindings(
         if not _present(value):
             continue
         for rule in binding.rules:
-            if rule.problem:
-                problems.append(rule.problem)
-                continue
             name = rule.name
             if rule.mode == "presence":
                 if bool(value):

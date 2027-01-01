@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ...lib.json_types import JsonObject
-from ...lib.template import ValueRepresentationKind
+from ...lib.value_representation import ValueRepresentationKind
 
 
 class DatatypeKind(str, Enum):

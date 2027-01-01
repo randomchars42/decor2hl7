@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any, Iterable, Mapping
 
 from .model import DatatypeDefinition, DatatypeKind, ValueRepresentation
-from ...lib.template import ValueRepresentationKind
+from ...lib.value_representation import ValueRepresentationKind
 
 
 # A type enters this set only after review shows that its declared scalar

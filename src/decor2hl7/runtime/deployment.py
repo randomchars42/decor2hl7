@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..lib.template import PreparedTemplate
+from .plans import PreparedTemplate
 from .template import read_template
 from ..lib.io import json_digest
 from ..i18n import message as _msg

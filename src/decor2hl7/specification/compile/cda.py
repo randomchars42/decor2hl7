@@ -49,7 +49,7 @@ from .extensions import CdaExtension, normalize_extensions
 from ...lib.terminology import NULL_FLAVOR_CODE_SYSTEM
 from .core import DefinitionIndex, element_definition, index_definitions, resolve_definition
 from .model import CdaValueTarget, Provenance, ValueRepresentation
-from ...lib.template import ValueRepresentationKind
+from ...lib.value_representation import ValueRepresentationKind
 
 TemplateKey = tuple[str, str]
 TEMPLATE_PROTOTYPE_RELATIONSHIP = "SPEC"

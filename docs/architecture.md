@@ -274,12 +274,12 @@ target-neutral dataset remains independent of the CDA template.
 
 The specification-owned `compile-template --output PATH` command admits the
 exact reviewed mapping and lock, checks the portable specification and mapping,
-and prepares three execution plans:
+and emits the canonical execution template directly:
 
-- `specification.bindings.compile_bindings()` resolves static assignment targets, repeat
+- `specification.bindings.compile_assignments()` resolves static assignment targets, repeat
   alignment and defaults. `execute_bindings()` applies the actual record
   transforms and structured assignments.
-- `specification.tree.compile_tree()` prepares physical target locations, repeat
+- `specification.tree.compile_document()` emits physical target locations, repeat
   dependencies, subtree membership, child order, XML names, fixed attributes,
   system roles, datatype companions, namespace prefixes and the replacement
   slot. Record execution still selects actual occurrences and alternatives.
@@ -310,8 +310,9 @@ running their compilers. It derives simple target-location and subtree indexes
 from the canonical tree, and derives alignment and narrative indexes from
 explicit expressions and scopes rather than persisting duplicate structures. The renderer
 requires all three prepared plans; it
-has no implicit preparation path. Unit tests can prepare plans directly using
-the same compilation and execution functions. Extraction, normalization,
+has no implicit preparation path. Runtime recovery tests use a small canonical deployment independently of setup.
+Cross-stage tests separately exercise the compilers and handoff, and construction
+component tests exercise individual compiler/reader fragments. Extraction, normalization,
 rendering, quarantine, delivery, fingerprints and committed lineage share one
 runtime implementation. Formal checks are external to runtime;
 `decor2hl7-spec validate-cda` uses specification-side assets.

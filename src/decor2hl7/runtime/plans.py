@@ -1,11 +1,10 @@
-"""Data-only execution plans shared by the specification compiler and runtime reader."""
+"""Runtime-only indexes derived from the canonical execution template."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
-from .tree import Location
-from enum import Enum
+from ..lib.tree import Location
 
 
 @dataclass(frozen=True)
@@ -19,7 +18,6 @@ class FieldRule:
     active_if: str
     repeat_positions: list[int] | None
     target_depth: int
-    problem: str | None = None
 
 
 @dataclass(frozen=True)
@@ -51,8 +49,7 @@ class StructureBinding:
 class BindingPlan:
     """In-memory preparation of an admitted mapping, reused for all records.
 
-    Model and mapping references are read-only for the lifetime of the plan.
-    The canonical template is read into these ephemeral indexes.
+    References come only from the loaded canonical execution products.
     """
 
     fields: tuple[FieldBinding, ...]
@@ -150,14 +147,3 @@ class PreparedTemplate:
     bindings: BindingPlan
     tree: TreePlan
     narratives: NarrativePlan
-
-
-class ValueRepresentationKind(str, Enum):
-    ELEMENT_TEXT = "element_text"
-    ATTRIBUTE = "attribute"
-    XML_ATTRIBUTE = "xml_attribute"
-    IDENTIFIER = "identifier"
-    TIMESTAMP = "timestamp"
-    QUANTITY = "quantity"
-    CODED = "coded"
-    BOOLEAN = "boolean"

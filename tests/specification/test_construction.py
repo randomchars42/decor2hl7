@@ -10,7 +10,8 @@ from unittest.mock import patch
 from decor2hl7.lib.site_values import construction_configuration_errors
 from decor2hl7.lib.records import field_value
 from decor2hl7.specification import validation as validate
-from decor2hl7.specification.bindings import compile_bindings, target_default_values
+from decor2hl7.specification.bindings import target_default_values
+from tests.render_helpers import prepare_bindings, prepare_tree
 from decor2hl7.runtime.bindings import execute_bindings
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.cda import compile_cda
@@ -87,7 +88,7 @@ class ConstructionTests(unittest.TestCase):
                        "combined": {"type": "coalesce", "target": "combined",
                                     "sources": ["other", "alternate"]},
                    }}
-        plan = compile_bindings(model, compiled, mapping)
+        plan = prepare_bindings(model, compiled, mapping)
         first = {'data': {'other': 'first', 'group': [{'key': 'fixture-1', 'data': {'note': 'A'}}, {'key': 'fixture-2', 'data': {}}, {'key': 'fixture-3', 'data': {'note': 'C'}}]}}
         second = {'data': {'alternate': 'second', 'group': [{'key': 'fixture-1', 'data': {'note': 'D'}}]}}
         # Execution must not re-read/re-resolve the editable mapping or
@@ -289,13 +290,13 @@ class ConstructionTests(unittest.TestCase):
             "encounter.documentation_start": {"type": "datetime"},
         }}
         cda_model = {"targets": {"Encounter.time": {
-            "datatype": "TS", "renderable": True, "locations": ["0.0"],
+            "datatype": "TS", "renderable": True, "writable": True, "locations": ["0.0"],
             "repeat_ancestors": [],
         }}}
         mapping_cfg = {
             "fields": {
-                "encounter.admission": "Encounter.time",
-                "encounter.documentation_start": "Encounter.time",
+                "encounter.admission": {"target": "Encounter.time", "structure": "encounter-time"},
+                "encounter.documentation_start": {"target": "Encounter.time", "structure": "encounter-time"},
             },
             "structures": {"encounter-time": {
                 "type": "coalesce", "policy": "equal_or_error",
@@ -984,12 +985,12 @@ class ConstructionTests(unittest.TestCase):
         complete_fixture_value_targets(compiled)
         mapping = {"fields": {"med.drug": "Drug.value", "med.route": "Route.value"}}
         site = {"null_flavor": {"missing_required": "NI"}}
-        bindings = compile_bindings(model, compiled, mapping)
-        tree = cda.compile_tree(compiled)
+        bindings = prepare_bindings(model, compiled, mapping)
+        tree = prepare_tree(compiled)
         # The same rendering algorithm serves single-record and prepared calls.
         expected = emit(record, model, compiled, mapping, site)
         with (
-            patch("decor2hl7.specification.tree.compile_tree", side_effect=AssertionError),
+            patch("decor2hl7.specification.tree.compile_document", side_effect=AssertionError),
             patch("decor2hl7.specification.tree._ordered_children", side_effect=AssertionError),
             patch("decor2hl7.specification.tree.parse_location", side_effect=AssertionError),
             patch("decor2hl7.specification.tree._qname", side_effect=AssertionError),

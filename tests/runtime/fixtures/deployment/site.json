@@ -1,0 +1,31 @@
+{
+  "timezone": "UTC",
+  "identifiers": {
+    "document_root": "1.2.3.4"
+  },
+  "input": {
+    "adapter": "sqlite",
+    "case_source": "cases",
+    "record_key": "case_id",
+    "delimiter": ",",
+    "fields": {
+      "note": {
+        "source": "cases",
+        "column": "note"
+      }
+    },
+    "sources": {
+      "cases": {
+        "path": "sql/0000.sql",
+        "cardinality": "1:1"
+      }
+    },
+    "extraction": {
+      "written_at_column": "written_at",
+      "require_snapshot_advance": false
+    }
+  },
+  "transport": {
+    "adapter": "spool"
+  }
+}

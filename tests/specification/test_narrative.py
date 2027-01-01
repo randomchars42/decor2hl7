@@ -5,9 +5,8 @@ import unittest
 from typing import Any
 from unittest.mock import patch
 
-from tests.render_helpers import build_section_narratives
+from tests.render_helpers import build_section_narratives, prepare_narratives
 from decor2hl7.specification.narrative import (
-    compile_narratives,
     narrative_blocks,
     narrative_source_rules,
     validate_narratives,
@@ -173,7 +172,7 @@ class NarrativeTests(unittest.TestCase):
         self.assertEqual(narrative["facts"], [{
             "source": "note", "label": "Note", "value": "Ja"
         }])
-        plan = compile_narratives(model, cda, mapping)
+        plan = prepare_narratives(model, cda, mapping)
         _, other = execute_narratives({'data': {'note': False}}, plan, {}, set(), "de-DE")
         self.assertEqual(other["section.text"]["facts"], [{
             "source": "note", "label": "Note", "value": "Nein",
@@ -215,7 +214,7 @@ class NarrativeTests(unittest.TestCase):
             "choose": {"type": "coalesce", "target": "value", "policy": "earliest", "sources": ["items.a", "items.b"]},
         }}
         original = copy.deepcopy((model, cda, mapping))
-        plan = compile_narratives(model, cda, mapping)
+        plan = prepare_narratives(model, cda, mapping)
         record = {'data': {'visits': [{'key': 'fixture-1', 'data': {'note': 'First visit', 'items': [{'key': 'fixture-1', 'data': {'a': 'B', 'b': 'A'}}, {'key': 'fixture-2', 'data': {}}, {'key': 'fixture-3', 'data': {'a': 'C'}}]}}, {'key': 'fixture-2', 'data': {'note': 'Second visit', 'items': [{'key': 'fixture-1', 'data': {'b': 'D'}}]}}]}}
         assignments = {"text": ["First visit", "Second visit"], "value": [["A", None, "C"], ["D"]]}
         with (
@@ -252,7 +251,7 @@ class NarrativeTests(unittest.TestCase):
             "entry.reference": {"locations": ["0.1.2.0.0"], "system_value": "generated_narrative_reference"},
             "sibling.code": {"locations": ["0.1.20.1"]},
         }}
-        plan = compile_narratives({}, cda, {})
+        plan = prepare_narratives({}, cda, {})
         first: dict[str, Any] = {"entry.text": ["First", None, None], "entry.code": ["A", None, "C"]}
         complete_linked_narratives(plan, first, set(first), "case-1", 1)
         references = first["entry.reference"]

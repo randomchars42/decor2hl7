@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 from ..lib.domain import accepted_values
 from .compile.datatypes import base_datatype as _catalogue_base_datatype, value_representation
-from ..lib.template import ValueRepresentationKind
+from ..lib.value_representation import ValueRepresentationKind
 from ..lib.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT, required_binding_allows_null_flavor
 from ..lib.values import units_equivalent
 

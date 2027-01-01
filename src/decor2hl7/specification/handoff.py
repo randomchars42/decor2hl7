@@ -3,26 +3,19 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from ..lib.template import PreparedTemplate
-from ..lib.template import ValueRepresentationKind
-from ..lib.tree import Location
+from ..lib.value_representation import ValueRepresentationKind
 from .tree import parse_location
 from ..lib.domain import admitted_logical_values
 from ..lib.handoff import check_input_definition, dataset_index
 from ..lib.execution_template import check_template, occurrence_alignments
 from ..lib.io import json_digest
-from .bindings import compile_bindings, site_requirement_targets, structure_rules
-from .execution_projection import placeholder_constraints, project_template
+from .bindings import compile_assignments, site_requirement_targets, structure_rules, target_default_values, required_unmapped_null_flavor
 from .narrative import compile_narratives
-from .tree import compile_tree
+from .tree import compile_document
 
 
 def _pick(value: Mapping[str, Any], names: str) -> dict[str, Any]:
     return {key: value[key] for key in names.split() if key in value}
-
-
-def _location(location: Location) -> str:
-    return ".".join(map(str, location))
 
 
 def _input_dataset(model: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -78,19 +71,53 @@ def compile_handoff(
         name: channel for channel in ("values", "fallback_if_active")
         for name in sorted(site_requirement_targets(cda, mapping, channels={channel}))
     }
-    prepared = project_template(PreparedTemplate(
-        compile_bindings(model, cda, mapping), compile_tree(cda), compile_narratives(model, cda, mapping),
-    ), requirements)
     dataset, domains = _input_dataset(model)
-    binding, tree, narratives = prepared.bindings, prepared.tree, prepared.narratives
-    projected = placeholder_constraints(tree.targets, tree.domains)
-    physical_slots = projected["targets"]
-    target_domains = projected["terminology_constraints"]
+    expressions: dict[str, Any] = {}
+    expression_index: dict[str, str] = {}
+
+    def expression(path: str, transform: Mapping[str, Any] | None) -> str:
+        row: dict[str, Any] = {"field": path}
+        if transform is not None and transform != {"type": "identity"}:
+            row["transform"] = transform
+        key = expression_index.setdefault(json_digest(row), f"e{len(expressions) + 1}")
+        expressions.setdefault(key, row)
+        return key
+
+    assignments, structures, expected_alignments = compile_assignments(model, cda, mapping, expression)
+    # Anchor rules precede compound structures and declare occurrence alignment.
+    anchors = []
+    for loop_rule in structure_rules(mapping):
+        if loop_rule.get("type") != "for_each":
+            continue
+        placement = cda["targets"][loop_rule["target_repeat"]]["locations"]
+        if len(placement) != 1 or parse_location(placement[0]) is None:
+            raise ValueError("unresolved for_each location")
+        anchors.append({"id": loop_rule["id"], "type": "for_each", "group": loop_rule["source_group"], "location": placement[0]})
+
+    targets = cda["targets"]
+    structure_targets = {row["slot"] for row in structures} | {
+        name for row in structures for branch in row.get("branches", []) for name in branch["constants"]
+    }
+    explicit = {row["slot"] for row in assignments} | structure_targets
+    # Interval assignments can populate physical low/high slots.
+    for name in tuple(explicit):
+        representation = targets[name].get("value_representation") or {}
+        interval = representation.get("range_targets")
+        if isinstance(interval, Mapping) and set(interval) == {"low", "high"}:
+            explicit.update(str(value) for value in interval.values())
+    narratives = compile_narratives(model, cda, mapping, explicit, expression)
+    defaults = target_default_values(cda, mapping)
+    physical, retained = compile_document(cda, explicit | set(requirements), narratives, defaults)
+
     site_values: dict[str, Any] = {}
     slots: dict[str, Any] = {}
     site_keys = set("datatype logical_types value_representation fixed permits_null_flavor required_binding_constraints null_flavor_exceptions properties".split())
-    for name, metadata in physical_slots.items():
-        row = {key: value for key, value in metadata.items() if key != "locations"}
+    terminology_keys = set()
+    for name, metadata in targets.items():
+        if name not in retained:
+            continue
+        row = _pick(metadata, "path datatype logical_types renderable writable value_representation fixed permits_null_flavor required_binding_constraints null_flavor_exceptions properties system_value narrative_link")
+        terminology_keys.update(row.get("required_binding_constraints", []))
         if name in requirements:
             site_values[name] = {
                 "channel": requirements[name],
@@ -100,20 +127,19 @@ def compile_handoff(
                 raise ValueError(f"{name}: site value must have one writable placement")
             row["site"] = name
         slots[name] = row
+    target_domains = {
+        name: _pick(domain, "resolved members")
+        for name, domain in cda.get("terminology_constraints", {}).items() if name in terminology_keys
+    }
     shared = {key for definition in site_values.values() for key in definition.get("required_binding_constraints", [])}
     for key in sorted(shared):
         domains[key] = target_domains.pop(key)
-    identifier_targets = {
-        rule.name for field in binding.fields for rule in field.rules if rule.mode != "presence"
-    }
-    for structure in binding.structures:
-        identifier_targets.add(structure.target_name)
-        for constants in structure.branch_constants:
-            identifier_targets.update(constants)
+
+    identifier_targets = {row["slot"] for row in assignments if row["mode"] != "presence"} | structure_targets
     identifier_roots = sorted(
         name for name in identifier_targets
-        if (binding.targets[name].get("value_representation") or {}).get("kind") == ValueRepresentationKind.IDENTIFIER.value
-        and not (binding.targets[name].get("fixed") or {}).get("root")
+        if (targets[name].get("value_representation") or {}).get("kind") == ValueRepresentationKind.IDENTIFIER.value
+        and not (targets[name].get("fixed") or {}).get("root")
     )
     definition = {
         "specification": {"release": _pick(release, "key date"), "transaction": _pick(transaction, "key id effective_date"),
@@ -126,156 +152,13 @@ def compile_handoff(
         if tuple(field.get("repeat_chain", [])) != repeats[name]:
             raise ValueError(f"{name}: compiled repeat chain differs from dataset hierarchy")
 
-    # One physical placement per node/attribute and one definition per logical
-    # slot. Some system/representation slots have several physical placements.
-    placements: dict[Location, list[str]] = {}
-    for name, locations in tree.target_locations.items():
-        for location in locations:
-            placements.setdefault(location, []).append(name)
-    target_names = {id(target): name for name, target in binding.targets.items()}
-    roles: dict[Location, list[dict[str, Any]]] = {}
-    for location, role, target in tree.physical_roles:
-        row = {"role": role}
-        if target:
-            row["slot"] = target_names[id(target)]
-        roles.setdefault(location, []).append(row)
-    # Named system assignments are separate from physical system roles.
-    for name, role in tree.system_targets:
-        slots[name]["system_value"] = role
-
-    def particle(raw: Mapping[str, Any], location: Location) -> dict[str, Any]:
-        plan = tree.nodes[location]
-        row = {"id": _location(location), "name": raw.get("name", ""), "kind": raw.get("kind", "element"),
-               "occurs": [raw.get("min") or 0, raw.get("max")]}
-        row.update(_pick(raw, "datatype mandatory conformance transparent_inline fixed_text xsi_type unit properties"))
-        if plan.qname != row["name"]:
-            row["qname"] = plan.qname
-        if plan.identity != row["name"]:
-            row["diagnostic"] = plan.identity
-        if location in placements:
-            row["slots"] = placements[location]
-        actual = list(raw.get("targets", []))
-        if actual != row.get("slots", []):
-            row["writes"] = actual
-        if plan.fixed_attributes:
-            row["fixed_attributes"] = dict(plan.fixed_attributes)
-        if plan.fixed_code:
-            row["fixed_code"] = plan.fixed_code
-        if plan.representation_target:
-            row["representation"] = target_names[id(plan.representation_target)]
-        if plan.assertion_context:
-            row["assertion_context"] = True
-        if location in tree.repeat_sources:
-            row["repeat_sources"] = [list(item) for item in tree.repeat_sources[location]]
-        if location in roles:
-            row["roles"] = roles[location]
-        attributes = []
-        for index, attribute in enumerate(raw.get("attributes", [])):
-            at = (*location, 100000 + index)
-            item = {"id": _location(at), **_pick(attribute, "name value optional conditional_fixed")}
-            if index < len(plan.attribute_qnames) and plan.attribute_qnames[index] != item["name"]:
-                item["qname"] = plan.attribute_qnames[index]
-            if at in placements:
-                item["slots"] = placements[at]
-            actual = list(attribute.get("targets", []))
-            if actual != item.get("slots", []):
-                item["writes"] = actual
-            if item.get("qname", item["name"]) in row.get("fixed_attributes", {}):
-                if item.get("value") == row["fixed_attributes"][item.get("qname", item["name"])]:
-                    item.pop("value", None)
-            attributes.append(item)
-        if attributes:
-            row["attributes"] = attributes
-        if plan.ordered_children:
-            row["children"] = [particle(child, (*location, index)) for index, child in plan.ordered_children]
-        return row
-
-    if len(tree.document) != 1:
-        raise ValueError("a CDA execution template needs one root")
-    document = particle(tree.document[0], (0,))
-    def check_placements(node: Mapping[str, Any]) -> set[str]:
-        present = {node["id"], *(attribute["id"] for attribute in node.get("attributes", []))}
-        for child in node.get("children", []):
-            present.update(check_placements(child))
-        return present
-
-    present_locations = check_placements(document)
-    for name, targets in tree.target_locations.items():
-        if slots[name].get("writable") and any(_location(target) not in present_locations for target in targets):
-            raise ValueError(f"{name}: writable slot has a discarded physical location")
-    expressions: dict[str, Any] = {}
-    expression_index: dict[str, str] = {}
-
-    def expression(path: str, transform: Mapping[str, Any] | None) -> str:
-        row: dict[str, Any] = {"field": path}
-        if transform is not None and transform != {"type": "identity"}:
-            row["transform"] = transform
-        key = expression_index.setdefault(json_digest(row), f"e{len(expressions) + 1}")
-        expressions.setdefault(key, row)
-        return key
-
-    assignments = []
-    expected_alignments = []
-    for field in binding.fields:
-        for rule in field.rules:
-            if rule.problem:
-                raise ValueError(rule.problem)
-            row = {"slot": rule.name, "expression": expression(field.path, rule.transform),
-                   "mode": rule.mode or "assign"}
-            if rule.active_if:
-                row["guard"] = rule.active_if
-            expected_alignments.append(None if rule.mode == "presence" else (rule.repeat_positions, rule.target_depth))
-            assignments.append(row)
-    structures = []
-    for loop_rule in structure_rules(mapping):
-        if loop_rule.get("type") != "for_each":
-            continue
-        anchor = cda["targets"][loop_rule["target_repeat"]]["locations"]
-        if len(anchor) != 1 or parse_location(anchor[0]) is None:
-            raise ValueError("unresolved for_each location")
-        structures.append({"id": loop_rule["id"], "type": "for_each", "group": loop_rule["source_group"], "location": anchor[0]})
-    for structure in binding.structures:
-        options = dict(structure.rule)
-        # The owner discriminator evidence stays with the specification. Only
-        # the executable slot is needed after admission.
-        if "discriminator" in options:
-            options["discriminator"] = {"target": options["discriminator"]["target"]}
-        row = {"id": structure.rule_id, "type": structure.kind, "slot": structure.target_name, "options": options}
-        if structure.kind == "repeat_by_discriminator":
-            row["depth"] = structure.repeat_depth
-            row["branches"] = [{"expression": expression(source.path, source.transform), "constants": constants}
-                               for source, constants in zip(structure.sources, structure.branch_constants, strict=True)]
-        else:
-            row["sources"] = [expression(source.path, source.transform) for source in structure.sources]
-        structures.append(row)
-    sections = {section.narrative_target: {key: value for key, value in vars(section).items() if key != "narrative_target"}
-                for section in narratives.sections}
-    narrative_sources = []
-    for source in narratives.sources:
-        row = {key: value for key, value in vars(source).items()
-               if key not in {"source", "field", "transform", "section_id", "source_depth", "used_indices", "local_repeat_chain"}}
-        row.update(expression=expression(source.source, source.transform),
-                   section=narratives.sections[source.section_id].narrative_target)
-        chain = repeats[source.source]
-        used = frozenset(i for i in source.section_indices or () if i is not None)
-        depth = narratives.sections[source.section_id].depth
-        local = tuple(item for i, item in enumerate(chain) if i not in used) if source.section_indices is not None else chain[depth:]
-        if (len(chain), used, local) != (source.source_depth, source.used_indices, source.local_repeat_chain):
-            raise ValueError("narrative scope cannot be derived from the dataset hierarchy")
-        narrative_sources.append(row)
     template = {
-        "document": document, "namespaces": dict(tree.namespaces), "slots": slots, "domains": target_domains,
-        "expressions": expressions, "assignments": assignments, "structures": structures,
-        "null_flavor": binding.required_null_flavor, "defaults": binding.target_defaults,
-        "narratives": {"sections": sections, "sources": narrative_sources,
-                       "links": [{**vars(link), "owner_targets": sorted(link.owner_targets)} for link in narratives.links],
-                       "activation": {name: [narratives.sections[section].narrative_target, depth]
-                                      for name, (section, depth) in narratives.activation_targets.items()}},
-        "companions": [[list(names), [list(rule) for rule in rules]] for names, rules in tree.companions],
-        "replacement": sorted(tree.replacement_following_names) if tree.replacement_following_names is not None else None,
+        **physical, "slots": slots, "domains": target_domains,
+        "expressions": expressions, "assignments": assignments, "structures": anchors + structures,
+        "null_flavor": required_unmapped_null_flavor(mapping), "defaults": defaults,
+        "narratives": narratives,
     }
-    # Force the exact JSON representation across the boundary, including tuples
-    # whose in-memory form is only an implementation detail of the compiler.
+    # Enforce the exact inter-stage JSON contract, including occurrence alignment.
     import json
     definition, template = json.loads(json.dumps([definition, template], allow_nan=False))
     check_template(definition, template)
