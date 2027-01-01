@@ -1,14 +1,14 @@
 """Checks of site-owned input mappings and configuration only."""
 from __future__ import annotations
 
-from typing import Any, Mapping
+from typing import Any, Mapping, Iterable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .i18n import Translator
 from .domain import accepted_values, admitted_logical_values
-from .data import mapping_locator
+from .lib.mapping import mapping_locator, model_mapping_errors
 from .source_config import ODBC_LOGIN_FIELDS, odbc_config_error
-from .cda.semantics import valid_oid
+from .cda.semantics import valid_oid, identifier_root_for_target
 from .transforms import validate_transform
 from .cda.terminology import required_binding_value_error
 from .portable import SITE_REQUIREMENT_CHANNELS
@@ -99,12 +99,13 @@ def check_site(
         if adapter not in (None, "odbc", "sqlite"):
             errors.append(Translator().text("ui.source_adapter_invalid"))
         if adapter in ("odbc", "sqlite"):
-            if adapter == "sqlite" and (
-                not isinstance(source_cfg.get("database"), str)
-                or not str(source_cfg.get("database")).strip()
+            # Connection settings are optional here and required only during runtime preflight.
+            if adapter == "sqlite" and "database" in source_cfg and (
+                not isinstance(source_cfg["database"], str)
+                or not source_cfg["database"].strip()
             ):
                 errors.append(Translator().text("ui.sqlite_database_required"))
-            if adapter == "odbc":
+            if adapter == "odbc" and any(key in source_cfg for key in (*ODBC_LOGIN_FIELDS, "dsn_env")):
                 odbc_error = odbc_config_error(source_cfg, Translator())
                 if odbc_error:
                     errors.append(odbc_error)
@@ -173,10 +174,14 @@ def input_mapping_errors(
 ) -> list[str]:
     errors: list[str] = []
     fields = set(model.get("fields", {}))
+    if not isinstance(csv_mapping.get("fields", {}), Mapping):
+        return ["csv-mapping: fields must be an object"]
     for path, value in csv_mapping.get("fields", {}).items():
-        if value is not None and mapping_locator(value) is None:
-            errors.append(f"csv-mapping: {path} must be SOURCE:COLUMN, a locator object, or null")
-        locator = mapping_locator(value)
+        try:
+            locator = mapping_locator(value)
+        except ValueError as error:
+            errors.append(f"csv-mapping: {path}: {error}")
+            continue
         if locator is not None:
             parse_as = locator.get("parse_as")
             if parse_as and parse_as not in {
@@ -231,40 +236,38 @@ def input_mapping_errors(
     return errors
 
 
-def model_mapping_errors(
-    model: Mapping[str, Any], name: str, mapping: Mapping[str, Any],
-) -> list[str]:
-    """Check that the mapping refers to the selected dataset and its fields."""
-    errors: list[str] = []
-    meta = model.get("meta", {})
-    identity = mapping.get("model", {})
-    if not isinstance(identity, Mapping):
-        errors.append(f"{name}: model identity must be an object")
-    else:
-        for key, expected in (
-            ("dataset_id", meta.get("dataset_id")),
-            ("transaction_id", meta.get("transaction_id")),
-            ("effective_date", meta.get("transaction_effective_date")),
-        ):
-            configured = identity.get(key)
-            if configured not in (None, "") and expected not in (None, "") and configured != expected:
-                errors.append(f"{name}: {key} {configured!r} does not match compiled model {expected!r}")
-    fields = set(model.get("fields", {}))
-    mapped = set(mapping.get("fields", {}))
-    errors.extend(f"{name}: missing model field {field}" for field in sorted(fields - mapped))
-    errors.extend(f"{name}: unknown model field {field}" for field in sorted(mapped - fields))
-    return errors
-
-
 def check_site_configuration(
     model: Mapping[str, Any], cda: Mapping[str, Any],
     csv_mapping: Mapping[str, Any], codes_mapping: Mapping[str, Any],
     site: Mapping[str, Any], requirements: Mapping[str, str],
+    *, identifier_roots: Iterable[str] = (),
 ) -> list[str]:
     """Check site settings against the input and prepared placeholder contracts."""
     errors = model_mapping_errors(model, "csv-mapping", csv_mapping)
     errors.extend(input_mapping_errors(model, csv_mapping, codes_mapping))
     errors.extend(check_site(site, cda, requirements=requirements))
+    sources = site.get("input", {}).get("sources", {})
+    case_source = site.get("input", {}).get("case_source")
+    if any(value is not None for value in csv_mapping.get("fields", {}).values()) and (not case_source or case_source not in sources):
+        errors.append("site: input.case_source must name a configured source")
+    for path, value in csv_mapping.get("fields", {}).items():
+        locator = mapping_locator(value)
+        if locator is not None and locator["source"] not in sources:
+            errors.append(f"csv-mapping: {path} references unknown source {locator['source']!r}")
+    errors.extend(construction_site_errors(cda, site, requirements, identifier_roots))
+    return errors
+
+
+def construction_site_errors(
+    cda: Mapping[str, Any], site: Mapping[str, Any], requirements: Mapping[str, str],
+    identifier_roots: Iterable[str],
+) -> list[str]:
+    """Check declared construction values and roots against prepared constraints."""
+    errors: list[str] = []
+    for name in identifier_roots:
+        spec = cda.get("targets", {}).get(name)
+        if not isinstance(spec, Mapping) or not valid_oid(identifier_root_for_target(name, spec, site)):
+            errors.append(f"site: identifier {name!r} requires a fixed/configured root")
     site_cda = site.get("cda", {})
     if not isinstance(site_cda, Mapping):
         site_cda = {}

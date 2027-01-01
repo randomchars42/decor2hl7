@@ -7,9 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..site_checks import check_site_configuration
-from ..artifact_config import site_paths
-from .configuration import load_site_bundle
+from .configuration import load_site_bundle, validate_site_bundle
 from ..portable import PORTABLE_FILES, portable_directory
 from ..i18n import message as _msg
 from ..source_config import query_path
@@ -73,14 +71,7 @@ def compile_deployment(
         raise ValueError(_msg("ui.deployment_output_exists", path=destination))
     portable = portable_directory(root, portable_override)
     bundle = load_site_bundle(root, portable, site_config_override)
-    release, transaction = bundle.constraints["release"], bundle.constraints["transaction"]
-    errors = check_site_configuration(
-        bundle.model, bundle.placeholders, bundle.csv_mapping, bundle.codes_mapping,
-        bundle.site, bundle.constraints["site_requirements"],
-    )
-    if errors:
-        raise ValueError("\n".join(errors))
-    site_dir, _, _, _ = site_paths(root, release, transaction, site_config_override)
+    validate_site_bundle(bundle)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{destination.name}-", dir=destination.parent) as temp:
         staging = Path(temp)
@@ -88,7 +79,7 @@ def compile_deployment(
             shutil.copyfile(portable / name, staging / name)
         for name, product in (
             ("csv-mapping.json", bundle.csv_mapping), ("codes-mapping.json", bundle.codes_mapping),
-            ("site.json", _site_policy(bundle.site, site_dir, staging)),
+            ("site.json", _site_policy(bundle.site, bundle.query_dir, staging)),
         ):
             write_json(staging / name, product)
         if destination.exists() or destination.is_symlink():

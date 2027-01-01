@@ -61,15 +61,15 @@ another version's cases.
 
 To change cases, copy the scenario directory from the source checkout or the
 `scenario/` snapshot in a [generated rehearsal](#build-a-runnable-sqlite-baseline)
-to `/data/decor2hl7-test-cases`. It contains `scenario.json` and `input/` CSVs.
+to `/data/decor2hl7-test-cases`. It contains `scenario.json` and `records.json` (plus CSVs for integration tests).
 Keep these parts aligned when adding or changing cases:
 
 | In `scenario.json` | What to set |
 |---|---|
 | `release`, `transaction` | Match the workspace's release key, transaction key, OID, and effective date. |
-| `input` | Name every CSV, its join column, cardinality, and occurrence keys. CSV data columns use exact `model.json` field paths. |
-| `codes`, `site.cda` | Supply test aliases and required test-site construction values. |
-| `expected.cases`, `expected.documents` | List case identifiers in case-CSV order and the corresponding document count. |
+| `input` | Integration only: declare every CSV, join column, cardinality and occurrence key. No CSV data is needed for mapping tests. |
+| `codes`, `site.cda` | Explicit integration aliases and required test-site construction values. |
+| `expected.cases`, `expected.documents` | List case identifiers in normalized record order and the corresponding document count. |
 | `expected.case_fields` | Declare fields that must be present or absent after normalization, and `present_templates` or `absent_templates` for each case. |
 | `expected.coverage` | Require all mapped fields, or state the intended coverage and any reviewed exclusions explicitly. |
 
@@ -89,7 +89,7 @@ the existing case and branch expectations:
 }
 ```
 
-Retain the required data in all related CSVs. Include separate cases for mutually
+Retain the required data in normalized records, including occurrence identities. Include separate cases for mutually
 exclusive branches and multiple rows for repeated groups. Establish expected
 meaning from the authored source and reviewed mapping, then compare the output
 with that expectation.
@@ -100,16 +100,13 @@ The setup creates this disposable fixture from your authored source:
 
 ```text
 test/mapping/
-├── input/                   copied scenario CSVs
-├── config/
-│   ├── site.json            generated test-site configuration
-│   ├── csv-mapping.json
-│   └── codes-mapping.json
+├── records.json             normalized cases
+├── site.json                test-site construction values
 ├── expected.json            generated expectations and provenance
 └── out/                     results.md, results.json, and example XML
 ```
 
-For custom cases, edit the authored `scenario.json` and CSVs, then refresh the
+For custom cases, edit the authored `scenario.json` and `records.json`, then refresh the
 fixture before testing:
 
 ```bash
@@ -129,14 +126,12 @@ Expect `PASS` in `test/mapping/out/results.md`. In `results.json`, examine
 `configuration_errors`, `coverage.mapped_fields_not_exercised`, and
 `test_warnings`. Open `conformance.md` for validation stages and its JSON for
 complete diagnostics. Compare actual values and occurrence placement in the XML
-with the source CSVs; presence expectations alone do not check every value.
+with the normalized records; presence expectations alone do not check every value.
 
-The mapping test compiles the fixture into a disposable deployment and invokes
-the runtime CLI without sending or touching production state, then validates
+The mapping test compiles the portable template and invokes runtime `construct` directly without input extraction, site compilation, sending or production state, then validates
 its report through the specification CLI. It retains only the fixture XML and
 results. The independent conformance gate reads validation assets directly
-from the selected specification workspace. The fixture uses its
-own CSV mappings and site values. To verify your site's
+from the selected specification workspace. The fixture uses its own normalized records and construction values. To verify your site's
 configuration, continue with level 2. Generated input from `setup-test` without
 `--scenario` is useful for smoke testing but may conflict with mutually exclusive
 clinical branches.
@@ -185,8 +180,9 @@ published in this test workspace, compile them first:
 
 ```bash
 decor2hl7-spec compile-template --output portable
-decor2hl7 check --site-config test/site
-decor2hl7 check-input --site-config test/site --input /data/site-test-input
+decor2hl7-site check-site --site-config test/site
+decor2hl7-site compile-deployment --site-config test/site --output test/csv-deployment
+decor2hl7-runtime check-input --deployment test/csv-deployment --input /data/site-test-input
 ```
 
 For a database, extract into a fresh directory and validate its CSVs instead:
@@ -195,7 +191,7 @@ For a database, extract into a fresh directory and validate its CSVs instead:
 decor2hl7-site compile-deployment --site-config test/site --output test/site-deployment
 decor2hl7-runtime extract-source --deployment test/site-deployment --site-config test/site \
   --output test/snapshots/site-1 --since 2026-01-01
-decor2hl7 check-input --site-config test/site --input test/snapshots/site-1
+decor2hl7-runtime check-input --deployment test/site-deployment --input test/snapshots/site-1
 ```
 
 Compare the snapshot manifest's row counts and write timestamp with the test
@@ -215,8 +211,8 @@ specification, compiled models, reviewed CDA mapping, and matching lock.
 decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
   --output /tmp/decor2hl7-integration
 cd /tmp/decor2hl7-integration/workspace
-decor2hl7 check
-decor2hl7 extract-source --output ../input/baseline-1 --since 2026-06-01
+decor2hl7-site check-site
+decor2hl7-runtime extract-source --output ../input/baseline-1 --since 2026-06-01
 decor2hl7 check-input --input ../input/baseline-1
 ```
 
@@ -234,7 +230,7 @@ The result separates source data from runtime:
 ├── README.md                  commands for this setup
 ├── integration-test.json      identities, expected cases and initial checksums
 ├── scenario/                  preserved authored scenario.json and input CSVs
-├── fixture/                   mapping-test input, config, and expected.json
+├── fixture/                   integration-test input, config, and expected.json
 ├── input/
 │   ├── source.sqlite          synthetic source database
 │   └── baseline-1/            snapshot created by extract-source above

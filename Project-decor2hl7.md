@@ -50,7 +50,7 @@ bundle.
 For CDA:
 
 ```text
-select -> fetch -> build -> init-cda-mapping -> check-cda-mapping -> test
+select -> fetch -> build -> init-cda-mapping -> check-cda-mapping -> setup-test -> test-cda-mapping
 ```
 
 The product is `mapping/<release>/<transaction>/cda-mapping.json` plus its
@@ -59,7 +59,7 @@ identity lock and generated review guides. It contains no site CSV layout.
 `constraints.json` (identity, input and placeholder constraints) and
 `template.json` (prepared construction, binding and narrative plans). The
 full dataset/CDA models, source evidence and formal validation rules stay in
-the specification workspace.
+the specification workspace. Mapping tests run construction on normalized records, without source configuration or operational state.
 
 ### Site and input configuration
 
@@ -69,7 +69,7 @@ owns extraction SQL,
 filenames, joins, CSV columns, parsing, local code and unit aliases, occurrence
 keys, identifiers, timezone, and other deployment policy.
 
-Its reviewed inputs live under `site/`. They may not modify the reviewed portable
+Its explicitly authored inputs live under `site/`. No CSV or SQL mapping proposals are generated. `check-site` checks the configuration and SQL files without opening a connection or reading source data. They may not modify the reviewed portable
 target mapping. The site-owned `compile-deployment` command copies the portable
 execution files unchanged and adds reviewed input policy and SQL to a new
 deployment directory, without connection credentials, a deployment manifest
@@ -81,7 +81,7 @@ Runtime combines one immutable input snapshot, a compiled deployment,
 and local connection settings. An optional bounded database stage creates that
 snapshot without clinical normalization. The common runtime then ingests,
 normalizes, checks value conversion and construction, maps, renders, delivers, and commits SQLite change and
-lineage state. Runtime does not perform specification discovery or compilation.
+lineage state. Runtime does not perform specification discovery or compilation. `check-input` checks normalization using the deployment, without construction, delivery or state.
 It restores static binding relationships, physical tree construction and
 narrative rules from the deployment without recompilation. It must never
 import the specification or site workflow packages. Each workflow owns its

@@ -198,6 +198,7 @@ def _transform(
     from .render import emit
     from .. import data
     from ..occurrences import present
+    from ..lib.records import field_value
     from . import state
 
     release, transaction = runtime_bundle.release, runtime_bundle.transaction
@@ -244,7 +245,7 @@ def _transform(
                 "key": raw_key,
                 "present_fields": [
                     path for path, field in model.get("fields", {}).items()
-                    if present(data.field_value(record, path, field))
+                    if present(field_value(record, path, field))
                 ],
                 "validation": record.get("problems", []),
                 "normalized": record,

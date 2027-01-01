@@ -42,7 +42,7 @@ decor2hl7 --output-language de build
 The global option appears before the command name. Rerun the artifact-producing
 command after changing the setting so its generated Markdown is refreshed.
 Guides copied into initialized bundles retain their source report language;
-regenerate them with `build` or `propose-input` before refreshing the bundle.
+regenerate them with `build` before refreshing the bundle.
 
 ## What is translated
 

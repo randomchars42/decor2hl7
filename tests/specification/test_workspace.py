@@ -5,6 +5,7 @@ import unittest
 from codecs import BOM_UTF8
 from pathlib import Path
 
+from decor2hl7.lib.mapping import model_mapping_errors
 from decor2hl7 import workspace
 from decor2hl7.specification import validation as validate
 from decor2hl7.workspace import (
@@ -149,8 +150,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertFalse((root / "raw").exists())
 
     def test_config_validation_requires_all_fields(self) -> None:
-        errors = validate.check_config({"fields": {"a": {}, "b": {}}}, {"targets": {"T.value": {}}},
-                                       {"fields": {"a": "cases:a"}}, {"fields": {"a": "T.value", "b": None}})
+        errors = model_mapping_errors({"fields": {"a": {}, "b": {}}}, "csv-mapping", {"fields": {"a": "cases:a"}})
         self.assertIn("csv-mapping: missing model field b", errors)
 
     def test_mapping_identity_cannot_silently_cross_transactions(self) -> None:
@@ -161,12 +161,7 @@ class WorkspaceTests(unittest.TestCase):
             },
             "fields": {},
         }
-        errors = validate.check_config(
-            model,
-            {"targets": {}, "document_template": {"name": "ExpectedTemplate"}},
-            {"model": {"transaction_id": "9.9.9"}, "fields": {}},
-            {"model": {"transaction_id": "8.8.8"}, "target": {"template": "Other"}, "fields": {}},
-        )
+        errors = model_mapping_errors(model, "csv-mapping", {"model": {"transaction_id": "9.9.9"}, "fields": {}}) + validate.check_mapping(model, {"targets": {}, "document_template": {"name": "ExpectedTemplate"}}, {"model": {"transaction_id": "8.8.8"}, "target": {"template": "Other"}, "fields": {}})
         self.assertTrue(any("csv-mapping: transaction_id" in error for error in errors))
         self.assertTrue(any("cda-mapping: transaction_id" in error for error in errors))
         self.assertTrue(any("target template" in error for error in errors))

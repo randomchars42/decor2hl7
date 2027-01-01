@@ -34,9 +34,12 @@ def read_constraints(directory: Path) -> dict[str, Any]:
     value = load_json(directory / "constraints.json")
     read_identity(value)
     requirements = value.get("site_requirements")
+    roots = value.get("identifier_roots")
     dataset, placeholders = value.get("dataset"), value.get("placeholders")
     if (
-        not isinstance(dataset, dict)
+        not isinstance(roots, list)
+        or any(not isinstance(root, str) or not root for root in roots)
+        or not isinstance(dataset, dict)
         or not all(isinstance(dataset.get(key), dict) for key in ("meta", "fields", "groups"))
         or not isinstance(placeholders, dict)
         or not all(isinstance(placeholders.get(key), dict) for key in ("targets", "terminology_constraints"))

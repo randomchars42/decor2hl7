@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..occurrences import present as _present, value_at as _value_at_occurrence
 from typing import Any, Mapping
-from ..data import field_value
+from ..lib.records import field_value
 from ..cda.semantics import identifier_root_for_target
 from ..cda.model import ValueRepresentationKind
 from ..transforms import OMIT, REVIEWED_CODED_MAP_MARKER, apply_transform

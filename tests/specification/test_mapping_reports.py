@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Mapping
 
+from decor2hl7.site_checks import construction_site_errors
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
@@ -658,19 +659,13 @@ class MappingReportTests(unittest.TestCase):
                 "targets": [], "children": [leaf],
             }],
         }
-        errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, {"fields": {}},
-        )
+        errors = validate.check_mapping({"fields": {}}, compiled, {"fields": {}})
         self.assertTrue(any(
             "mandatory CDA element hl7:confidentialityCode" in error
             for error in errors
         ))
 
-        errors = validate.check_config(
-            {"fields": {"privacy": {"type": "code"}}}, compiled,
-            {"fields": {"privacy": None}},
-            {"fields": {"privacy": "Header.confidentiality"}},
-        )
+        errors = validate.check_mapping({"fields": {"privacy": {"type": "code"}}}, compiled, {"fields": {"privacy": "Header.confidentiality"}})
         self.assertFalse(any("mandatory CDA element" in error for error in errors))
 
         delegated = {
@@ -682,11 +677,7 @@ class MappingReportTests(unittest.TestCase):
                 },
             },
         }
-        mapping_only_errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, delegated,
-            site={"cda": {"values": {}, "fallback_if_active": {}}},
-            require_site_configuration=False,
-        )
+        mapping_only_errors = validate.check_mapping({"fields": {}}, compiled, delegated)
         self.assertEqual(mapping_only_errors, [])
         accepted = render_accepted_cda_mappings_markdown(
             {"fields": {}}, compiled, delegated,
@@ -694,10 +685,7 @@ class MappingReportTests(unittest.TestCase):
         self.assertIn("## Required site configuration", accepted)
         self.assertIn("`site.cda.values`", accepted)
 
-        missing_site_errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, delegated,
-            site={"cda": {"values": {}, "fallback_if_active": {}}},
-        )
+        missing_site_errors = construction_site_errors(compiled, {"cda": {"values": {}, "fallback_if_active": {}}}, {"Header.confidentiality": "values"}, [])
         self.assertTrue(any(
             "site: cda.values['Header.confidentiality'] is required" in error
             for error in missing_site_errors
@@ -706,39 +694,28 @@ class MappingReportTests(unittest.TestCase):
             "mandatory CDA element" in error for error in missing_site_errors
         ))
 
-        configured_site_errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, delegated,
-            site={
+        configured_site_errors = construction_site_errors(compiled, {
                 "cda": {
                     "values": {"Header.confidentiality": "N"},
                     "fallback_if_active": {},
                 },
-            },
-        )
+            }, {"Header.confidentiality": "values"}, [])
         self.assertEqual(configured_site_errors, [])
 
-        wrong_channel_errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}}, delegated,
-            site={
+        wrong_channel_errors = construction_site_errors(compiled, {
                 "cda": {
                     "values": {},
                     "fallback_if_active": {"Header.confidentiality": "N"},
                 },
-            },
-        )
+            }, {"Header.confidentiality": "values"}, [])
         self.assertTrue(any(
             "configured under cda.fallback_if_active" in error
             for error in wrong_channel_errors
         ))
 
-        invalid_delegation_errors = validate.check_config(
-            {"fields": {}}, compiled, {"fields": {}},
-            {"fields": {}, "site_requirements": {
+        invalid_delegation_errors = validate.check_mapping({"fields": {}}, compiled, {"fields": {}, "site_requirements": {
                 "Header.confidentiality": {"channel": "values"},
-            }},
-            site={"cda": {"values": {}, "fallback_if_active": {}}},
-            require_site_configuration=False,
-        )
+            }})
         self.assertTrue(any(
             ".reason must be non-empty text" in error
             for error in invalid_delegation_errors

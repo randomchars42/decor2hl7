@@ -100,7 +100,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
         return status, output.getvalue()
 
     def test_each_stage_runs_with_only_its_code_and_handoff_files(self) -> None:
-        source = Path(__file__).resolve().parents[1] / "src" / "decor2hl7"
+        source = Path(__file__).resolve().parents[2] / "src" / "decor2hl7"
         stages = {"specification", "site", "runtime"}
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -183,9 +183,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
                     *options, "extract-source", "--output", str(snapshot), "--since", "2026-01-01",
                 ]), 0)
                 (root / "portable/template.json").unlink()
-                self.assertEqual(site_main([*options, "check-input", "--input", str(snapshot)]), 0)
+                (root / "deployment/template.json").rename(root / "template-for-transform.json")
+                self.assertEqual(runtime_main([*options, "check-input", "--input", str(snapshot)]), 0)
+                (root / "template-for-transform.json").rename(root / "deployment/template.json")
                 self.assertEqual(runtime_main([*options, "transform", "--input", str(snapshot)]), 0)
-                self.assertNotEqual(main([*options, "check"]), 0)
+                self.assertNotEqual(main([*options, "check-cda-mapping"]), 0)
 
             lock_path = transaction_mapping_dir(root) / "mapping-lock.json"
             write_json(lock_path, {**load_json(lock_path), "model_sha256": "mismatched"})
@@ -300,7 +302,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
     def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
         from decor2hl7 import data
         from decor2hl7.specification import validation as validate
-        from decor2hl7.specification.configuration import load_reviewed_bundle
+        from decor2hl7.site.configuration import load_site_bundle
         from decor2hl7.runtime.render import emit
         from tests.render_helpers import emit as prepare_and_emit
         from decor2hl7.runtime.deployment import load_deployment
@@ -312,19 +314,21 @@ class RuntimeRecoveryTests(unittest.TestCase):
             options = ["--root", str(root)]
             from decor2hl7.runtime import source
             from datetime import date
-            source.extract(load_reviewed_bundle(root).site, transaction_site_dir(root), snapshot,
+            source.extract(load_json(release_site_dir(root) / "site.json"), transaction_site_dir(root), snapshot,
                            since=date(2026, 1, 1), config_dir=release_site_dir(root))
             # Edit the reviewed mapping after the informational creation hash.
             mapping_path = transaction_mapping_dir(root) / "cda-mapping.json"
             mapping = load_json(mapping_path)
             mapping["fields"]["note"] = {"target": "Document.note"}
             write_json(mapping_path, mapping)
-            bundle = load_reviewed_bundle(root)
             from decor2hl7.specification.template import compile_template
             compile_template(root, root / "portable")
+            bundle = load_site_bundle(root, root / "portable")
+            model = load_json(transaction_model_dir(root) / "model.json")
+            cda = load_json(transaction_model_dir(root) / "cda.json")
             records = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
-            self.assertEqual(validate.validate_records(records, bundle.model)["errors"], 0)
-            expected = prepare_and_emit(records[0], bundle.model, bundle.cda, bundle.cda_mapping, bundle.site)
+            self.assertEqual(validate.validate_records(records, model)["errors"], 0)
+            expected = prepare_and_emit(records[0], model, cda, mapping, bundle.site)
             query = transaction_site_dir(root) / "cases.sql"
             query.write_text(query.read_text(), encoding="utf-8-sig")
             source_sql = query.read_bytes()
@@ -558,7 +562,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             report = root / "report.json"
             args = ["--root", str(root)]
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-                self.assertEqual(site_main([*args, "check-input", "--input", str(snapshot)]), 0)
+                self.assertEqual(runtime_main([*args, "check-input", "--input", str(snapshot)]), 0)
                 self.assertEqual(runtime_main([*args, "transform", "--input", str(snapshot), "--report", str(report)]), 0)
             output = StringIO()
             with redirect_stdout(output):
@@ -574,7 +578,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
     def test_execution_products_determine_fingerprint_and_pending_identity(self) -> None:
         from datetime import date
         from decor2hl7 import __version__, data
-        from decor2hl7.specification.configuration import load_reviewed_bundle
+        from decor2hl7.site.configuration import load_site_bundle
         from decor2hl7.hashing import json_digest
         from decor2hl7.runtime import source
 
@@ -583,7 +587,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.prepare(root, compile=False)
             transaction = dict(selected_transaction(root), name="Example", status="active")
             set_transaction(root, transaction)
-            bundle = load_reviewed_bundle(root)
+            self.compile(root)
+            bundle = load_site_bundle(root, root / "portable")
             snapshot = root / "old-snapshot"
             old_source = source.extract(
                 bundle.site, transaction_site_dir(root), snapshot,
@@ -591,7 +596,6 @@ class RuntimeRecoveryTests(unittest.TestCase):
             )
             release = selected_release(root)
             record, = data.ingest(snapshot, bundle.model, bundle.csv_mapping, bundle.codes_mapping, bundle.site)
-            self.compile(root)
             context = {
                 "decor2hl7": __version__,
                 "release": {key: release.get(key) for key in ("key", "date")},

@@ -135,6 +135,30 @@
         "codeSystem": "2.25.1021511283152997440161685070563521730",
         "displayName": "Sauerstofftherapie"
       }
+    },
+    "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+      "nicht-ärztlich begleitet": "Escorting subject of care (procedure)"
+    },
+    "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+      "ESI": "Emergency Severity Index (assessment scale)",
+      "MTS": "Manchester Triage System (assessment scale)"
+    },
+    "masnahmen.isolation.isolation_begrundung": {
+      "COVID-19": "Disease caused by severe acute respiratory syndrome coronavirus 2 (disorder)",
+      "Influenza": "Influenza (disorder)",
+      "Meningitis": "Meningitis (disorder)",
+      "multiresistenter Keim": "Infection caused by multi antimicrobial drug resistant bacteria (disorder)",
+      "Neutropenie": "Neutropenic disorder (disorder)",
+      "Gastroenteritis": "Inflammation of stomach and intestine (disorder)"
+    },
+    "notfallanamnese.unfallanamnese.fahrzeug_des_verunfallten": {
+      "Fahrrad": "Pedal cycle, device (physical object)"
+    },
+    "notfallanamnese.unfallanamnese.unfallkinetik": {
+      "Fahrzeug gegen sich bewegendes Objekt": "Injury of unknown intent due to impact with moving vehicle (disorder)"
+    },
+    "notfallanamnese.unfallanamnese.unfallart_trauma_register": {
+      "Verkehr – Fahrrad": "Pedal cycle rider injured in other and unspecified transport accidents"
     }
   },
   "expected": {

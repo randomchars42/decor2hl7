@@ -22,26 +22,15 @@ from ..workspace import load_json, selected_release, selected_transaction, trans
 from ..ui import out as _out
 from .execution_projection import input_constraints, placeholder_constraints, project_template
 from ..cda.tree import Location
+from ..cda.model import ValueRepresentationKind
 
 
 def portable_mapping_errors(
-    release: Mapping[str, Any], model: Mapping[str, Any], cda: Mapping[str, Any],
-    mapping: Mapping[str, Any],
+    model: Mapping[str, Any], cda: Mapping[str, Any], mapping: Mapping[str, Any],
 ) -> list[str]:
     from . import validation
-    from .mapping.fixtures import synthetic_site
-    from ..code_mapping import code_mapping_defaults
 
-    neutral_csv = {
-        "version": 1, "join": {"column": "case_id"},
-        "fields": {path: None for path in model.get("fields", {})},
-    }
-    errors = validation.verify_compiled_cda(cda)
-    errors.extend(validation.check_config(
-        model, cda, neutral_csv, mapping, code_mapping_defaults(model),
-        synthetic_site(release, cda, mapping), require_site_configuration=False,
-    ))
-    return errors
+    return [*validation.verify_compiled_cda(cda), *validation.check_mapping(model, cda, mapping)]
 
 
 def compile_template(
@@ -57,7 +46,7 @@ def compile_template(
     mapping_path = cda_mapping_path(root, release, transaction, cda_mapping_override)
     mapping = target_mapping(load_json(require_path(mapping_path)))
     admit_mapping(mapping_path, release, transaction, model, cda)
-    errors = portable_mapping_errors(release, model, cda, mapping)
+    errors = portable_mapping_errors(model, cda, mapping)
     if errors:
         raise ValueError("\n".join(errors))
     site_requirements = {
@@ -68,10 +57,25 @@ def compile_template(
         compile_bindings(model, cda, mapping), compile_tree(cda),
         compile_narratives(model, cda, mapping),
     ), site_requirements)
+    identifier_targets = {
+        rule.name for field in prepared.bindings.fields for rule in field.rules
+        if rule.mode != "presence"
+    }
+    for structure in prepared.bindings.structures:
+        if structure.kind != "for_each":
+            identifier_targets.add(structure.target_name)
+            for constants in structure.branch_constants:
+                identifier_targets.update(constants)
+    identifier_roots = sorted(
+        name for name in identifier_targets
+        if (prepared.bindings.targets[name].get("value_representation") or {}).get("kind") == ValueRepresentationKind.IDENTIFIER.value
+        and not (prepared.bindings.targets[name].get("fixed") or {}).get("root")
+    )
     constraints = {
         "release": {key: release.get(key) for key in ("key", "date")},
         "transaction": {key: transaction.get(key) for key in ("key", "id", "effective_date")},
         "site_requirements": site_requirements,
+        "identifier_roots": identifier_roots,
         "dataset": input_constraints(model),
         "placeholders": placeholder_constraints(prepared.tree.cda),
     }

@@ -658,11 +658,7 @@ class MappingInferenceTests(unittest.TestCase):
         self.assertIn("review the rule stored at `fields[\"pupil.right\"]`", report)
         self.assertIn("Text in `{braces}` names a generated CDA datapoint", report)
         self.assertEqual(
-            validate.check_config(
-                model, cda_model,
-                {"fields": {"pupil.right": None, "pupil.left": None}},
-                mapping_cfg,
-            ),
+            validate.check_mapping(model, cda_model, mapping_cfg),
             [],
         )
         invalid = json.loads(json.dumps(mapping_cfg))
@@ -671,11 +667,7 @@ class MappingInferenceTests(unittest.TestCase):
         }
         self.assertTrue(any(
             "outside the selected bound ValueSet" in error
-            for error in validate.check_config(
-                model, cda_model,
-                {"fields": {"pupil.right": None, "pupil.left": None}},
-                invalid,
-            )
+            for error in validate.check_mapping(model, cda_model, invalid)
         ))
 
     def test_compiler_infers_data_driven_structural_and_certainty_rules(self) -> None:
@@ -1436,11 +1428,7 @@ class MappingInferenceTests(unittest.TestCase):
         )
         self.assertFalse(problems)
         self.assertEqual(
-            validate.check_config(
-                model, compiled,
-                {"fields": {"therapy.medication.code": None}},
-                mapping_cfg,
-            ),
+            validate.check_mapping(model, compiled, mapping_cfg),
             [],
         )
         payload, problems = emit(record, model, compiled, mapping_cfg, {})

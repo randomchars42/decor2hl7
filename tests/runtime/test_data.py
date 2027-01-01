@@ -5,6 +5,11 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from decor2hl7.lib.records import _ensure_occurrence
+from decor2hl7.lib.input_values import normalize_input_value
+from decor2hl7.site_checks import input_mapping_errors
+from decor2hl7.lib.records import field_value
+from decor2hl7.lib.input_values import normalize_value
 from decor2hl7 import data
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.cda_semantics import direct_compatibility
@@ -14,9 +19,9 @@ from decor2hl7.transforms import OMIT, apply_transform
 class DataPipelineTests(unittest.TestCase):
     def test_occurrence_builder_rejects_invalid_internal_shape(self) -> None:
         with self.assertRaisesRegex(ValueError, "at least one repeat"):
-            data._ensure_occurrence({}, [], [], "records", 1)
+            _ensure_occurrence({}, [], [], "records", 1)
         with self.assertRaisesRegex(ValueError, "keys must match"):
-            data._ensure_occurrence({}, ["encounters"], [], "records", 1)
+            _ensure_occurrence({}, ["encounters"], [], "records", 1)
 
     def test_quantity_unit_accepts_german_hour_label_for_ucum_h(self) -> None:
         field = {"type": "quantity", "unit": "Stunden"}
@@ -39,9 +44,9 @@ class DataPipelineTests(unittest.TestCase):
     def test_code_normalization_rejects_unmapped_finite_domain_code(self) -> None:
         field = {"type": "code", "accepted_values": {"rot": {"code": "R", "code_system": "1.2.3", "display_name": "rot"}}}
         site = {"null_flavor": {"unmapped_code": "OTH"}, "input": {}}
-        self.assertEqual(data.normalize_value("1", field, {"1": "rot"}, site)["code"], "R")
+        self.assertEqual(normalize_value("1", field, {"1": "rot"}, site)["code"], "R")
         with self.assertRaisesRegex(ValueError, "not admitted"):
-            data.normalize_value("X", field, {}, site)
+            normalize_value("X", field, {}, site)
 
     def test_open_code_normalization_retains_raw_value_without_null_flavor(self) -> None:
         open_field = {
@@ -51,7 +56,7 @@ class DataPipelineTests(unittest.TestCase):
             },
         }
         self.assertEqual(
-            data.normalize_value(
+            normalize_value(
                 "local-code", open_field, {},
                 {"null_flavor": {"unmapped_code": "OTH"}},
             ),
@@ -65,9 +70,9 @@ class DataPipelineTests(unittest.TestCase):
             },
         }
         with self.assertRaisesRegex(ValueError, "not admitted"):
-            data.normalize_value("local-code", unresolved, {}, {})
+            normalize_value("local-code", unresolved, {}, {})
         with self.assertRaisesRegex(ValueError, "finite dataset domain"):
-            data.normalize_value(
+            normalize_value(
                 "local-code", unresolved,
                 {"local-code": {"code": "X", "codeSystem": "1.2.3"}},
                 {},
@@ -75,7 +80,7 @@ class DataPipelineTests(unittest.TestCase):
 
     def test_input_transform_cannot_create_null_flavor(self) -> None:
         with self.assertRaisesRegex(ValueError, "cannot create.*nullFlavor"):
-            data.normalize_input_value(
+            normalize_input_value(
                 "unknown",
                 {"type": "code"},
                 {}, {},
@@ -87,19 +92,19 @@ class DataPipelineTests(unittest.TestCase):
 
     def test_datetime_requires_time_when_precision_does(self) -> None:
         with self.assertRaises(ValueError):
-            data.normalize_value("2026-08-21", {"type": "datetime", "precision": "YMDHM"}, {}, {"timezone": "Europe/Berlin", "input": {}})
+            normalize_value("2026-08-21", {"type": "datetime", "precision": "YMDHM"}, {}, {"timezone": "Europe/Berlin", "input": {}})
 
     def test_datetime_minimum_precision_preserves_more_precise_input(self) -> None:
         site = {"timezone": "Europe/Berlin", "input": {}}
         self.assertEqual(
-            data.normalize_value(
+            normalize_value(
                 "2026-08-21T12:34:56+02:00",
                 {"type": "datetime", "precision": "YMDHM"}, {}, site,
             ),
             "2026-08-21T12:34:56+02:00",
         )
         self.assertEqual(
-            data.normalize_value(
+            normalize_value(
                 "2026-08-21T12:34:56+02:00",
                 {"type": "datetime", "precision": "YMD"}, {}, site,
             ),
@@ -163,23 +168,17 @@ class DataPipelineTests(unittest.TestCase):
             }}
             record = data.ingest(raw, model, csv_mapping, {"fields": {}}, site)[0]
             self.assertEqual(
-                data.field_value(record, "diagnoses.sequence", model["fields"]["diagnoses.sequence"]),
+                field_value(record, "diagnoses.sequence", model["fields"]["diagnoses.sequence"]),
                 [1, None],
             )
             self.assertEqual(
-                data.field_value(record, "diagnoses.icd", model["fields"]["diagnoses.icd"]),
+                field_value(record, "diagnoses.icd", model["fields"]["diagnoses.icd"]),
                 ["S82.1", "S93.4"],
             )
             self.assertFalse(record["problems"])
 
     def test_codes_mapping_must_resolve_to_canonical_value(self) -> None:
-        errors = validate.check_config(
-            {"fields": {"status": {"accepted_values": {"active": {"code": "A"}}}}},
-            {"targets": {}},
-            {"fields": {"status": None}},
-            {"fields": {"status": None}},
-            {"fields": {"status": {"1": "typo"}}},
-        )
+        errors = input_mapping_errors({"fields": {"status": {"accepted_values": {"active": {"code": "A"}}}}}, {"fields": {"status": None}}, {"fields": {"status": {"1": "typo"}}})
         self.assertTrue(any("unknown canonical value" in error for error in errors))
 
     def test_unbound_code_accepts_explicit_site_code_identity(self) -> None:
@@ -191,15 +190,9 @@ class DataPipelineTests(unittest.TestCase):
                 "displayName": "Local procedure",
             },
         }
-        errors = validate.check_config(
-            {"fields": {"procedure": field}},
-            {"targets": {}},
-            {"fields": {"procedure": None}},
-            {"fields": {"procedure": None}},
-            {"fields": {"procedure": translation}},
-        )
+        errors = input_mapping_errors({"fields": {"procedure": field}}, {"fields": {"procedure": None}}, {"fields": {"procedure": translation}})
         self.assertEqual(errors, [])
-        value = data.normalize_value("LOCAL", field, translation, {})
+        value = normalize_value("LOCAL", field, translation, {})
         self.assertEqual(value["code"], "LOCAL")
         self.assertEqual(
             value["codeSystem"],
@@ -249,7 +242,7 @@ class DataPipelineTests(unittest.TestCase):
     def test_uncoded_code_option_stays_target_neutral_until_transformed(self) -> None:
         field = {"type": "code", "accepted_values": {"Label": {"display_name": "Label"}, "Coded": {"code": "A", "code_system": "9", "display_name": "Coded"}}}
         site = {"null_flavor": {"unmapped_code": "OTH"}}
-        logical = data.normalize_value("Label", field, {}, site)
+        logical = normalize_value("Label", field, {}, site)
         self.assertEqual(logical, {"raw": "Label", "canonical": "Label"})
         self.assertEqual(
             apply_transform(logical, {
@@ -257,14 +250,14 @@ class DataPipelineTests(unittest.TestCase):
             }),
             2,
         )
-        coded = data.normalize_value("Label", field, {"Label": "Coded"}, site)
+        coded = normalize_value("Label", field, {"Label": "Coded"}, site)
         self.assertEqual(coded["code"], "A")
         self.assertEqual(coded["codeSystem"], "9")
 
     def test_textual_ordinal_uses_leading_numeric_rank(self) -> None:
         field = {"type": "ordinal", "accepted_values": {"1 keine": {"display_name": "1 keine"}, "2 Schmerzreiz": {"display_name": "2 Schmerzreiz"}}}
-        self.assertEqual(data.normalize_value("1 keine", field, {}, {}), 1)
-        self.assertEqual(data.normalize_value("raw-two", field, {"raw-two": "2 Schmerzreiz"}, {}), 2)
+        self.assertEqual(normalize_value("1 keine", field, {}, {}), 1)
+        self.assertEqual(normalize_value("raw-two", field, {"raw-two": "2 Schmerzreiz"}, {}), 2)
 
     def test_ordinal_transform_can_explicitly_omit_a_value(self) -> None:
         self.assertIs(
@@ -277,26 +270,26 @@ class DataPipelineTests(unittest.TestCase):
 
     def test_quantity_normalization_preserves_scalar_and_range_units(self) -> None:
         self.assertEqual(
-            data.normalize_value("2.5 mg", {"type": "quantity"}, {}, {}),
+            normalize_value("2.5 mg", {"type": "quantity"}, {}, {}),
             {"value": 2.5, "unit": "mg"},
         )
         self.assertEqual(
-            data.normalize_value("1-2 {tablet}", {"type": "quantity"}, {}, {}),
+            normalize_value("1-2 {tablet}", {"type": "quantity"}, {}, {}),
             {
                 "low": {"value": 1, "unit": "{tablet}"},
                 "high": {"value": 2, "unit": "{tablet}"},
             },
         )
         self.assertEqual(
-            data.normalize_value("3", {"type": "quantity", "unit": "g/h"}, {}, {}),
+            normalize_value("3", {"type": "quantity", "unit": "g/h"}, {}, {}),
             {"value": 3, "unit": "g/h"},
         )
         self.assertEqual(
-            data.normalize_value("1e3 mg", {"type": "quantity"}, {}, {}),
+            normalize_value("1e3 mg", {"type": "quantity"}, {}, {}),
             {"value": 1000, "unit": "mg"},
         )
         self.assertEqual(
-            data.normalize_value("1,5–2,5 mg", {"type": "quantity"}, {}, {
+            normalize_value("1,5–2,5 mg", {"type": "quantity"}, {}, {
                 "input": {"decimal_separator": ","},
             }),
             {
@@ -305,7 +298,7 @@ class DataPipelineTests(unittest.TestCase):
             },
         )
         self.assertEqual(
-            data.normalize_value(
+            normalize_value(
                 "2 g / h",
                 {"type": "quantity", "units": ["ml/h", "g/h"]},
                 {},
@@ -316,17 +309,17 @@ class DataPipelineTests(unittest.TestCase):
 
     def test_quantity_normalization_rejects_ambiguous_or_invalid_shapes(self) -> None:
         with self.assertRaisesRegex(ValueError, "conflicts with fixed dataset unit"):
-            data.normalize_value(
+            normalize_value(
                 "3 mg", {"type": "quantity", "unit": "g"}, {}, {}
             )
         with self.assertRaisesRegex(ValueError, "low exceeds high"):
-            data.normalize_value("3-2 mg", {"type": "quantity"}, {}, {})
+            normalize_value("3-2 mg", {"type": "quantity"}, {}, {})
         with self.assertRaisesRegex(ValueError, "must contain low, high"):
-            data.normalize_value(
+            normalize_value(
                 {"low": 1}, {"type": "quantity"}, {}, {}
             )
         with self.assertRaisesRegex(ValueError, "must be finite"):
-            data.normalize_value(float("inf"), {"type": "quantity"}, {}, {})
+            normalize_value(float("inf"), {"type": "quantity"}, {}, {})
 
     def test_quantity_validation_checks_each_range_bound(self) -> None:
         problems = validate.validate_record(

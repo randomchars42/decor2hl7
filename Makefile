@@ -1,6 +1,6 @@
 .PHONY: baseline check check-unit check-reference mypy-report testrun
 
-UNIT_TEST_MODULES := $(patsubst %.py,%,$(subst /,.,$(filter-out tests/test_closure.py,$(wildcard tests/test_*.py))))
+UNIT_TEST_MODULES := $(patsubst %.py,%,$(subst /,.,$(filter-out tests/reference/test_closure.py,$(wildcard tests/*/test_*.py))))
 REFERENCE_WORKSPACE ?= ../test-workplace
 
 check: check-unit check-reference
@@ -11,7 +11,7 @@ check-unit:
 	python3 -m unittest $(UNIT_TEST_MODULES)
 
 check-reference:
-	DECOR2HL7_REFERENCE_WORKSPACE="$(REFERENCE_WORKSPACE)" python3 -m unittest tests.test_closure
+	DECOR2HL7_REFERENCE_WORKSPACE="$(REFERENCE_WORKSPACE)" python3 -m unittest tests.reference.test_closure
 	$(MAKE) testrun
 
 baseline:

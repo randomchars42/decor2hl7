@@ -19,7 +19,6 @@ from decor2hl7.specification.mapping.reports import (
     render_cda_mapping_trees_markdown,
     write_readable_cda,
 )
-from decor2hl7.site.proposals import csv_mapping_proposal
 from decor2hl7.specification.cda_validation import write_conformance_report
 from decor2hl7.specification.mapping.fixtures import run_fixture
 from decor2hl7.workspace import load_json, write_json
@@ -136,17 +135,6 @@ class OutputLanguageTests(unittest.TestCase):
             "meta": {},
             "fields": {"finding": {"name": "Owner leaf", "type": "text"}},
         }
-        english_proposal, english_site = csv_mapping_proposal(
-            model, None, "case_id", output_language="en"
-        )
-        german_proposal, german_site = csv_mapping_proposal(
-            model, None, "case_id", output_language="de"
-        )
-        self.assertEqual(english_proposal, german_proposal)
-        self.assertIn("CSV-to-dataset mapping", german_site)
-        self.assertIn("Owner leaf", german_site)
-        self.assertNotEqual(english_site, german_site)
-
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             diagnostics = write_build_diagnostics(

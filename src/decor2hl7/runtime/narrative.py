@@ -7,7 +7,7 @@ from ..occurrences import present as _present, pack as _pack_occurrences, value_
 from typing import Any, Mapping
 from .bindings import is_fallback_if_active
 from ..cda.plans import StructureSource, NarrativeSource, NarrativePlan
-from ..data import field_value
+from ..lib.records import field_value
 from ..transforms import apply_transform
 from ..value_format import preferred_mapping_value, range_quantities, scalar_quantity
 

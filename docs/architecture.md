@@ -62,7 +62,6 @@ src/decor2hl7/
 ├── site/                    deployment-specific setup and input verification
 │   ├── cli.py                decor2hl7-site
 │   ├── configuration.py      admission of portable files and reviewed site inputs
-│   ├── proposals.py          CSV inspection and local code suggestions
 │   ├── commands.py           site initialization and input checks
 │   └── deployment.py         package portable files and site policy
 ├── runtime/                 deployment preflight, execution and operation
@@ -82,7 +81,6 @@ src/decor2hl7/
 ├── contracts.py              checked artifact and normalized record shapes
 ├── artifact_config.py        shared mapping and site path resolution
 ├── portable.py               portable execution-file contract
-├── code_mapping.py           model-derived input aliases and guide rendering
 ├── source_config.py          ODBC configuration contract
 ├── transport_config.py       delivery configuration contract
 ├── data.py, csv_input.py     target-neutral ingestion and CSV parsing
@@ -90,14 +88,14 @@ src/decor2hl7/
 ├── workspace.py              selection and workspace paths
 ├── i18n.py, locales/         packaged English and German message catalogs
 └── integration_testing.py    cross-stage synthetic workspace assembly
+    integration_fixtures.py, integration_scenario.py  authored CSV test fixtures
 ```
 
 Each stage defines its commands once. The combined CLI composes the three
-registries and adds `check` and `setup-integration-test`. All entry points ship
+registries and adds `setup-integration-test`. All entry points ship
 in one distribution and share global options, diagnostics and localization.
 The runtime command `check-deployment` uses compiled artifacts and optionally
-checks the configured database connection. The combined `check` also verifies
-the fetched release manifest and compiled-to-source parity.
+checks the configured database connection. `check-cda-mapping` verifies the fetched release manifest and compiled-to-source parity. `check-site` validates authored configuration without source data. `check-input` validates normalized input without constructing CDA.
 
 ## Setup-time data flow
 
@@ -110,8 +108,6 @@ Artifact-producing commands own their output paths:
 | `fetch` | release cache, manifest, artifact-owner index, transaction closure |
 | `build` | `model.json`, `cda.json`, diagnostics, mapping audit, proposal, and `cda-mapping.proposed.md` |
 | `init-cda-mapping` | reviewed mapping bundle and lock |
-| `propose-input` | site-local CSV/code proposals |
-| `init-site-config` | reviewed site bundle |
 | `compile-template` | portable execution constraints and prepared template |
 | `compile-deployment` | unchanged portable files plus site policy, mappings and SQL in a new directory |
 | `setup-test` | isolated generated or authored fixture |
@@ -160,9 +156,7 @@ presentation never changes the proposal. It emits a rich audit and concise propo
 mapping remains outside generated `model/`, is protected by an identity lock,
 and may differ from the proposal.
 
-`site/proposals.py` separately owns suggestions based on site-local CSV headers
-and observed input values. This keeps the portable dataset-to-CDA mapping
-workflow independent of site data.
+Site input and code mappings are authored explicitly by the site. No code proposes source columns or local aliases.
 
 See [`topics/mapping-and-construction.md`](topics/mapping-and-construction.md).
 
@@ -209,8 +203,7 @@ are owned by `specification/contracts.py`. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
-`ReviewedBundle` names the six inputs for the combined specification/site
-check. The site loader reads `constraints.json` and its own configuration;
+The site loader reads `constraints.json` and its own configuration;
 it passes `template.json` through unchanged at deployment compilation. Runtime
 loads the distinct `Deployment` contract. The specification models and their
 formal validation evidence never cross the portable boundary. Normalization checks its resulting records at the owning boundary.
@@ -312,19 +305,13 @@ rendering, quarantine, delivery, fingerprints and committed lineage share one
 runtime implementation. Formal checks are external to runtime;
 `decor2hl7-spec validate-cda` uses specification-side assets.
 
-`test-cda-mapping` compiles the reviewed portable mapping through the
-specification CLI, invokes the normal site CLI in a temporary workspace
-containing only the portable files and fixture site configuration, then invokes
-the runtime CLI in that workspace. The
+`test-cda-mapping` compiles the reviewed portable mapping through the specification CLI, invokes `runtime construct` with authored normalized records and fixture construction policy, and validates the resulting report. The
 optional `transform --report PATH` records actual field presence, binding
 assignments, normalized records, compiled-node to XML context correspondence,
 and render outcomes. `validate-transformation` checks this evidence independently.
 The specification workflow checks
 scenario expectations and coverage from this report and copies the emitted
-XML into the fixture results directory. The disposable deployment and state
-are removed, and no receiver or production state is used. Site input checks
-remain owned by the site workflow; full integration rehearsals use the ordinary
-runtime CLI against an independent synthetic source.
+XML into the fixture results directory. The disposable construction directory is removed; no deployment, receiver or operational state is used. Site checks are static, while input normalization is owned by runtime. Full integration rehearsals exercise both CSV and SQLite against the authored normalized records.
 
 See the [deployment contract](topics/input-runtime-and-delivery.md#compile-a-deployment)
 and [mapping scenarios](topics/input-runtime-and-delivery.md#mapping-scenarios).

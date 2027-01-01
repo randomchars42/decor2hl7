@@ -445,7 +445,9 @@ class SQLiteSourceTests(unittest.TestCase):
         site = _site()
         site["source"]["adapter"] = "sqlite"
         site["source"].pop("dsn_env")
-        self.assertTrue(any("source.database" in error for error in check_site(site)))
+        self.assertEqual(check_site(site), [])
+        with self.assertRaisesRegex(ValueError, "source.database"):
+            source.check_connection(site, Path("."))
         site["source"]["database"] = "source.sqlite"
         self.assertEqual(check_site(site), [])
         site["source"]["database"] = []

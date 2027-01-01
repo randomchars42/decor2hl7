@@ -10,7 +10,6 @@ from .contracts import cda_target_name, mapping_rules
 from ..transforms import validate_transform
 from ..cda.plans import FieldRule, FieldBinding, StructureSource, StructureBinding, BindingPlan
 from ..portable import SITE_REQUIREMENT_CHANNELS
-from ..site_checks import site_requirement_value_errors
 
 
 def presence_target_complete(
@@ -146,13 +145,12 @@ def structure_sources(rule: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 def construction_supplied_targets(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None = None,
 ) -> set[str]:
     """Return physical CDA targets that configuration can supply.
 
     This is deliberately a capability calculation, not a claim that every
     input record contains a value.  It covers scalar field rules, reviewed
-    target defaults, declared site requirements, actual site values, and
+    target defaults, declared site requirements, and
     constants owned by structural rules.
     """
     datapoints = cda.get("datapoints", {})
@@ -190,18 +188,11 @@ def construction_supplied_targets(
         constants = structure.get("constants", {})
         if isinstance(constants, Mapping):
             supplied.update(physical(name) for name in constants)
-    site_cda = site.get("cda", {}) if isinstance(site, Mapping) else {}
-    if isinstance(site_cda, Mapping):
-        for key in ("values", "fallback_if_active"):
-            values = site_cda.get(key, {})
-            if isinstance(values, Mapping):
-                supplied.update(physical(name) for name in values)
     return {name for name in supplied if name}
 
 
 def _construction_activating_targets(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None = None,
 ) -> set[str]:
     """Return capabilities that may select an otherwise optional branch."""
     datapoints = cda.get("datapoints", {})
@@ -223,11 +214,6 @@ def _construction_activating_targets(
                 activating.add(physical(
                     rule.get("cda_target") or rule.get("target")
                 ))
-    site_cda = site.get("cda", {}) if isinstance(site, Mapping) else {}
-    if isinstance(site_cda, Mapping):
-        values = site_cda.get("values", {})
-        if isinstance(values, Mapping):
-            activating.update(physical(name) for name in values)
     activating.update(site_requirement_targets(
         cda, mapping, channels={"values"},
     ))
@@ -242,7 +228,6 @@ def _construction_activating_targets(
 
 def _required_construction_gap_details(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None = None,
 ) -> tuple[list[str], set[str]]:
     """Find mandatory active CDA slots with no configured value source.
 
@@ -252,8 +237,8 @@ def _required_construction_gap_details(
     infrastructure, or explicit mapping/site configuration supplies it.
     """
     targets = cda.get("targets", {})
-    supplied = construction_supplied_targets(cda, mapping, site)
-    activating = _construction_activating_targets(cda, mapping, site)
+    supplied = construction_supplied_targets(cda, mapping)
+    activating = _construction_activating_targets(cda, mapping)
     supplied_locations: set[tuple[int, ...]] = set()
     for name in activating:
         target = targets.get(name, {})
@@ -427,19 +412,17 @@ def _required_construction_gap_details(
 
 def required_construction_gaps(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """Describe mandatory active CDA slots with no configured value source."""
-    gaps, _targets = _required_construction_gap_details(cda, mapping, site)
+    gaps, _targets = _required_construction_gap_details(cda, mapping)
     return gaps
 
 
 def required_construction_gap_targets(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None = None,
 ) -> set[str]:
     """Return logical targets for mandatory active CDA slots lacking a source."""
-    _gaps, targets = _required_construction_gap_details(cda, mapping, site)
+    _gaps, targets = _required_construction_gap_details(cda, mapping)
     return targets
 
 
@@ -525,10 +508,8 @@ def site_requirement_targets(
 
 def validate_site_requirements(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
-    site: Mapping[str, Any] | None = None,
-    *, require_configured: bool = True,
 ) -> list[str]:
-    """Validate portable site ownership and, when requested, its realization."""
+    """Validate portable site ownership declarations, not actual values."""
     errors: list[str] = []
     raw = mapping.get("site_requirements", {})
     if raw is None:
@@ -543,10 +524,6 @@ def validate_site_requirements(
         cda, mapping_without_requirements,
     )
     resolved: dict[str, str] = {}
-    site_cda = site.get("cda", {}) if isinstance(site, Mapping) else {}
-    if not isinstance(site_cda, Mapping):
-        site_cda = {}
-
     for configured, rule in raw.items():
         name = str(configured)
         prefix = f"cda-mapping: site_requirements[{name!r}]"
@@ -592,12 +569,6 @@ def validate_site_requirements(
                 f"{prefix} is already supplied by portable mapping configuration"
             )
 
-        if not require_configured or channel not in SITE_REQUIREMENT_CHANNELS:
-            continue
-        errors.extend(site_requirement_value_errors(
-            name, physical, channel, target, cda.get("terminology_constraints", {}),
-            site_cda,
-        ))
     return errors
 
 

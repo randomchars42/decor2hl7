@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from decor2hl7.specification.scenario import packaged_scenario, prepare_scenario_input
+from decor2hl7.specification.scenario import packaged_scenario
+from decor2hl7.integration_scenario import prepare_scenario_input
 
 
 TRIAGE_ROOT = "ersteinschatzung.parameter_der_ersteinschatzung"
@@ -35,7 +36,7 @@ GCS_SUM = "scores.glasgow_coma_scale_gcs.gcs_summe"
 class AuthoredScenarioTests(unittest.TestCase):
     def test_reviewed_2026_1_3_mapping_preserves_encounter_id_positions(self) -> None:
         overlay_path = (
-            Path(__file__).parents[1] / "docs/recovery"
+            Path(__file__).parents[2] / "docs/recovery"
             / "2026.1.3-notaufnahmeregister--60-reviewed-cda-overrides.json"
         )
         fields = json.loads(overlay_path.read_text(encoding="utf-8"))["field_overrides"]

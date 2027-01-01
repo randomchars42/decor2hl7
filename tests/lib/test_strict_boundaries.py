@@ -7,6 +7,10 @@ from typing import Any
 import unittest
 import xml.etree.ElementTree as ET
 
+from decor2hl7.lib.input_values import normalize_input_value
+from decor2hl7.site_checks import input_mapping_errors
+from decor2hl7.lib.mapping import mapping_locator
+from decor2hl7.lib.input_values import normalize_value
 from decor2hl7.csv_input import read_csv_table
 from decor2hl7 import data
 from decor2hl7.specification import assertions
@@ -24,18 +28,18 @@ class StrictBoundaryTests(unittest.TestCase):
                 mapping_rules(value)
         for value in ({"soruce": "cases", "column": "x"}, {}, "cases:", {"source": "cases", "column": "x", "parser": "integer"}):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                data.mapping_locator(value)
+                mapping_locator(value)
         self.assertTrue(validate_transform({"type": "identity", "typo": True}))
-        self.assertTrue(validate.check_config({"fields": {}}, {"targets": {}}, {"fields": []}, {"fields": {}}))
+        self.assertTrue(input_mapping_errors({"fields": {}}, {"fields": []}, None))
         self.assertEqual(mapping_rules(None), [])
-        self.assertIsNone(data.mapping_locator(None))
+        self.assertIsNone(mapping_locator(None))
 
     def test_input_transform_objects_cannot_extend_a_closed_source_domain(self) -> None:
         field = {"type": "code", "accepted_values": {"Alpha": {"code": "A", "code_system": "1.2.3"}}}
         for code, system in (("Z", "9.9.9"), ("A", "9.9.9")):
             with self.subTest(code=code, system=system), self.assertRaisesRegex(ValueError, "not admitted"):
-                data.normalize_input_value("local", field, {}, {}, {"parse_as": "text", "transform": {"type": "enum", "map": {"local": {"code": code, "codeSystem": system}}}})
-        value = data.normalize_input_value("local", field, {}, {}, {"parse_as": "text", "transform": {"type": "enum", "map": {"local": {"code": "A", "codeSystem": "1.2.3", "displayName": "untrusted"}}}})
+                normalize_input_value("local", field, {}, {}, {"parse_as": "text", "transform": {"type": "enum", "map": {"local": {"code": code, "codeSystem": system}}}})
+        value = normalize_input_value("local", field, {}, {}, {"parse_as": "text", "transform": {"type": "enum", "map": {"local": {"code": "A", "codeSystem": "1.2.3", "displayName": "untrusted"}}}})
         self.assertEqual(value["canonical"], "Alpha")
         self.assertEqual(value["displayName"], "Alpha")
 
@@ -51,15 +55,15 @@ class StrictBoundaryTests(unittest.TestCase):
         self.assertTrue(validate.verify_compiled_cda({"validation_rules": [{"role": "error", "test": "not(hl7:entry[position()=1])"}]}))
 
     def test_numeric_parsing_is_exact_for_integers_and_rejects_nonfinite_values(self) -> None:
-        self.assertEqual(data.normalize_value("9007199254740993", {"type": "integer"}, {}, {}), 9007199254740993)
+        self.assertEqual(normalize_value("9007199254740993", {"type": "integer"}, {}, {}), 9007199254740993)
         for kind, value in (("integer", "4.9"), ("integer", "NaN"), ("decimal", "NaN"), ("decimal", "Infinity")):
             with self.subTest(kind=kind, value=value), self.assertRaises(ValueError):
-                data.normalize_value(value, {"type": kind}, {}, {})
-        self.assertEqual(data.normalize_value("1e309", {"type": "integer"}, {}, {}), 10 ** 309)
-        self.assertEqual(data.normalize_value("1e309", {"type": "quantity"}, {}, {})["value"], 10 ** 309)
-        self.assertEqual(data.normalize_value(9007199254740993, {"type": "quantity"}, {}, {})["value"], 9007199254740993)
+                normalize_value(value, {"type": kind}, {}, {})
+        self.assertEqual(normalize_value("1e309", {"type": "integer"}, {}, {}), 10 ** 309)
+        self.assertEqual(normalize_value("1e309", {"type": "quantity"}, {}, {})["value"], 10 ** 309)
+        self.assertEqual(normalize_value(9007199254740993, {"type": "quantity"}, {}, {})["value"], 9007199254740993)
         with self.assertRaises(ValueError):
-            data.normalize_value("1e-10000", {"type": "decimal"}, {}, {})
+            normalize_value("1e-10000", {"type": "decimal"}, {}, {})
 
     def test_invalid_scalar_quarantines_only_its_own_record(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

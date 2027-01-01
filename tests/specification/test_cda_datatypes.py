@@ -145,15 +145,10 @@ class CdaDatatypeTests(unittest.TestCase):
             csv_mapping = {"fields": {"event": None}}
             low_mapping = {"fields": {"event": low_name}}
             self.assertEqual(
-                validate.check_config(
-                    model, compiled, csv_mapping, low_mapping,
-                ),
+                validate.check_mapping(model, compiled, low_mapping),
                 [],
             )
-            parent_errors = validate.check_config(
-                model, compiled, csv_mapping,
-                {"fields": {"event": parent_name}},
-            )
+            parent_errors = validate.check_mapping(model, compiled, {"fields": {"event": parent_name}})
             self.assertTrue(any(
                 "not admissible" in error
                 and "not(@value and hl7:*)" in error
@@ -462,9 +457,7 @@ class CdaDatatypeTests(unittest.TestCase):
             manual = {"fields": {"timing.offset": offset_name}}
             self.assertIn(
                 f"cda-mapping: target {offset_name} requires a non-null companion at {event_name}",
-                validate.check_config(
-                    model, compiled, {"fields": {"timing.offset": None}}, manual,
-                ),
+                validate.check_mapping(model, compiled, manual),
             )
             evidence: dict[str, Any] = {}
             invalid_xml, _ = emit(
@@ -490,11 +483,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertEqual(paired["fields"]["timing.event"], event_name)
             self.assertEqual(paired["fields"]["timing.offset"], offset_name)
             self.assertEqual(
-                validate.check_config(
-                    paired_model, compiled,
-                    {"fields": {"timing.event": None, "timing.offset": None}},
-                    paired,
-                ),
+                validate.check_mapping(paired_model, compiled, paired),
                 [],
             )
             payload, problems = emit(
@@ -858,13 +847,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 },
             }
             self.assertEqual(
-                validate.check_config(
-                    model,
-                    compiled,
-                    {"fields": {"product.code": None, "product.name": None}},
-                    mapping_cfg,
-                    require_site_configuration=False,
-                ),
+                validate.check_mapping(model, compiled, mapping_cfg),
                 [],
             )
 

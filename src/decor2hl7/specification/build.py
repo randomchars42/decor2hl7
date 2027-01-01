@@ -35,7 +35,6 @@ def cmd_build(args: argparse.Namespace) -> int:
         selected_closure_templates,
         write_build_diagnostics,
     )
-    from .compile.code_mapping import write_code_mapping
     from .compile.cda import write_cda_model
     from .compile.core import core_paths
     from .mapping.analysis import write_cda_mapping
@@ -72,9 +71,6 @@ def cmd_build(args: argparse.Namespace) -> int:
         ],
     }
     write_json(model_dir / "model.json", model)
-    code_mapping = write_code_mapping(
-        model_dir, model, output_language=args.output_language
-    )
     cda = write_cda_model(
         inputs["templates"], model_dir, model,
         core_definition_paths=core_paths(release_spec_dir(root, release)),
@@ -132,7 +128,6 @@ def cmd_build(args: argparse.Namespace) -> int:
     })
     write_json(model_dir / "model.json", model)
     _say(f"model: {len(model['fields'])} datapoints, {len(model['groups'])} groups")
-    _say(f"{_msg('ui.code_mapping_defaults')} {sum((len(values) for values in code_mapping['fields'].values()))} {_msg('ui.aliases_across')} {len(code_mapping['fields'])} {_msg('ui.coded_fields')}")
     _say(
         f"CDA: {cda['stats']['reachable_templates']} {_msg('ui.reachable_templates')}, {cda['stats']['targets']} {_msg('ui.physical_named_targets')}, {cda['stats'].get('datapoints', 0)} {_msg('ui.logical_mapped_datapoints')}"
     )

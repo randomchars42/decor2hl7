@@ -19,8 +19,8 @@ from .artifact_config import require_path
 from .specification.bundle import cda_mapping_path
 from .specification.scenario import packaged_scenario
 from .sqlite_fixture import create_source
-from .specification.mapping.fixtures import setup_fixture, _stage_cli
-from .specification import validation as validate
+from .specification.mapping.fixtures import _stage_cli
+from .integration_fixtures import setup_input_fixture
 from .workspace import (
     load_json, load_settings, release_site_dir, release_spec_dir,
     selected_release, selected_transaction, transaction_mapping_dir,
@@ -65,7 +65,7 @@ def setup_integration_test(
         staging.mkdir()
         shutil.copytree(scenario_path, staging / "scenario")
         fixture = staging / "fixture"
-        expected = setup_fixture(
+        expected = setup_input_fixture(
             fixture, release, transaction, model, cda, mapping,
             scenario_dir=staging / "scenario",
         )
@@ -91,15 +91,11 @@ def setup_integration_test(
                 "adapter": "http-post", "url": receiver_url, "timeout": 120,
                 "headers": {"Content-Type": "text/xml; charset=utf-8", "Accept": "text/xml"},
             }
+        from .transport_config import configuration_error
+        if error := configuration_error(site):
+            raise ValueError(error)
         (bundle / "site.json").unlink()
         write_json(site_dir / "site.json", site)
-        errors = validate.verify_compiled_cda(cda)
-        errors.extend(validate.check_config(
-            model, cda, load_json(bundle / "csv-mapping.json"), mapping,
-            load_json(bundle / "codes-mapping.json"), site,
-        ))
-        if errors:
-            raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
         errors = verify_manifest(spec_dir)
         if errors:
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))

@@ -6,9 +6,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from decor2hl7.lib.input_values import normalize_value
 from decor2hl7 import data
 from decor2hl7.specification.mapping import analysis as mapping_compiler
-from decor2hl7.code_mapping import code_mapping_defaults
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.mapping.structural import value_set_members
 from decor2hl7.specification.compile.cda import compile_cda
@@ -332,9 +332,6 @@ class DatasetCompilationTests(unittest.TestCase):
                 [(row["code"], row["scope"]) for row in field["codes"]],
                 [("B", "original-concept")],
             )
-            defaults = code_mapping_defaults(model)["fields"]["status"]
-            self.assertEqual(defaults["A"], "Alpha")
-            self.assertNotIn("Logical only", defaults)
             self.assertNotIn("values", field)
 
     def test_concept_list_member_identity_compiles_formal_code_aliases(self) -> None:
@@ -407,11 +404,6 @@ class DatasetCompilationTests(unittest.TestCase):
                     "admitted_canonical_values": [],
                 }],
             )
-            defaults = code_mapping_defaults(model)["fields"]["status"]
-            self.assertEqual(defaults["Lokaler Wert"], "Formal A")
-            self.assertEqual(defaults["Lokales Synonym"], "Formal A")
-            self.assertEqual(defaults["Andere"], "Other (qualifier value)")
-            self.assertNotIn("Außerhalb", defaults)
 
     def test_target_valueset_disambiguates_exact_option_associations(self) -> None:
         field = {
@@ -503,10 +495,10 @@ class DatasetCompilationTests(unittest.TestCase):
         self.assertEqual(metadata["evidence_level"], "EXACT_CONCEPT_ASSOCIATION")
         self.assertEqual(transform["map"]["Rot"]["code"], "R")
         self.assertEqual(transform["map"]["Blau"]["codeSystem"], "target-system")
-        normalized = data.normalize_value("Rot", field, {}, {})
+        normalized = normalize_value("Rot", field, {}, {})
         self.assertEqual(normalized, {"raw": "Rot", "canonical": "Rot"})
         self.assertEqual(apply_transform(normalized, transform)["code"], "R")
-        aliased = data.normalize_value("site-red", field, {"site-red": "Rot"}, {})
+        aliased = normalize_value("site-red", field, {"site-red": "Rot"}, {})
         self.assertEqual(apply_transform(aliased, transform)["code"], "R")
 
     def test_logical_only_domain_never_yields_an_empty_exact_enum(self) -> None:
@@ -679,10 +671,7 @@ class DatasetCompilationTests(unittest.TestCase):
         transform = {"type": "enum", "map": {"New A": new_members[0], "New B": new_members[1]}}
         from decor2hl7.specification import validation as validate
         for selection in ["Code.value", {"target": "Code.value", "transform": transform}]:
-            errors = validate.check_config(
-                {"fields": {"status": field}}, cda_model,
-                {"fields": {"status": None}}, {"fields": {"status": selection}},
-            )
+            errors = validate.check_mapping({"fields": {"status": field}}, cda_model, {"fields": {"status": selection}})
             self.assertTrue(any("outside required" in error for error in errors), errors)
 
         # Rejecting a coded output must also invalidate a dependent compound
@@ -716,9 +705,9 @@ class DatasetCompilationTests(unittest.TestCase):
             }},
         }
         with self.assertRaisesRegex(ValueError, "not admitted"):
-            data.normalize_value("Outside", field, {}, {})
+            normalize_value("Outside", field, {}, {})
         self.assertEqual(
-            data.normalize_value("Same member", field, {}, {})["canonical"],
+            normalize_value("Same member", field, {}, {})["canonical"],
             "Same member",
         )
 

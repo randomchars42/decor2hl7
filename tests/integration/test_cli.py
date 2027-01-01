@@ -83,10 +83,6 @@ class CliTests(unittest.TestCase):
                     return_value=model,
                 ),
                 patch(
-                    "decor2hl7.specification.compile.code_mapping.write_code_mapping",
-                    return_value={"fields": {}},
-                ),
-                patch(
                     "decor2hl7.specification.compile.cda.write_cda_model", return_value=cda_model
                 ),
                 patch(
@@ -244,9 +240,6 @@ class CliTests(unittest.TestCase):
 
     def test_input_commands_accept_external_input_root_and_build_is_uncoupled(self) -> None:
         from decor2hl7.cli import parser
-        propose = parser().parse_args(["propose-input", "--input", "/tmp/input"])
-        self.assertEqual(propose.input, "/tmp/input")
-        self.assertEqual(propose.join_column, "patient_id")
         transform = parser().parse_args(["transform", "--input", "/tmp/input"])
         self.assertEqual(transform.input, "/tmp/input")
         run = parser().parse_args(["run", "--input", "/tmp/input"])
@@ -256,7 +249,7 @@ class CliTests(unittest.TestCase):
         build = parser().parse_args(["build"])
         self.assertFalse(hasattr(build, "input"))
         self.assertFalse(hasattr(build, "join_column"))
-        check = parser().parse_args(["check"])
+        check = parser().parse_args(["check-site"])
         self.assertFalse(hasattr(check, "input"))
         test = parser().parse_args(["test-cda-mapping", "--out", "/tmp/results"])
         self.assertEqual(test.out, "/tmp/results")
@@ -269,112 +262,6 @@ class CliTests(unittest.TestCase):
         ])
         self.assertEqual(conformance.files, ["document.xml"])
         self.assertEqual(conformance.report, "/tmp/conformance")
-
-    def _portable_site_fixture(self, root: Path) -> None:
-        model = transaction_model_dir(root) / "model.json"
-        from decor2hl7.specification.execution_projection import input_constraints
-        write_json(root / "portable/constraints.json", {
-            "release": {key: RELEASES[0][key] for key in ("key", "date")},
-            "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
-            "site_requirements": {},
-            "dataset": input_constraints(load_json(model) if model.is_file() else {}),
-            "placeholders": {"targets": {}, "terminology_constraints": {}},
-        })
-
-    def test_propose_input_writes_only_csv_and_code_proposals(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            source = root / "input"
-            source.mkdir()
-            (source / "cases.csv").write_text(
-                "patient_id;Aufnahmezeitpunkt;Triage\n1;2026-01-01T12:00:00;rot\n",
-                encoding="utf-8",
-            )
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
-            set_release(root, RELEASES[0])
-            set_transaction(root, TRANSACTIONS[0])
-            model_dir = transaction_model_dir(root)
-            model_dir.mkdir(parents=True)
-            write_json(model_dir / "model.json", {
-                "meta": {
-                    "dataset_id": "dataset",
-                    "transaction_id": TRANSACTIONS[0]["id"],
-                    "transaction_effective_date": TRANSACTIONS[0]["effective_date"],
-                },
-                "fields": {
-                    "aufnahme.aufnahmezeitpunkt": {
-                        "name": "Aufnahmezeitpunkt",
-                        "type": "datetime",
-                    },
-                    "aufnahme.triage": {
-                        "name": "Triage",
-                        "type": "code",
-                        "accepted_values": {
-                            "rot": {"code": "R", "display_name": "Rot"},
-                            "orange": {"code": "O", "display_name": "Orange"},
-                        },
-                    },
-                },
-            })
-
-            self._portable_site_fixture(root)
-            # Separate site workspace relies on the portable identity, not selection.
-            (root / "decor2hl7.json").unlink()
-            self.assertEqual(
-                main(["--root", str(root), "propose-input", "--input", str(source)]),
-                0,
-            )
-            proposal_dir = transaction_site_dir(root, RELEASES[0], TRANSACTIONS[0])
-            csv_proposal = load_json(proposal_dir / "csv-mapping.proposed.json")
-            code_proposal = load_json(proposal_dir / "codes-mapping.proposed.json")
-            self.assertEqual(csv_proposal["fields"]["aufnahme.aufnahmezeitpunkt"], "cases:Aufnahmezeitpunkt")
-            self.assertEqual(csv_proposal["fields"]["aufnahme.triage"], "cases:Triage")
-            self.assertEqual(code_proposal["fields"]["aufnahme.triage"]["rot"], "rot")
-            self.assertEqual(code_proposal["fields"]["aufnahme.triage"]["R"], "rot")
-            self.assertEqual(code_proposal["fields"]["aufnahme.triage"]["orange"], "orange")
-            self.assertEqual(code_proposal["fields"]["aufnahme.triage"]["O"], "orange")
-            self.assertFalse((model_dir / "cda-mapping.proposed.json").exists())
-            self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
-            site = load_json(root / "site" / "release-v1" / "site.json")
-            self.assertEqual(site["input"]["case_source"], "cases")
-            self.assertEqual(site["input"]["sources"]["cases"]["file"], "cases.csv")
-            self.assertIsNone(site["source"]["adapter"])
-            self.assertEqual(site["source"]["queries"], {"cases": "sql/cases.sql"})
-            self.assertEqual(site["operation"]["failure_threshold"], 0)
-            self.assertEqual(site["transport"]["adapter"], "http-post")
-
-    def test_init_site_config_adds_defaults_without_overwriting_user_values(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
-            set_release(root, RELEASES[0])
-            set_transaction(root, TRANSACTIONS[0])
-            site_dir = transaction_site_dir(root)
-            write_json(site_dir / "csv-mapping.proposed.json", {"version": 1, "fields": {}})
-            write_json(site_dir / "codes-mapping.proposed.json", {
-                "version": 1,
-                "fields": {"triage": {"R": "rot", "O": "orange", "unknown": None}},
-            })
-            write_json(site_dir / "codes-mapping.json", {
-                "version": 1,
-                "fields": {"triage": {"R": "custom"}},
-            })
-            (site_dir / "csv-mapping.md").write_text("# CSV guide", encoding="utf-8")
-            model_dir = transaction_model_dir(root)
-            model_dir.mkdir(parents=True)
-            (site_dir / "codes-mapping.md").write_text(
-                "# Site code guide", encoding="utf-8"
-            )
-
-            self._portable_site_fixture(root)
-            self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
-            configured = load_json(site_dir / "codes-mapping.json")
-            self.assertEqual(configured["fields"]["triage"]["R"], "custom")
-            self.assertEqual(configured["fields"]["triage"]["O"], "orange")
-            self.assertNotIn("unknown", configured["fields"]["triage"] )
-            self.assertEqual(
-                (site_dir / "codes-mapping.md").read_text(), "# Site code guide"
-            )
 
     def test_initializers_never_overwrite_user_mappings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -396,33 +283,17 @@ class CliTests(unittest.TestCase):
             (model / "cda-mapping-trees-extended.md").write_text(
                 "# Extended CDA trees", encoding="utf-8"
             )
-            site_dir = transaction_site_dir(root)
-            site_dir.mkdir(parents=True)
-            (site_dir / "csv-mapping.proposed.json").write_text('{"fields":{"a":"cases:a"}}')
-            (site_dir / "codes-mapping.proposed.json").write_text('{"fields":{}}')
-            (site_dir / "csv-mapping.md").write_text("# CSV guide", encoding="utf-8")
-            (site_dir / "codes-mapping.md").write_text("# Code guide", encoding="utf-8")
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
-            self._portable_site_fixture(root)
-            self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
-            config = site_dir / "csv-mapping.json"
-            for path in (config, site_dir / "codes-mapping.json", site_dir.parent / "site.json"):
-                self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path.name)
-            config.write_text('{"user":true}')
+            config = transaction_mapping_dir(root) / "cda-mapping.json"
+            config.write_text('{"fields":{"a":null}}')
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
-            self.assertEqual(main(["--root", str(root), "init-site-config"]), 0)
-            self.assertEqual(load_json(config), {"user": True})
-            self.assertTrue((root / "site" / "release-v1" / "site.json").exists())
+            self.assertEqual(load_json(config), {"fields": {"a": None}})
             mapping_dir = transaction_mapping_dir(root)
             self.assertTrue((mapping_dir / "mapping-lock.json").exists())
-            self.assertEqual((mapping_dir / "cda-mapping.md").read_text(), "# CDA guide")
+            self.assertIn("Dataset-to-CDA mapping decisions", (mapping_dir / "cda-mapping.md").read_text())
             self.assertEqual((mapping_dir / "cda-mapping-details.md").read_text(), "# CDA details")
-            self.assertEqual((mapping_dir / "cda-mapping-trees.md").read_text(), "# CDA trees")
-            self.assertEqual(
-                (mapping_dir / "cda-mapping-trees-extended.md").read_text(),
-                "# Extended CDA trees",
-            )
-            self.assertEqual((site_dir / "codes-mapping.md").read_text(), "# Code guide")
+            self.assertIn("Dataset-to-CDA coverage trees", (mapping_dir / "cda-mapping-trees.md").read_text())
+            self.assertTrue((mapping_dir / "cda-mapping-trees-extended.md").is_file())
             self.assertFalse((mapping_dir / "codes-mapping.md").exists())
 
     def test_init_cda_mapping_reset_replaces_review_and_refreshes_lock(self) -> None:
@@ -522,12 +393,13 @@ class CliTests(unittest.TestCase):
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
             with patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
-            ):
+            ), patch("decor2hl7.specification.retrieval.fetch.verify_manifest", return_value=[]):
                 self.assertEqual(main(["--root", str(root), "check-cda-mapping"]), 0)
             self.assertEqual(main(["--root", str(root), "setup-test"]), 0)
             fixture = transaction_test_dir(root)
-            self.assertTrue((fixture / "input" / "cases.csv").exists())
-            self.assertTrue((fixture / "config" / "site.json").exists())
+            self.assertTrue((fixture / "records.json").exists())
+            self.assertFalse((fixture / "input").exists())
+            self.assertTrue((fixture / "site.json").exists())
             self.assertTrue((fixture / "expected.json").exists())
             external_out = root / "review-results"
             from decor2hl7.specification.mapping.fixtures import _stage_cli
@@ -536,22 +408,21 @@ class CliTests(unittest.TestCase):
                     "--root", str(root), "test-cda-mapping", "--out", str(external_out)
                 ]), 0)
             calls = [call.args for call in cli.call_args_list]
-            self.assertEqual([call[0] for call in calls], ["specification", "site", "runtime", "specification"])
+            self.assertEqual([call[0] for call in calls], ["specification", "runtime", "specification"])
             self.assertEqual(calls[0][3], "compile-template")
-            self.assertEqual(calls[1][3], "compile-deployment")
-            self.assertEqual(calls[2][3], "transform")
-            self.assertEqual(calls[3][3], "validate-transformation")
-            isolated = calls[2][1]
+            self.assertEqual(calls[1][3], "construct")
+            self.assertEqual(calls[2][3], "validate-transformation")
+            isolated = calls[1][1]
             self.assertNotEqual(isolated, root)
             self.assertFalse(isolated.exists(), "temporary deployment/state must be deleted")
-            self.assertNotIn("--send", calls[2])
+            self.assertNotIn("--send", calls[1])
             self.assertTrue((external_out / "test-1.xml").exists())
             self.assertEqual(load_json(external_out / "results.json")["status"], "PASS")
             self.assertFalse((root / "out" / RELEASES[0]["key"] / TRANSACTIONS[0]["key"]).exists())
             self.assertEqual(list((root / "state").iterdir()), [])
 
             scenario = root / "authored-scenario"
-            (scenario / "input").mkdir(parents=True)
+            scenario.mkdir()
             write_json(scenario / "scenario.json", {
                 "version": 1,
                 "name": "two-authored-cases",
@@ -578,11 +449,14 @@ class CliTests(unittest.TestCase):
                     },
                 },
             })
-            (scenario / "input" / "cases.csv").write_text(
-                "case_id,case.note\nCASE-A,First authored note\n"
-                "CASE-B,Second authored note\n",
-                encoding="utf-8",
-            )
+            write_json(scenario / "records.json", {
+                "release": {key: RELEASES[0][key] for key in ("key", "date")},
+                "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
+                "records": [
+                    {"key": key, "values": {"case.note": text}, "instances": {}, "problems": []}
+                    for key, text in [("CASE-A", "First authored note"), ("CASE-B", "Second authored note")]
+                ],
+            })
             self.assertEqual(main([
                 "--root", str(root), "setup-test", "--force",
                 "--scenario", str(scenario),
@@ -611,16 +485,16 @@ class CliTests(unittest.TestCase):
             ]), 1)
             self.assertIn("CASE-B: expected model field case.note to be absent",
                           load_json(authored_out / "results.json")["configuration_errors"])
-            csv_path = fixture / "input/cases.csv"
-            valid_csv = csv_path.read_text(encoding="utf-8")
-            csv_path.write_text(valid_csv + "EXTRA,too,many,columns\n", encoding="utf-8")
+            record_path = fixture / "records.json"
+            valid_records = load_json(record_path)
+            write_json(record_path, {**valid_records, "records": ["invalid"]})
             with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
                 self.assertEqual(main([
                     "--root", str(root), "test-cda-mapping", "--out", str(root / "bad-input-results")
                 ]), 1)
-            self.assertEqual([call.args[0] for call in cli.call_args_list], ["specification", "site", "runtime"])
+            self.assertEqual([call.args[0] for call in cli.call_args_list], ["specification", "runtime"])
             self.assertEqual(load_json(root / "bad-input-results/results.json")["documents"], [])
-            csv_path.write_text(valid_csv, encoding="utf-8")
+            write_json(record_path, valid_records)
             # Compilation, not an alternative test-only renderer, rejects a bad lock.
             lock_path = transaction_mapping_dir(root) / "mapping-lock.json"
             write_json(lock_path, {**load_json(lock_path), "model_sha256": "wrong"})
@@ -694,7 +568,7 @@ class CliTests(unittest.TestCase):
             output = StringIO()
             with redirect_stdout(output), patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
-            ):
+            ), patch("decor2hl7.specification.retrieval.fetch.verify_manifest", return_value=[]):
                 result = main(["--root", str(root), "check-cda-mapping"])
 
             self.assertEqual(result, 0)
@@ -716,11 +590,10 @@ class CliTests(unittest.TestCase):
                              {"Header.confidentialityCode": "values"})
             config = site_root / "config"
             for name in ("csv-mapping", "codes-mapping"):
-                write_json(config / f"{name}.proposed.json", {"fields": {}})
-                (config / f"{name}.md").write_text("# guide", encoding="utf-8")
+                write_json(config / f"{name}.json", {"fields": {}})
             options = ["--root", str(site_root)]
-            self.assertEqual(main([*options, "init-site-config", "--site-config", str(config)]), 0)
             site_path = config / "site.json"
+            write_json(site_path, {"cda": {"values": {"Header.confidentialityCode": None}, "fallback_if_active": {}}})
             site = load_json(site_path)
             self.assertIsNone(site["cda"]["values"]["Header.confidentialityCode"])
             output = StringIO()
@@ -744,7 +617,7 @@ class CliTests(unittest.TestCase):
 
 
     def test_authored_scenario_identity_is_pinned_to_the_selected_spec(self) -> None:
-        from decor2hl7.specification.mapping.fixtures import setup_fixture
+        from decor2hl7.integration_fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -773,13 +646,13 @@ class CliTests(unittest.TestCase):
             }}
             mapping = {"fields": {"case.note": None}}
             fixture = root / "fixture"
-            setup_fixture(
+            setup_input_fixture(
                 fixture, RELEASES[0], TRANSACTIONS[0], model,
                 {"targets": {}}, mapping,
             )
             original_input = (fixture / "input/cases.csv").read_text()
             with self.assertRaisesRegex(ValueError, "scenario identity mismatch"):
-                setup_fixture(
+                setup_input_fixture(
                     fixture, RELEASES[0], TRANSACTIONS[0], model,
                     {"targets": {}}, mapping,
                     scenario_dir=scenario, force=True,
@@ -789,7 +662,7 @@ class CliTests(unittest.TestCase):
             )
 
     def test_authored_scenario_copies_explicit_repeat_sources(self) -> None:
-        from decor2hl7.specification.mapping.fixtures import setup_fixture
+        from decor2hl7.integration_fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -836,7 +709,7 @@ class CliTests(unittest.TestCase):
                 },
             }
             fixture = root / "fixture"
-            expected = setup_fixture(
+            expected = setup_input_fixture(
                 fixture, RELEASES[0], TRANSACTIONS[0], model,
                 {"targets": {}},
                 {"fields": {"case.note": None, "events.value": None}},
@@ -857,13 +730,13 @@ class CliTests(unittest.TestCase):
             }])
 
     def test_force_refuses_to_delete_unmarked_input_directories(self) -> None:
-        from decor2hl7.specification.mapping.fixtures import setup_fixture
+        from decor2hl7.integration_fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "not-a-fixture"
             (fixture / "input").mkdir(parents=True)
             with self.assertRaisesRegex(ValueError, "without a decor2hl7 fixture"):
-                setup_fixture(
+                setup_input_fixture(
                     fixture, RELEASES[0], TRANSACTIONS[0],
                     {"groups": {}, "fields": {}}, {"targets": {}},
                     {"fields": {}}, force=True,
@@ -871,7 +744,7 @@ class CliTests(unittest.TestCase):
             self.assertTrue((fixture / "input").is_dir())
 
     def test_synthetic_repeat_fixture_exercises_small_code_domain(self) -> None:
-        from decor2hl7.specification.mapping.fixtures import setup_fixture
+        from decor2hl7.integration_fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "fixture"
@@ -894,7 +767,7 @@ class CliTests(unittest.TestCase):
                     },
                 },
             }
-            expected = setup_fixture(
+            expected = setup_input_fixture(
                 fixture, RELEASES[0], TRANSACTIONS[0], model,
                 {"targets": {}},
                 {"fields": {path: None for path in model["fields"]}},

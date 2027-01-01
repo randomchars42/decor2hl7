@@ -134,3 +134,12 @@ formal dataset and CDA verification, assertions, XSD and Schematron remain
 Stage 1's responsibility. The canonical files must replace the operational
 formats when their respective consumers are switched, without adding a
 backwards-compatibility reader.
+
+## Validation ownership
+
+- Stage 1 checks manifest integrity, source parity, reviewed mapping rules and formal dataset/CDA evidence. Its mapping-only fixture uses authored normalized records with the same runtime construction code.
+- Stage 2 checks explicitly authored site mappings, aliases, requirements and SQL files against the published constraints, with no source data or connection. The operational constraints include required identifier roots until the canonical handoff replaces them.
+- Stage 3 checks connectivity and input normalization separately. `check-input` does not load the construction template; `construct` takes normalized records directly and writes XML/evidence without operational state.
+- Cross-stage integration exercises CSV and SQLite extraction/normalization and the normal runtime pipeline. The authored reference records are independent of construction and anchor the comparison.
+
+The operational files still use the existing prepared products until their planned cutover; Phase 2 removes the combined validator rather than adding a compatibility layer.
