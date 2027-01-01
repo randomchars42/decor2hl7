@@ -10,7 +10,7 @@ from typing import Any, Mapping, Sequence, cast
 from xml.sax.saxutils import escape, quoteattr
 
 from ..bindings import (
-    physical_target_name,
+    physical_target_name, validate_logical_targets,
     required_construction_gap_targets,
     required_construction_gaps,
     required_unmapped_null_flavor,
@@ -2430,6 +2430,7 @@ def render_accepted_cda_mappings_markdown(
     *, output_language: str = "en",
 ) -> str:
     """Render the accepted mappings in the former concise-guide presentation."""
+    validate_logical_targets(cda, mapping)
     view = _mapping_view(model, cda, mapping)
     rows_by_section = view["rows"]
     areas: list[tuple[str, list[Mapping[str, Any]]]] = [

@@ -162,8 +162,9 @@ A target becomes scalar-writable only when it has one unfixed, non-prohibited
 physical location and a compiled value representation. Structural and ambiguous
 targets remain evidence rather than writable destinations.
 
-At this stage `cda.json:datapoints` is empty; mapping analysis adds the logical
-source-facing interface later.
+The CDA model is entirely physical and never receives mapping-derived logical
+datapoints. The persisted source index admits only template/element association
+lookups; exact revision and path identities remain on targets.
 
 Current CDA rules:
 [`topics/cda-compilation-and-validation.md`](topics/cda-compilation-and-validation.md).
@@ -186,7 +187,8 @@ semantic bridge.
 
 ## 8. Generate mapping evidence and proposal
 
-`specification/mapping/analysis.py` combines `model.json`, annotated physical `cda.json`, and
+`specification/mapping/analysis.py` orchestrates `evidence.py`,
+`candidates.py`, `context_candidates.py`, and `admissibility.py` over `model.json`, annotated physical `cda.json`, and
 the bounded mapping-evidence XML graph.
 
 Groups are placed before fields so structural context and provisional
@@ -205,9 +207,11 @@ CDA ancestor. `repeat_by_discriminator` creates distinct logical occurrences
 over one repeated physical CDA value target only when a required coded
 discriminator proves how each source branch is labelled.
 
-The resulting logical datapoints are written back to `cda.json`. Most logical
-and physical target names are equal; discriminated repetitions may expose
-separate logical names over one repeated physical target.
+Logical labels and physical destinations are recorded in the mapping rules; the
+proposal records their exact target identities. Most labels equal the physical
+target name; discriminated repetitions may use distinct labels over a single
+physical target. The build writes the annotated CDA model once, separately from
+proposal generation.
 
 Current mapping rules:
 [`topics/mapping-and-construction.md`](topics/mapping-and-construction.md).

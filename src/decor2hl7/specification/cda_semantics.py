@@ -129,7 +129,7 @@ def direct_compatibility(
         return False, [f"CDA target {target.get('path') or '?'} is not a direct {model_type} payload"]
     if not unit_match(field, target):
         return False, [f"unit {field.get('unit')} is incompatible with CDA unit {target.get('unit')}"]
-    repeat_chain = list(field.get("repeat_chain") or ([] if not field.get("repeat") else [field.get("repeat")]))
+    repeat_chain = list(field.get("repeat_chain", []))
     target_repeats = list(target.get("repeat_ancestors") or ([] if not target.get("repeatable") else ["*"]))
     if repeat_chain and len(repeat_chain) != len(target_repeats):
         return False, [
@@ -270,7 +270,7 @@ def transformed_compatibility(
             )
     else:
         reasons.append(f"unknown transform type {kind!r}")
-    repeat_chain = list(field.get("repeat_chain") or ([] if not field.get("repeat") else [field.get("repeat")]))
+    repeat_chain = list(field.get("repeat_chain", []))
     target_repeats = list(target.get("repeat_ancestors") or ([] if not target.get("repeatable") else ["*"]))
     if repeat_chain and len(repeat_chain) != len(target_repeats):
         reasons.append(

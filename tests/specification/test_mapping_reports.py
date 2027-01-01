@@ -7,6 +7,7 @@ from typing import Any, Mapping
 
 from decor2hl7.lib.site_values import construction_configuration_errors
 from decor2hl7.specification import validation as validate
+from decor2hl7.specification.mapping import admissibility as mapping_admissibility
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.compile.artifacts import write_build_diagnostics
@@ -34,14 +35,11 @@ class MappingReportTests(unittest.TestCase):
         compiled = {
             "document": [],
             "document_template": {},
-            "datapoints": {
-                "Finding_right.value": {"cda_target": "Finding.value"},
-            },
             "targets": {
                 "Finding.value": {"locations": ["0"], "writable": True},
             },
         }
-        mapping = {"fields": {"finding": {
+        mapping = {"target_identities": {"Finding_right.value": {"cda_target": "Finding.value"}}, "fields": {"finding": {
             "target": "Finding_right.value",
             "cda_target": "Other.value",
         }}}
@@ -378,7 +376,7 @@ class MappingReportTests(unittest.TestCase):
         )
 
     def test_gap_classifier_labels_each_reopening_gate(self) -> None:
-        classify = mapping_compiler._gap_classification
+        classify = mapping_admissibility._gap_classification
         context = {
             "target": "Section.entry",
             "node": {

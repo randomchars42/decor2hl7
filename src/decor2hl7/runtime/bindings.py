@@ -7,7 +7,8 @@ from typing import Any, Mapping
 from ..lib.records import field_value
 from ..lib.values import identifier_root_for_target
 from ..lib.value_representation import ValueRepresentationKind
-from ..lib.transforms import OMIT, REVIEWED_CODED_MAP_MARKER, apply_transform
+from ..lib.transforms import OMIT, REVIEWED_CODED_MAP_MARKER
+from .transforms import apply_transform
 from .plans import BindingPlan
 
 

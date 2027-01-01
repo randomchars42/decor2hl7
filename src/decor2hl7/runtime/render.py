@@ -1,38 +1,19 @@
 """Render normalized records using prepared CDA construction plans."""
 
 from __future__ import annotations
-
 import hashlib
-import re
 import xml.etree.ElementTree as ET
 from ..lib.occurrences import value_at as _nested_at
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
-from .bindings import (
-    assignment_evidence,
-    assigned_value_at,
-    authorizes_coded_original_text,
-    execute_bindings,
-    fallback_if_active_value,
-    is_fallback_if_active,
-)
+from .bindings import assignment_evidence, assigned_value_at, execute_bindings, fallback_if_active_value, is_fallback_if_active
 from .plans import BindingPlan, NarrativePlan, PreparedNode, TreePlan
-from ..lib.terminology import (
-    resolve_required_unmapped_null_flavor,
-    NULL_FLAVOR_CODE_SYSTEM,
-    NULL_FLAVORS,
-    NULL_FLAVORS_WITH_ORIGINAL_TEXT,
-    ORIGINAL_TEXT_NULL_FLAVOR_PREFERENCE,
-    complete_required_binding_code,
-    null_flavor as coded_null_flavor,
-    required_binding_value_error,
-)
-from ..lib.values import units_equivalent
 from ..lib.value_representation import ValueRepresentationKind
 from .narrative import execute_narratives, complete_linked_narratives, narrative_language
-from ..lib.tree import Location, element_location, local_name, has_required_content
+from ..lib.tree import Location, element_location, local_name
 from ..lib.xmlnames import HL7, XSI
+from .representations import write_value
+from .completion import complete_value_companions, complete_required_value
 
 
 ET.register_namespace("", HL7)
@@ -67,13 +48,6 @@ def _register_compiled_namespaces(pairs: tuple[tuple[str, str], ...]) -> None:
         registered_uris.add(uri)
 
 
-def _cda_timestamp(value: str) -> str:
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-        return value.replace("-", "")
-    value = value.replace("-", "").replace(":", "").replace("T", "")
-    return value.replace("Z", "+0000")
-
-
 def _format_site(value: Any, variables: Mapping[str, Any]) -> Any:
     if isinstance(value, str):
         try:
@@ -85,6 +59,16 @@ def _format_site(value: Any, variables: Mapping[str, Any]) -> Any:
     if isinstance(value, list):
         return [_format_site(item, variables) for item in value]
     return value
+
+
+def _required(node: Mapping[str, Any]) -> bool:
+    return str(node.get("conformance") or "").upper() != "NP" and (
+        bool(node.get("mandatory")) or node["occurs"][0] >= 1
+    )
+
+
+def _fixed_attribute(node: Mapping[str, Any], attr: Mapping[str, Any]) -> Any:
+    return attr.get("value", node.get("fixed_attributes", {}).get(attr.get("qname", attr["name"])))
 
 
 def _assigned_at(value: Any, occurrence: tuple[int, ...]) -> bool:
@@ -111,7 +95,7 @@ def _has_direct_fallback_assignment(
     """Return whether this leaf has an activation-scoped completion value."""
     # Attribute completion is consumed only after this element is selected;
     # it must never make an optional element active by itself.
-    names = [str(name) for name in node.get("targets", [])]
+    names = [str(name) for name in node.get("writes", node.get("slots", []))]
     return any(
         name in assignments
         and is_fallback_if_active(assignments[name])
@@ -133,374 +117,6 @@ def _has_physical_value_below(
     Physical locations let that role activate only its owning branch.
     """
     return any(here[:len(location)] == location for here in physical_values)
-
-
-def _set_xsi_type(element: ET.Element, representation: Mapping[str, Any]) -> None:
-    xsi_type = representation.get("xsi_type")
-    if xsi_type:
-        element.set(f"{{{XSI}}}type", str(xsi_type))
-
-
-def _constraint_scalar(value: Any) -> Any:
-    if isinstance(value, Mapping):
-        return value.get("value")
-    return value
-
-
-def _fraction_digits(value: Any) -> int | None:
-    try:
-        decimal = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        return None
-    exponent = decimal.as_tuple().exponent
-    return max(0, -exponent) if isinstance(exponent, int) else None
-
-
-def _property_hard_match(rule: Mapping[str, Any], value: Any) -> bool:
-    scalar = _constraint_scalar(value)
-    if rule.get("value") is not None and str(scalar) != str(rule["value"]):
-        return False
-    for key in ("unit", "currency"):
-        if rule.get(key) is not None and (
-            not isinstance(value, Mapping)
-            or str(value.get(key) or "") != str(rule[key])
-        ):
-            return False
-    length = len(str(scalar)) if scalar is not None else 0
-    if rule.get("min_length") is not None and length < int(rule["min_length"]):
-        return False
-    if rule.get("max_length") is not None and length > int(rule["max_length"]):
-        return False
-    return True
-
-
-def _property_advisory_match(rule: Mapping[str, Any], value: Any) -> bool:
-    scalar = _constraint_scalar(value)
-    try:
-        number = Decimal(str(scalar))
-    except (InvalidOperation, ValueError):
-        return False
-    if rule.get("min_include") is not None and number < Decimal(
-        str(rule["min_include"])
-    ):
-        return False
-    if rule.get("max_include") is not None and number > Decimal(
-        str(rule["max_include"])
-    ):
-        return False
-    raw_digits = str(rule.get("fraction_digits") or "")
-    if raw_digits:
-        digits = _fraction_digits(scalar)
-        if digits is None:
-            return False
-        wanted = int(re.sub(r"\D", "", raw_digits))
-        if raw_digits.endswith("!") and digits != wanted:
-            return False
-        if raw_digits.endswith(".") and digits > wanted:
-            return False
-        if not raw_digits.endswith(("!", ".")) and digits < wanted:
-            return False
-    return True
-
-
-def _formal_property_companions(
-    target: Mapping[str, Any], node: Mapping[str, Any],
-) -> dict[str, str]:
-    """Return unambiguous output attributes fixed by ART-DECOR properties."""
-    raw_properties = node.get("properties")
-    if raw_properties is None:
-        raw_properties = target.get("properties") or []
-    properties = [
-        rule for rule in raw_properties if isinstance(rule, Mapping)
-    ]
-    companions: dict[str, str] = {}
-    for name in ("unit", "currency"):
-        values = {
-            str(rule[name]) for rule in properties
-            if rule.get(name) is not None
-        }
-        if len(values) == 1:
-            companions[name] = next(iter(values))
-    if node.get("unit") is not None:
-        companions.setdefault("unit", str(node["unit"]))
-    return companions
-
-
-def _with_formal_property_companions(
-    value: Any, target: Mapping[str, Any], node: Mapping[str, Any],
-) -> Any:
-    companions = _formal_property_companions(target, node)
-    if not companions or isinstance(value, Mapping) and value.get("nullFlavor"):
-        return value
-    if isinstance(value, Mapping):
-        completed = dict(value)
-        for name, companion in companions.items():
-            supplied = completed.get(name)
-            if supplied is None:
-                completed[name] = companion
-            elif name == "unit" and units_equivalent(supplied, companion):
-                # The mapping compatibility rule has already established the
-                # semantic equivalence.  Serialize the exact target spelling.
-                completed[name] = companion
-        return completed
-    return {"value": value, **companions}
-
-
-def _validate_compiled_value(
-    value: Any, target: Mapping[str, Any], node: Mapping[str, Any],
-    problems: list[str] | None,
-    terminology_constraints: Mapping[str, Any] | None = None,
-) -> None:
-    """Enforce executable ART-DECOR datatype and property constraints."""
-    binding_error = required_binding_value_error(
-        value, target, terminology_constraints,
-    )
-    if binding_error:
-        identity = str(target.get("path") or node.get("name") or "CDA value")
-        raise ValueError(f"CDA target {identity}: {binding_error}")
-    if coded_null_flavor(value):
-        return
-    datatype = str(node.get("datatype") or target.get("datatype") or "").upper()
-    scalar = _constraint_scalar(value)
-    if datatype == "INT.POS":
-        try:
-            valid = Decimal(str(scalar)) > 0
-        except InvalidOperation:
-            valid = False
-        if not valid:
-            raise ValueError("INT.POS value must be greater than zero")
-    elif datatype in {"TS.DATE.MIN", "TS.DATETIME.MIN"}:
-        rendered = _cda_timestamp(str(scalar))
-        minimum = 8 if datatype == "TS.DATE.MIN" else 14
-        if not re.match(rf"^[0-9]{{{minimum}}}", rendered):
-            raise ValueError(
-                f"{datatype} value must have at least {minimum} timestamp digits"
-            )
-    elif datatype == "CS.LANG":
-        code = value.get("code") if isinstance(value, Mapping) else scalar
-        if code and not re.fullmatch(
-            r"(?:[a-z]{2,3}(?:-[a-z]{2})?|[ix](?:-[a-z\d]{2,8})+)",
-            str(code), re.I,
-        ):
-            raise ValueError(f"CS.LANG code {code!r} is not an RFC 3066 tag")
-
-    raw_properties = node.get("properties")
-    if raw_properties is None:
-        raw_properties = target.get("properties") or []
-    properties = [
-        rule for rule in raw_properties
-        if isinstance(rule, Mapping)
-    ]
-    hard = [
-        rule for rule in properties
-        if any(rule.get(key) is not None for key in (
-            "unit", "currency", "value", "min_length", "max_length",
-        ))
-    ]
-    if hard and not any(_property_hard_match(rule, value) for rule in hard):
-        identity = str(target.get("path") or node.get("name") or "CDA value")
-        raise ValueError(
-            f"CDA target {identity} value {value!r} violates ART-DECOR "
-            f"property constraints {hard!r}"
-        )
-    advisory = [
-        rule for rule in properties
-        if any(rule.get(key) is not None for key in (
-            "min_include", "max_include", "fraction_digits",
-        ))
-    ]
-    if advisory and not any(
-        _property_advisory_match(rule, value) for rule in advisory
-    ) and problems is not None:
-        problems.append(
-            "CDA value is outside the ART-DECOR recommended range or fraction digits"
-        )
-
-
-def _write_section_narrative(
-    element: ET.Element, value: Mapping[str, Any], target: Mapping[str, Any]
-) -> None:
-    """Write the portable section-narrative intermediate representation."""
-    paragraphs = [
-        item for item in value.get("paragraphs", [])
-        if isinstance(item, Mapping) and item.get("text") not in (None, "")
-    ]
-    facts = [
-        item for item in value.get("facts", [])
-        if isinstance(item, Mapping) and item.get("value") not in (None, "")
-    ]
-    repeated = [
-        item for item in value.get("repeated_facts", [])
-        if isinstance(item, Mapping) and item.get("value") not in (None, "")
-    ]
-    links = [
-        item for item in value.get("entry_links", [])
-        if isinstance(item, Mapping) and item.get("id")
-        and item.get("text") not in (None, "")
-    ]
-    structured = str(target.get("datatype") or "").upper() == "SD.TEXT"
-    if not structured:
-        parts = [str(item["text"]) for item in paragraphs]
-        parts.extend(f"{item.get('label')}: {item['value']}" for item in facts)
-        parts.extend(
-            f"{'.'.join(str(int(index) + 1) for index in item.get('occurrence', []))} "
-            f"{item.get('label')}: {item['value']}"
-            for item in repeated
-        )
-        parts.extend(str(item["text"]) for item in links)
-        element.text = "; ".join(part for part in parts if part) or None
-        return
-
-    for item in paragraphs:
-        paragraph = ET.SubElement(element, f"{{{HL7}}}paragraph")
-        paragraph.text = str(item["text"])
-
-    consumed_links: set[int] = set()
-
-    def value_cell(
-        row: ET.Element, item: Mapping[str, Any], occurrence: tuple[int, ...]
-    ) -> None:
-        cell = ET.SubElement(row, f"{{{HL7}}}td")
-        link_index = next((
-            index for index, link in enumerate(links)
-            if index not in consumed_links
-            and tuple(link.get("occurrence", [])) == occurrence
-        ), None)
-        if link_index is None:
-            cell.text = str(item["value"])
-            return
-        consumed_links.add(link_index)
-        content = ET.SubElement(cell, f"{{{HL7}}}content")
-        content.set("ID", str(links[link_index]["id"]))
-        content.text = str(item["value"])
-
-    if facts:
-        table = ET.SubElement(element, f"{{{HL7}}}table")
-        head = ET.SubElement(table, f"{{{HL7}}}thead")
-        row = ET.SubElement(head, f"{{{HL7}}}tr")
-        for heading in ("Merkmal", "Wert"):
-            cell = ET.SubElement(row, f"{{{HL7}}}th")
-            cell.text = heading
-        body = ET.SubElement(table, f"{{{HL7}}}tbody")
-        for item in facts:
-            row = ET.SubElement(body, f"{{{HL7}}}tr")
-            label = ET.SubElement(row, f"{{{HL7}}}td")
-            label.text = str(item.get("label") or "Merkmal")
-            value_cell(row, item, ())
-
-    repeated_groups: dict[tuple[str, ...], list[Mapping[str, Any]]] = {}
-    for item in repeated:
-        repeated_groups.setdefault(
-            tuple(str(part) for part in item.get("repeat_chain", [])), []
-        ).append(item)
-    for repeated_rows in repeated_groups.values():
-        table = ET.SubElement(element, f"{{{HL7}}}table")
-        head = ET.SubElement(table, f"{{{HL7}}}thead")
-        row = ET.SubElement(head, f"{{{HL7}}}tr")
-        for heading in ("Vorkommen", "Merkmal", "Wert"):
-            cell = ET.SubElement(row, f"{{{HL7}}}th")
-            cell.text = heading
-        body = ET.SubElement(table, f"{{{HL7}}}tbody")
-        ordered_rows = sorted(
-            enumerate(repeated_rows),
-            key=lambda pair: (tuple(pair[1].get("occurrence", [])), pair[0]),
-        )
-        for _index, item in ordered_rows:
-            occurrence = tuple(int(index) for index in item.get("occurrence", []))
-            row = ET.SubElement(body, f"{{{HL7}}}tr")
-            ordinal = ET.SubElement(row, f"{{{HL7}}}td")
-            ordinal.text = ".".join(str(index + 1) for index in occurrence) or "1"
-            label = ET.SubElement(row, f"{{{HL7}}}td")
-            label.text = str(item.get("label") or "Merkmal")
-            value_cell(row, item, occurrence)
-
-    remaining = [
-        item for index, item in enumerate(links) if index not in consumed_links
-    ]
-    if remaining:
-        listing = ET.SubElement(element, f"{{{HL7}}}list")
-        for item in remaining:
-            list_item = ET.SubElement(listing, f"{{{HL7}}}item")
-            content = ET.SubElement(list_item, f"{{{HL7}}}content")
-            content.set("ID", str(item["id"]))
-            content.text = str(item["text"])
-
-
-def _write_value(
-    element: ET.Element,
-    value: Any,
-    target: Mapping[str, Any],
-    node: Mapping[str, Any],
-    problems: list[str] | None = None,
-    terminology_constraints: Mapping[str, Any] | None = None,
-) -> None:
-    representation = target.get("value_representation")
-    if not isinstance(representation, Mapping) or not representation.get("kind"):
-        raise ValueError(
-            f"CDA value target {target.get('path') or node.get('name')} has no compiled value representation"
-        )
-    value = complete_required_binding_code(
-        value, target, terminology_constraints,
-    )
-    value = _with_formal_property_companions(value, target, node)
-    _validate_compiled_value(
-        value, target, node, problems, terminology_constraints
-    )
-    _set_xsi_type(element, representation)
-    if (
-        isinstance(value, Mapping)
-        and str(value.get("codeSystem") or value.get("code_system") or "")
-        == NULL_FLAVOR_CODE_SYSTEM
-        and str(value.get("code") or "") in NULL_FLAVORS
-        and target.get("permits_null_flavor")
-    ):
-        value = {"nullFlavor": str(value["code"])}
-    if isinstance(value, Mapping) and value.get("__section_narrative__"):
-        _write_section_narrative(element, value, target)
-        return
-    if isinstance(value, Mapping) and value.get("nullFlavor"):
-        element.set("nullFlavor", str(value["nullFlavor"]))
-        return
-    if target.get("narrative_link"):
-        # The mapped scalar is rendered once in the containing section's
-        # structured narrative. This entry text carries only the compiled
-        # fragment reference emitted by its required child.
-        return
-    kind = ValueRepresentationKind(str(representation["kind"]))
-    if kind == ValueRepresentationKind.ELEMENT_TEXT:
-        element.text = str(value)
-        return
-    if kind in {
-        ValueRepresentationKind.ATTRIBUTE,
-        ValueRepresentationKind.TIMESTAMP,
-        ValueRepresentationKind.BOOLEAN,
-    }:
-        attribute = str(representation.get("attribute") or "value")
-        rendered = (
-            _cda_timestamp(str(value))
-            if kind == ValueRepresentationKind.TIMESTAMP else
-            "true" if kind == ValueRepresentationKind.BOOLEAN and bool(value) else
-            "false" if kind == ValueRepresentationKind.BOOLEAN else str(value)
-        )
-        element.set(attribute, rendered)
-        return
-    attributes = [str(item) for item in representation.get("attributes", [])]
-    scalar_attribute = str(
-        representation.get("scalar_attribute") or representation.get("attribute") or ""
-    )
-    if isinstance(value, Mapping):
-        for key in attributes:
-            item = value.get(key)
-            if item is not None:
-                element.set(key, str(item))
-    elif scalar_attribute:
-        element.set(scalar_attribute, str(value))
-    else:
-        raise ValueError(
-            f"compiled representation {kind.value!r} cannot write a scalar value"
-        )
-    for key, item in _formal_property_companions(target, node).items():
-        element.set(key, item)
 
 
 def _generated_identifier(
@@ -564,51 +180,6 @@ def _activate_fallback_elements(
                 active.add(location)
 
 
-def _coded_original_text(
-    value: Any, *, required: bool,
-) -> Any:
-    """Preserve occurrence shape while extracting a coded value's wording."""
-    if isinstance(value, list):
-        return [
-            _coded_original_text(
-                item, required=required,
-            )
-            for item in value
-        ]
-    if not isinstance(value, Mapping):
-        return None
-    flavor = coded_null_flavor(value)
-    # Only null flavors whose datatype meaning carries an alternate value may
-    # gain originalText. Other flavors describe why no concept is known.
-    if (
-        flavor
-        and flavor not in NULL_FLAVORS_WITH_ORIGINAL_TEXT
-        and not authorizes_coded_original_text(value)
-    ):
-        return None
-    for key in ("raw", "canonical", "displayName", "display"):
-        if value.get(key) not in (None, ""):
-            wording = value[key]
-            if not required and not flavor and value.get("code") not in (None, ""):
-                # The coded value retains its formal meaning. Optional text
-                # requires an explicit mapping; source input stays replayable.
-                return None
-            return wording
-    return None
-
-
-def _complete_value_companions(tree: TreePlan, assignments: dict[str, Any]) -> None:
-    """Complete prepared datatype companion relationships for this record."""
-    for names, companions in tree.companions:
-        parent_value = next((assignments[name] for name in names if name in assignments), None)
-        if parent_value is None:
-            continue
-        for name, required in companions:
-            value = _coded_original_text(parent_value, required=required)
-            if value is not None:
-                assignments.setdefault(name, value)
-
-
 def _nested_count(value: Any, occurrence: tuple[int, ...]) -> int:
     current = _nested_at(value, occurrence)
     if isinstance(current, list):
@@ -620,11 +191,11 @@ def _repeat_count(
     node: Mapping[str, Any], location: Location, occurrence: tuple[int, ...],
     assignments: Mapping[str, Any], tree: TreePlan,
 ) -> int:
-    maximum = node.get("max")
+    maximum = node["occurs"][1]
     repeats_here = maximum is None or (isinstance(maximum, int) and maximum > 1)
     if not repeats_here:
         return 1
-    count = int(node.get("min") or 0)
+    count = int(node["occurs"][0])
     for name, depth in tree.repeat_sources.get(location, ()):
         if name not in assignments:
             continue
@@ -641,28 +212,17 @@ def _repeat_count(
 
 
 def _value_for_node(node: Mapping[str, Any], assignments: Mapping[str, Any]) -> tuple[Any, str | None]:
-    for name in node.get("targets", []):
+    for name in node.get("writes", node.get("slots", [])):
         if name in assignments:
             return assignments[name], str(name)
     return None, None
 
 
 def _value_for_attribute(attr: Mapping[str, Any], assignments: Mapping[str, Any]) -> tuple[Any, str | None]:
-    for name in attr.get("targets", []):
+    for name in attr.get("writes", attr.get("slots", [])):
         if name in assignments:
             return assignments[name], str(name)
     return None, None
-
-
-def _permits_null_flavor(node: Mapping[str, Any]) -> bool:
-    """Return whether the compiled representation exposes legal nullFlavor."""
-    if node.get("mandatory") or str(node.get("conformance") or "").upper() == "M":
-        return False
-    return any(
-        str(attr.get("name") or "").split(":", 1)[-1] == "nullFlavor"
-        and attr.get("optional") is not False
-        for attr in node.get("attributes", [])
-    )
 
 
 def _render_transparent(
@@ -681,7 +241,7 @@ def _render_transparent(
 ) -> list[ET.Element]:
     if str(node.get("conformance") or "").upper() == "NP":
         return []
-    required = has_required_content(node) or bool(node.get("transparent_inline"))
+    required = _required(node) or bool(node.get("transparent_inline"))
     active = location in active_locations and (
         _subtree_has_assignment(tree.nodes[location].subtree_targets, assignments, occurrence)
         or _has_physical_value_below(location, physical_values)
@@ -692,9 +252,10 @@ def _render_transparent(
         raise ValueError(
             "ART-DECOR template-context attributes have no XML owner"
         )
-    for attribute, qname in zip(node.get("attributes", []), tree.nodes[location].attribute_qnames):
+    for attribute in node.get("attributes", []):
+        qname = attribute.get("qname", attribute["name"])
         name = str(attribute.get("name") or "")
-        value = attribute.get("value")
+        value = _fixed_attribute(node, attribute)
         if not name:
             continue
         if value is None and attribute.get("optional") is False:
@@ -709,7 +270,7 @@ def _render_transparent(
                     f"{current!r} != {value!r}"
                 )
             parent.set(qname, str(value))
-    if assertion_contexts is not None and tree.nodes[location].assertion_context:
+    if assertion_contexts is not None and node.get("assertion_context"):
         if parent is None:
             raise ValueError(
                 "ART-DECOR template-context validation rule has no XML owner"
@@ -725,7 +286,7 @@ def _render_transparent(
                 f"{xsi_type!r} on {parent.tag}"
             )
         parent.set(key, str(xsi_type))
-    maximum = node.get("max")
+    maximum = node["occurs"][1]
     repeats_here = maximum is None or (isinstance(maximum, int) and maximum > 1)
     occurrences = [occurrence]
     if repeats_here:
@@ -759,9 +320,10 @@ def _render_choice(
     physical_values: Mapping[tuple[int, ...], tuple[Any, Mapping[str, Any]]],
 ) -> list[ET.Element]:
     """Render only the selected alternatives of one ART-DECOR choice."""
-    children = list(node.get("children", []))
+    children = dict(tree.nodes[location].ordered_children)
+    indices = sorted(children)
     selected: list[int] = []
-    for index in range(len(children)):
+    for index in indices:
         child_location = location + (index,)
         if (
             _subtree_has_assignment(tree.nodes[child_location].subtree_targets, assignments, occurrence)
@@ -772,13 +334,12 @@ def _render_choice(
             )
         ):
             selected.append(index)
-    minimum = int(node.get("min") or 0)
-    maximum = node.get("max")
+    minimum = node["occurs"][0]
+    maximum = node["occurs"][1]
     if isinstance(maximum, int) and len(selected) > maximum:
         alternatives = [
             str(
-                children[index].get("origin", {}).get("path")
-                or children[index].get("path")
+                children[index].get("diagnostic")
                 or children[index].get("name")
                 or f"alternative {index + 1}"
             )
@@ -790,7 +351,7 @@ def _render_choice(
             f"selected {alternatives!r}"
         )
     if len(selected) < minimum:
-        for index in range(len(children)):
+        for index in indices:
             if index not in selected:
                 selected.append(index)
             if len(selected) >= minimum:
@@ -808,9 +369,9 @@ def _render_choice(
         # The branch's maximum and repeated-value handling remain unchanged.
         # Only min changes; the prepared metadata at its physical location
         # remains valid and the shared compiled node is not mutated.
-        if not has_required_content(child):
+        if not _required(child):
             child = dict(child)
-            child["min"] = 1
+            child["occurs"] = [1, child["occurs"][1]]
         result.extend(_render_node(
             child, parent, assignments, target_defaults,
             active_locations, tree, location + (index,), null_flavor,
@@ -851,7 +412,7 @@ def _render_node(
 
     if str(node.get("conformance") or "").upper() == "NP":
         return []
-    required = has_required_content(node)
+    required = _required(node)
     active = location in active_locations and (
         _subtree_has_assignment(tree.nodes[location].subtree_targets, assignments, occurrence)
         or _has_physical_value_below(location, physical_values)
@@ -866,7 +427,7 @@ def _render_node(
     if not required and not active:
         return []
 
-    maximum = node.get("max")
+    maximum = node["occurs"][1]
     repeats_here = maximum is None or (isinstance(maximum, int) and maximum > 1)
     if repeats_here:
         count = _repeat_count(node, location, occurrence, assignments, tree)
@@ -892,19 +453,20 @@ def _render_attributes(
     assignments: Mapping[str, Any], target_defaults: Mapping[str, Any],
     occurrence: tuple[int, ...], node_identity: str,
 ) -> None:
-    for qname, fixed_value_text in prepared.fixed_attributes:
+    for qname, fixed_value_text in node.get("fixed_attributes", {}).items():
         element.set(qname, fixed_value_text)
-    for attr, qname in zip(node.get("attributes", []), prepared.attribute_qnames):
+    for attr in node.get("attributes", []):
+        qname = attr.get("qname", attr["name"])
         name = str(attr.get("name") or "")
         if not name:
             continue
-        fixed_value = attr.get("value")
+        fixed_value = _fixed_attribute(node, attr)
         value = None if attr.get("conditional_fixed") else fixed_value
         assigned, target_name = _value_for_attribute(attr, assignments)
         if target_name is not None:
             value = assigned_value_at(assigned, occurrence)
         if value is None:
-            for target in attr.get("targets", []):
+            for target in attr.get("writes", attr.get("slots", [])):
                 if str(target) in target_defaults:
                     value = target_defaults[str(target)]
                     target_name = str(target)
@@ -944,79 +506,6 @@ def _render_attributes(
             element.set(qname, str(value))
 
 
-def _complete_required_value(
-    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, tree: TreePlan, *,
-    required: bool, assigned: Any, default: Any, child_count: int,
-    null_flavor: str, node_identity: str, problems: list[str],
-) -> None:
-    completion_target = prepared.representation_target
-    if (
-        required
-        and assigned is None
-        and default is None
-        and prepared.fixed_code is None
-        and child_count
-        and completion_target is not None
-        and completion_target.get("permits_null_flavor")
-    ):
-        legal = {
-            str(value)
-            for value in completion_target.get("null_flavor_exceptions", [])
-            if str(value) in NULL_FLAVORS
-        }
-        # OTH and UNC are the nullFlavors whose datatype rules can retain
-        # originalText-like payload. Prefer OTH because it denotes locally
-        # described content; never invent a payload-bearing fallback unless
-        # the bound profile explicitly admits it.
-        compatible = next(
-            (
-                value for value in ORIGINAL_TEXT_NULL_FLAVOR_PREFERENCE
-                if value in legal
-            ),
-            None,
-        )
-        if compatible is not None:
-            _write_value(
-                element,
-                {"nullFlavor": compatible},
-                completion_target,
-                node,
-                problems,
-                tree.domains,
-            )
-
-    if (
-        required and assigned is None and default is None
-        and not child_count and not element.attrib and not element.text
-    ):
-        if node.get("mandatory") or str(node.get("conformance") or "").upper() == "M":
-            raise ValueError(
-                f"mandatory CDA element {node_identity} has no fixed, mapped, "
-                "or default value and cannot use nullFlavor"
-            )
-        if node.get("children") and not _permits_null_flavor(node):
-            raise ValueError(
-                f"required complex CDA element {node_identity} has no fixed, "
-                "mapped, or child value; configure a required leaf instead"
-            )
-        # Scalar CDA values have always used the configured required-value
-        # nullFlavor fallback.  A complex structural value is stricter: its
-        # compiled datatype/model expansion must expose @nullFlavor before the
-        # renderer may use it in place of required child content.
-        target = completion_target
-        if target is not None:
-            selected_flavor = resolve_required_unmapped_null_flavor(
-                target, null_flavor,
-            )
-            _write_value(
-                element, {"nullFlavor": selected_flavor}, target, node,
-                problems,
-                tree.domains,
-            )
-        else:
-            element.set("nullFlavor", null_flavor)
-
-
 def _render_node_once(
     node: Mapping[str, Any], parent: ET.Element | None, assignments: Mapping[str, Any],
     target_defaults: Mapping[str, Any],
@@ -1026,17 +515,18 @@ def _render_node_once(
     occurrence: tuple[int, ...],
     physical_values: Mapping[tuple[int, ...], tuple[Any, Mapping[str, Any]]],
 ) -> list[ET.Element]:
-    required = has_required_content(node)
+    required = _required(node)
     prepared = tree.nodes[location]
-    node_identity = prepared.identity
+    node_identity = node.get("diagnostic", node["name"])
+    qname = node.get("qname", node["name"])
     element = (
-        ET.Element(prepared.qname) if parent is None
-        else ET.SubElement(parent, prepared.qname)
+        ET.Element(qname) if parent is None
+        else ET.SubElement(parent, qname)
     )
     if node.get("xsi_type"):
         element.set(f"{{{XSI}}}type", str(node["xsi_type"]))
 
-    if assertion_contexts is not None and tree.nodes[location].assertion_context:
+    if assertion_contexts is not None and node.get("assertion_context"):
         assertion_contexts.append((element, location))
 
     _render_attributes(
@@ -1068,33 +558,34 @@ def _render_node_once(
     default = next(
         (
             target_defaults[str(name)]
-            for name in node.get("targets", [])
+            for name in node.get("writes", node.get("slots", []))
             if str(name) in target_defaults
         ),
         None,
     )
     if assigned is not None:
         target = physical_target or tree.targets.get(str(target_name), {})
-        _write_value(
+        write_value(
             element, assigned, target, node, problems,
             tree.domains,
         )
-    elif prepared.fixed_code is not None:
-        _write_value(
-            element, prepared.fixed_code, prepared.representation_target or {}, node,
+    elif node.get("fixed_code") is not None:
+        write_value(
+            element, node.get("fixed_code"), prepared.representation_target or {}, node,
             problems, tree.domains,
         )
     elif default is not None:
         default_name = next(
-            (str(name) for name in node.get("targets", []) if str(name) in target_defaults),
+            (str(name) for name in node.get("writes", node.get("slots", [])) if str(name) in target_defaults),
             "",
         )
-        _write_value(
+        write_value(
             element, default, tree.targets.get(default_name, {}),
             node, problems,
             tree.domains,
         )
-    for attr, qname in zip(node.get("attributes", []), prepared.attribute_qnames):
+    for attr in node.get("attributes", []):
+        qname = attr.get("qname", attr["name"])
         name = str(attr.get("name") or "")
         if (
             name and attr.get("optional") is False
@@ -1115,7 +606,7 @@ def _render_node_once(
             )
         )
 
-    _complete_required_value(
+    complete_required_value(
         element, node, prepared, tree, required=required, assigned=assigned, default=default,
         child_count=child_count, null_flavor=null_flavor,
         node_identity=node_identity, problems=problems,
@@ -1131,8 +622,6 @@ def _inject_document_replacement(
     document_version: int,
 ) -> None:
     """Render CDA RPLC lineage through the compiled, owner-admitted slot."""
-    if len(tree.document) != 1:
-        raise ValueError("compiled CDA model has no unique document root")
     following_names = tree.replacement_following_names
     if following_names is None:
         raise ValueError(
@@ -1258,7 +747,7 @@ def emit(
         for location, role, target in tree.physical_roles
         if system_values.get(role) is not None
     }
-    _complete_value_companions(tree, assignments)
+    complete_value_companions(tree, assignments)
     titles, narratives = execute_narratives(record, narrative, assignments, explicit_assignment_names, narrative_language(site))
     assignments.update(titles)
     assignments.update(narratives)
@@ -1274,13 +763,12 @@ def emit(
     null_flavor = plan.required_null_flavor
     roots: list[ET.Element] = []
     assertion_contexts: list[tuple[ET.Element, Location]] | None = [] if validation_evidence is not None else None
-    for index, node in enumerate(document):
-        roots.extend(
-            _render_node(
-                node, None, assignments, target_defaults, active_locations, tree, (index,),
-                null_flavor, problems, assertion_contexts, (), physical_values,
-            )
+    roots.extend(
+        _render_node(
+            document, None, assignments, target_defaults, active_locations, tree, (0,),
+            null_flavor, problems, assertion_contexts, (), physical_values,
         )
+    )
     if len(roots) != 1:
         raise ValueError(f"compiled CDA model rendered {len(roots)} root elements, expected one")
     if previous_document is not None:

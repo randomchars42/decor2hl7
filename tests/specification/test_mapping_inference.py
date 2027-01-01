@@ -11,6 +11,10 @@ from typing import Any, Mapping, Sequence, Iterable, Mapping
 from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
 from decor2hl7.specification.bindings import validate_structures
+from decor2hl7.specification.mapping import admissibility as mapping_admissibility
+from decor2hl7.specification.mapping import candidates as mapping_candidates
+from decor2hl7.specification.mapping import context_candidates as mapping_context_candidates
+from decor2hl7.specification.mapping import evidence as mapping_evidence
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.mapping.structural import (
     boolean_example_discriminator_rules,
@@ -74,7 +78,7 @@ def mapping_proposal(
     cda_model: Mapping[str, Any],
     xml_paths: Iterable[Path],
 ) -> tuple[dict[str, Any], str]:
-    proposal, _, report, _ = mapping_compiler.cda_mapping_audit(
+    proposal, _, report = mapping_compiler.cda_mapping_audit(
         model, cda_model, xml_paths
     )
     return proposal, report
@@ -112,14 +116,14 @@ class MappingInferenceTests(unittest.TestCase):
                 "Example document description",
             )
             proposal, report = mapping_proposal(model, target, [project])
-            _, _, _, details = mapping_compiler.cda_mapping_audit(
+            _, _, details = mapping_compiler.cda_mapping_audit(
                 model, target, [project]
             )
             self.assertEqual(proposal["fields"]["foo"], "ExampleDocument.value")
             self.assertIn("TA", report)
             self.assertIn("Reason", report)
             self.assertIn("Candidates", report)
-            self.assertNotIn("Evidence chain", report)
+            self.assertIn("Evidence chain", report)
             self.assertIn("Evidence chain", details)
             self.assertIn("Dataset concept: `c`", details)
             output = Path(tmp) / "model"
@@ -268,7 +272,7 @@ class MappingInferenceTests(unittest.TestCase):
                 },
             },
         }
-        candidates = mapping_compiler._context_description_candidates(
+        candidates = mapping_context_candidates._context_description_candidates(
             {"name": "Definitorischer Link", "description": "Link zur Definition", "type": "text"},
             context, {"targets": targets}, {"structures": {}},
         )
@@ -316,11 +320,11 @@ class MappingInferenceTests(unittest.TestCase):
                 },
             },
         }
-        point = mapping_compiler._choice_branch_candidates(
+        point = mapping_context_candidates._choice_branch_candidates(
             {"type": "datetime", "repeat_chain": []}, context,
             {"targets": targets}, {"structures": {}},
         )
-        duration = mapping_compiler._choice_branch_candidates(
+        duration = mapping_context_candidates._choice_branch_candidates(
             {"type": "duration", "repeat_chain": []}, context,
             {"targets": targets}, {"structures": {}},
         )
@@ -353,7 +357,7 @@ class MappingInferenceTests(unittest.TestCase):
                 ),
             },
         }
-        candidates = mapping_compiler._context_descendant_candidates(
+        candidates = mapping_context_candidates._context_descendant_candidates(
             {
                 "name": "Offset", "short_name": "offset", "concept": "offset",
                 "type": "quantity", "repeat_chain": [],
@@ -377,10 +381,10 @@ class MappingInferenceTests(unittest.TestCase):
                 </dataset></decor>""",
                 encoding="utf-8",
             )
-            labels, neighbours = mapping_compiler._formal_origin_label_index(
+            labels, neighbours = mapping_evidence._formal_origin_label_index(
                 [source]
             )
-        evidence = mapping_compiler._formal_origin_labels(
+        evidence = mapping_evidence._formal_origin_labels(
             "current", labels, neighbours
         )
         self.assertIn(("original", 1, "Formal label"), evidence)
@@ -626,17 +630,9 @@ class MappingInferenceTests(unittest.TestCase):
         self.assertEqual(assignments["Pupil.value"], ["3", "2"])
         self.assertEqual([value["code"] for value in assignments["Pupil.side"]], ["R", "L"])
         self.assertFalse(problems)
-        datapoints = mapping_compiler.cda_datapoints(cda_model, mapping_cfg)
-        self.assertEqual(
-            set(datapoints), {"Pupil_right.value", "Pupil_left.value"}
-        )
-        self.assertEqual(
-            {value["cda_target"] for value in datapoints.values()},
-            {"Pupil.value"},
-        )
-        self.assertEqual(
-            datapoints["Pupil_right.value"]["occurrence"]["branch"], "right"
-        )
+        identities = mapping_compiler.mapping_target_identities(cda_model, mapping_cfg)
+        self.assertEqual(identities["Pupil_right.value"]["cda_target"], "Pupil.value")
+        self.assertEqual(identities["Pupil_left.value"]["cda_target"], "Pupil.value")
         report_cda = {
             **cda_model,
             "document_template": {
@@ -644,7 +640,6 @@ class MappingInferenceTests(unittest.TestCase):
                 "name": "Document", "display_name": "Test document",
             },
             "document": [],
-            "datapoints": datapoints,
         }
         report = render_accepted_cda_mappings_markdown(
             model, report_cda, mapping_cfg,
@@ -757,7 +752,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "repeat_ancestors": ["0"],
             },
         }}
-        certainty = mapping_compiler._certainty_mapping(
+        certainty = mapping_admissibility._certainty_mapping(
             "diagnoses.certainty", certainty_field, certainty_cda,
             {"certainty-vs": [
                 {"code": code, "codeSystem": "example-certainty", "displayName": code}
@@ -772,19 +767,6 @@ class MappingInferenceTests(unittest.TestCase):
         self.assertEqual(
             metadata["target_defaults"]["Diagnosis.low"]["nullFlavor"], "UNK"
         )
-        certainty_datapoints = mapping_compiler.cda_datapoints(
-            certainty_cda,
-            {
-                "fields": {"diagnoses.certainty": selection["mapping"]},
-                "target_defaults": metadata["target_defaults"],
-            },
-        )
-        self.assertEqual(
-            certainty_datapoints["Diagnosis.low"]["default"]["nullFlavor"],
-            "UNK",
-        )
-        self.assertEqual(certainty_datapoints["Diagnosis.low"]["dataset_fields"], [])
-
         coalesced = coalesce_rule(
             ["encounter.admission", "encounter.documentation"], "Encounter.low",
             {"fields": {
@@ -808,9 +790,9 @@ class MappingInferenceTests(unittest.TestCase):
             }],
         }
         field = {"type": "datetime", "repeat_chain": []}
-        strengthen = mapping_compiler._schematron_constraint_candidates
+        strengthen = mapping_candidates._schematron_constraint_candidates
         self.assertEqual(strengthen(field, [], {"targets": {}}, None), [])
-        original = mapping_compiler._candidate(
+        original = mapping_candidates._candidate(
             "Observation.effectiveTime", target, ["NAME"], "WEAK", 60,
             kind="NAME", actionable=False,
         )
@@ -842,7 +824,7 @@ class MappingInferenceTests(unittest.TestCase):
             "value_sets": ["1.2.3"],
             "formal_terminology": {"status": "unresolved"},
         }
-        unresolved = mapping_compiler._candidate(
+        unresolved = mapping_candidates._candidate(
             "Act.code", coded_target, ["VS(1.2.3)"], "WEAK", 55,
             kind="VS", actionable=False,
             warnings=["source ValueSet membership is unresolved"],
@@ -887,7 +869,7 @@ class MappingInferenceTests(unittest.TestCase):
             "VERSION", "BACKWD", "DRIV",
         ):
             with self.subTest(relationship=relationship):
-                candidates = mapping_compiler._ta_candidates(
+                candidates = mapping_candidates._ta_candidates(
                     field,
                     {"current": {(f"relationship:{relationship}", "legacy")}},
                     associations,
@@ -906,12 +888,12 @@ class MappingInferenceTests(unittest.TestCase):
                     "not formal concept inheritance" in warning
                     for warning in candidate["warnings"]
                 ))
-                strengthened = mapping_compiler._schematron_constraint_candidates(
+                strengthened = mapping_candidates._schematron_constraint_candidates(
                     field, candidates, cda_model, None,
                 )
                 self.assertEqual(len(strengthened), 1)
                 self.assertFalse(strengthened[0]["actionable"])
-                transformed = mapping_compiler._semantic_transform_candidates(
+                transformed = mapping_candidates._semantic_transform_candidates(
                     {
                         **field,
                         "type": "code",
@@ -932,7 +914,7 @@ class MappingInferenceTests(unittest.TestCase):
                 )
                 self.assertEqual(transformed, [])
 
-        contained = mapping_compiler._ta_candidates(
+        contained = mapping_candidates._ta_candidates(
             {**field, "name": "Admission time"},
             {"current": {("contains", "legacy")}},
             associations,
@@ -968,7 +950,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "value_representation": {"kind": "boolean"}, "logical_types": ["boolean"],
             },
         }}
-        proposal, audit, _, _ = mapping_compiler.cda_mapping_audit(
+        proposal, audit, _ = mapping_compiler.cda_mapping_audit(
             model, cda_model, []
         )
         self.assertEqual(proposal["fields"]["measures.isolation"], [{
@@ -1011,7 +993,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "logical_types": ["boolean"],
             },
         }}
-        proposal, audit, _, _ = mapping_compiler.cda_mapping_audit(
+        proposal, audit, _ = mapping_compiler.cda_mapping_audit(
             model, cda_model, []
         )
         self.assertEqual(
@@ -1095,7 +1077,7 @@ class MappingInferenceTests(unittest.TestCase):
                     }],
                 }],
             }]}
-        proposal, audit, _, _ = mapping_compiler.cda_mapping_audit(
+        proposal, audit, _ = mapping_compiler.cda_mapping_audit(
             model, cda_model, []
         )
         self.assertEqual(proposal["fields"]["triage.direct_contact"], {
@@ -1164,7 +1146,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "locations": ["0.2.0.4.0.3"],
             },
         }}
-        candidates = mapping_compiler._repeat_scope_candidates(
+        candidates = mapping_context_candidates._repeat_scope_candidates(
             field, {"node": section, "chain": ["CTX[vitals]"]}, cda_model,
             {"structures": {"for-each-vitals": {
                 "type": "for_each", "source_group": "vitals",
@@ -1295,7 +1277,7 @@ class MappingInferenceTests(unittest.TestCase):
             "fixed": {}, "codes": [],
         }
         self.assertEqual(
-            mapping_compiler._direct(
+            mapping_candidates._direct(
                 model["fields"]["therapy.medication.code"],
                 candidate_target,
                 cda=cda_model,
@@ -1335,7 +1317,7 @@ class MappingInferenceTests(unittest.TestCase):
             "renderable": True, "writable": False, "has_children": True,
             "datatype_derived": True,
         }
-        selected = mapping_compiler._principal_target(
+        selected = mapping_candidates._principal_target(
             "medication", {}, {"medication": [
                 ("Medication.value", writable),
                 ("Medication.participant", generated),
@@ -1678,7 +1660,7 @@ class MappingInferenceTests(unittest.TestCase):
                     },
                 },
             }
-            proposal, audit, _, _ = mapping_compiler.cda_mapping_audit(
+            proposal, audit, _ = mapping_compiler.cda_mapping_audit(
                 model, cda_model, [evidence]
             )
 
@@ -1731,7 +1713,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "kind": "staticAssociation", "code_systems": [],
             },
         ]
-        rows = mapping_compiler._ta_candidates(
+        rows = mapping_candidates._ta_candidates(
             field, {}, associations, {}, {
                 "source_index": {"other|ID:text": ["Other.text"]},
                 "targets": {"Other.text": target},
@@ -2024,7 +2006,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "primary": {"target": "Allergy.section", "node": context["node"]},
                 "alternatives": [], "context": None,
             }}
-            proposal = mapping_compiler._mapping_admissibility(
+            proposal = mapping_admissibility._mapping_admissibility(
                 model, cda_model, [source],
                 {path: item["selected"] for path, item in details.items()},
                 details, groups, value_set_members([source]),

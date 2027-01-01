@@ -7,7 +7,7 @@ def csv_site(site: Mapping[str, Any], fields: Mapping[str, Any], record_key: str
 
 
 def data_from_paths(fields: Mapping[str, Any]) -> dict[str, Any]:
-    from decor2hl7.lib.records import set_field
+    from decor2hl7.runtime.input import set_field
     data: dict[str, Any] = {}
     for path, value in fields.items():
         set_field(data, path, value)

@@ -103,7 +103,7 @@ def _setup_test_options(parser: argparse.ArgumentParser, translator: Translator)
     help_text = translator.text
     parser.add_argument("--test-dir", help=help_text("cli.test_dir_help"))
     parser.add_argument(
-        "--scenario",
+        "--scenario", required=True,
         help=help_text("cli.scenario_help"),
     )
     parser.add_argument("--force", action="store_true", help=help_text("cli.force_help"))

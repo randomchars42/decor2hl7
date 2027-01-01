@@ -33,6 +33,26 @@ TRANSACTIONS = [{
 }]
 
 
+def authored_scenario(directory: Path, records: list[dict[str, Any]], *, name: str = "authored",
+                      site: dict[str, Any] | None = None) -> None:
+    transaction = {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")}
+    write_json(directory / "scenario.json", {
+        "version": 1, "name": name, "release": RELEASES[0]["key"],
+        "transaction": transaction, "expected": {"cases": [record["key"] for record in records]},
+    })
+    write_json(directory / "records.json", {
+        "release": {key: RELEASES[0][key] for key in ("key", "date")},
+        "transaction": transaction, "records": records,
+    })
+    write_json(directory / "site.json", site if site is not None else {
+        "timezone": "Europe/Berlin",
+        "organization": {"name": "Fictional test", "oid": "1.2.3"},
+        "identifiers": {"document_root": "1.2.3.1", "patient_root": "1.2.3.2",
+                        "encounter_root": "1.2.3.3", "roots": {}},
+        "null_flavor": {"missing_required": "NI"}, "values": {},
+    })
+
+
 class CliTests(unittest.TestCase):
     def test_fetch_fail_on_degraded_is_an_explicit_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +110,7 @@ class CliTests(unittest.TestCase):
                     return_value=model,
                 ),
                 patch(
-                    "decor2hl7.specification.compile.cda.write_cda_model", return_value=cda_model
+                    "decor2hl7.specification.compile.cda.compile_cda", return_value=cda_model
                 ),
                 patch(
                     "decor2hl7.specification.mapping.analysis.write_cda_mapping",
@@ -280,7 +300,7 @@ class CliTests(unittest.TestCase):
             model.mkdir(parents=True)
             write_json(model / "model.json", {"fields": {"a": {"type": "text"}}})
             write_json(model / "cda.json", {"document": [], "targets": {}})
-            write_json(model / "mapping-audit.json", {"fields": {}})
+            write_json(model / "mapping-audit.json", {"fields": {path: {} for path in load_json(model / "model.json")["fields"]}, "groups": {}})
             (model / "cda-mapping.proposed.json").write_text('{"fields":{"a":"Doc.value"}}')
             (model / "cda-mapping.proposed.md").write_text(
                 "# CDA guide", encoding="utf-8"
@@ -298,7 +318,7 @@ class CliTests(unittest.TestCase):
             mapping_dir = transaction_mapping_dir(root)
             self.assertTrue((mapping_dir / "mapping-lock.json").exists())
             self.assertIn("Dataset-to-CDA mapping decisions", (mapping_dir / "cda-mapping.md").read_text())
-            self.assertEqual((mapping_dir / "cda-mapping-details.md").read_text(), "# CDA details")
+            self.assertIn("# Accepted mappings", (mapping_dir / "cda-mapping-details.md").read_text())
             self.assertIn("Dataset-to-CDA coverage trees", (mapping_dir / "cda-mapping-trees.md").read_text())
             self.assertTrue((mapping_dir / "cda-mapping-trees-extended.md").is_file())
             self.assertFalse((mapping_dir / "codes-mapping.md").exists())
@@ -319,7 +339,7 @@ class CliTests(unittest.TestCase):
                 "document": [], "targets": {}, "validation_rules": [],
                 "unresolved_templates": [],
             })
-            write_json(model_dir / "mapping-audit.json", {"fields": {}})
+            write_json(model_dir / "mapping-audit.json", {"fields": {path: {} for path in load_json(model_dir / "model.json")["fields"]}, "groups": {}})
             proposal = {"version": 7, "fields": {"a": None}}
             write_json(model_dir / "cda-mapping.proposed.json", proposal)
             for guide in (
@@ -389,9 +409,7 @@ class CliTests(unittest.TestCase):
             write_json(model_dir / "model.json", model)
             write_json(model_dir / "cda.json", cda)
             write_json(model_dir / "cda-mapping.proposed.json", mapping)
-            (model_dir / "cda-mapping.proposed.md").write_text(
-                "# CDA guide", encoding="utf-8"
-            )
+            write_json(model_dir / "mapping-audit.json", {"fields": {path: {} for path in load_json(model_dir / "model.json")["fields"]}, "groups": {}})
             (model_dir / "cda-mapping-details.md").write_text("# CDA details", encoding="utf-8")
             (model_dir / "cda-mapping-trees.md").write_text("# CDA trees", encoding="utf-8")
             (model_dir / "cda-mapping-trees-extended.md").write_text(
@@ -400,9 +418,11 @@ class CliTests(unittest.TestCase):
             self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
             with patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
-            ), patch("decor2hl7.specification.retrieval.fetch.verify_manifest", return_value=[]):
+            ), patch("decor2hl7.specification.retrieval.cache.verify_manifest", return_value=[]):
                 self.assertEqual(main(["--root", str(root), "check-cda-mapping"]), 0)
-            self.assertEqual(main(["--root", str(root), "setup-test"]), 0)
+            one = root / "authored-one"
+            authored_scenario(one, [{"key": "TEST-1", "data": {"case": {"note": "Note"}}, "problems": []}])
+            self.assertEqual(main(["--root", str(root), "setup-test", "--scenario", str(one)]), 0)
             fixture = transaction_test_dir(root)
             self.assertTrue((fixture / "records.json").exists())
             self.assertFalse((fixture / "input").exists())
@@ -439,13 +459,6 @@ class CliTests(unittest.TestCase):
                     "id": TRANSACTIONS[0]["id"],
                     "effective_date": TRANSACTIONS[0]["effective_date"],
                 },
-                "input": {
-                    "join_column": "case_id",
-                    "case_source": "cases",
-                    "sources": {
-                        "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                    },
-                },
                 "expected": {
                     "cases": ["CASE-A", "CASE-B"],
                     "documents": 2,
@@ -464,6 +477,7 @@ class CliTests(unittest.TestCase):
                     for key, text in [("CASE-A", "First authored note"), ("CASE-B", "Second authored note")]
                 ],
             })
+            write_json(scenario / "site.json", load_json(one / "site.json"))
             self.assertEqual(main([
                 "--root", str(root), "setup-test", "--force",
                 "--scenario", str(scenario),
@@ -563,7 +577,7 @@ class CliTests(unittest.TestCase):
             }
             write_json(model_dir / "model.json", model)
             write_json(model_dir / "cda.json", cda)
-            write_json(model_dir / "mapping-audit.json", {"fields": {}})
+            write_json(model_dir / "mapping-audit.json", {"fields": {path: {} for path in load_json(model_dir / "model.json")["fields"]}, "groups": {}})
             write_json(model_dir / "cda-mapping.proposed.json", mapping)
             for guide in (
                 "cda-mapping.proposed.md", "cda-mapping-details.md",
@@ -575,7 +589,7 @@ class CliTests(unittest.TestCase):
             output = StringIO()
             with redirect_stdout(output), patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
-            ), patch("decor2hl7.specification.retrieval.fetch.verify_manifest", return_value=[]):
+            ), patch("decor2hl7.specification.retrieval.cache.verify_manifest", return_value=[]):
                 result = main(["--root", str(root), "check-cda-mapping"])
 
             self.assertEqual(result, 0)
@@ -621,171 +635,60 @@ class CliTests(unittest.TestCase):
             self.assertFalse((site_root / "decor2hl7.json").exists())
 
 
-    def test_authored_scenario_identity_is_pinned_to_the_selected_spec(self) -> None:
+    def test_authored_scenario_copies_explicit_sources_and_preserves_existing_fixture(self) -> None:
         from decor2hl7.integration.fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            scenario = root / "scenario"
+            scenario, fixture = root / "scenario", root / "fixture"
             (scenario / "input").mkdir(parents=True)
-            write_json(scenario / "scenario.json", {
-                "version": 1,
-                "name": "wrong-release",
-                "release": "2025.0.0",
-                "transaction": {
-                    "key": TRANSACTIONS[0]["key"],
-                    "id": TRANSACTIONS[0]["id"],
-                    "effective_date": TRANSACTIONS[0]["effective_date"],
-                },
-                "input": {
-                    "case_source": "cases",
-                    "sources": {"cases": {"file": "cases.csv"}},
-                },
-                "expected": {"cases": ["CASE-A"]},
-            })
-            (scenario / "input" / "cases.csv").write_text(
-                "case_id,case.note\nCASE-A,Note\n", encoding="utf-8"
-            )
-            model = {"groups": {}, "fields": {
-                "case.note": {"type": "text", "repeat_chain": []},
+            (scenario / "input/cases.csv").write_text("case_id,note\nA,One\nB,Two\n")
+            (scenario / "input/events.csv").write_text("case_id,event_id,value\nA,1,Alpha\nA,2,Beta\nB,1,Gamma\n")
+            site = {"input": {
+                "adapter": "csv", "record_key": "case_id", "case_source": "cases",
+                "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"},
+                            "events": {"path": "events.csv", "cardinality": "1:n",
+                                       "occurrences": {"events": "event_id"}}},
+                "fields": {"case.note": {"source": "cases", "column": "note"},
+                           "events.value": {"source": "events", "column": "value"}},
             }}
-            mapping = {"fields": {"case.note": None}}
-            fixture = root / "fixture"
-            setup_input_fixture(
-                fixture, RELEASES[0], TRANSACTIONS[0], model,
-                {"targets": {}}, mapping,
-            )
-            original_input = (fixture / "input/cases.csv").read_text()
+            records = [
+                {"key": "A", "problems": [], "data": {"case": {"note": "One"}, "events": [
+                    {"key": "1", "data": {"value": "Alpha"}}, {"key": "2", "data": {"value": "Beta"}}]}},
+                {"key": "B", "problems": [], "data": {"case": {"note": "Two"}, "events": [
+                    {"key": "1", "data": {"value": "Gamma"}}]}},
+            ]
+            authored_scenario(scenario, records, site=site)
+            model = {"groups": {"events": {"repeating": True}}, "fields": {
+                "case.note": {"type": "text", "repeat_chain": []},
+                "events.value": {"type": "text", "repeat_chain": ["events"]},
+            }}
+            def prepare(force: bool = False) -> dict[str, Any]:
+                return setup_input_fixture(fixture, RELEASES[0], TRANSACTIONS[0], model,
+                                           scenario_dir=scenario, force=force)
+            expected = prepare()
+            self.assertEqual(load_json(fixture / "config/site.json"), site)
+            self.assertEqual(expected["cases"], ["A", "B"])
+            original = (fixture / "input/events.csv").read_bytes()
+            (scenario / "input/events.csv").write_text("case_id,event_id,value\nA,1,Wrong\n")
+            with self.assertRaisesRegex(ValueError, "does not normalize"):
+                prepare(force=True)
+            self.assertEqual((fixture / "input/events.csv").read_bytes(), original)
+            manifest = load_json(scenario / "scenario.json")
+            manifest["release"] = "wrong"
+            write_json(scenario / "scenario.json", manifest)
             with self.assertRaisesRegex(ValueError, "scenario identity mismatch"):
-                setup_input_fixture(
-                    fixture, RELEASES[0], TRANSACTIONS[0], model,
-                    {"targets": {}}, mapping,
-                    scenario_dir=scenario, force=True,
-                )
-            self.assertEqual(
-                (fixture / "input/cases.csv").read_text(), original_input
-            )
-
-    def test_authored_scenario_copies_explicit_repeat_sources(self) -> None:
-        from decor2hl7.integration.fixtures import setup_input_fixture
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            scenario = root / "scenario"
-            (scenario / "input").mkdir(parents=True)
-            write_json(scenario / "scenario.json", {
-                "version": 1,
-                "name": "repeat-cases",
-                "release": RELEASES[0]["key"],
-                "transaction": {
-                    "key": TRANSACTIONS[0]["key"],
-                    "id": TRANSACTIONS[0]["id"],
-                    "effective_date": TRANSACTIONS[0]["effective_date"],
-                },
-                "input": {
-                    "case_source": "cases",
-                    "sources": {
-                        "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                        "events": {
-                            "file": "events.csv", "cardinality": "1:n",
-                            "occurrence_keys": {"events": "event_id"},
-                        },
-                    },
-                },
-                "expected": {
-                    "cases": ["CASE-A", "CASE-B"], "documents": 2,
-                },
-            })
-            (scenario / "input/cases.csv").write_text(
-                "case_id,case.note\nCASE-A,One\nCASE-B,Two\n", encoding="utf-8"
-            )
-            (scenario / "input/events.csv").write_text(
-                "case_id,event_id,events.value\nCASE-A,1,Alpha\n"
-                "CASE-A,2,Beta\nCASE-B,1,Gamma\n",
-                encoding="utf-8",
-            )
-            model = {
-                "groups": {"events": {"repeating": True}},
-                "fields": {
-                    "case.note": {"type": "text", "repeat_chain": []},
-                    "events.value": {
-                        "type": "text", "repeat_chain": ["events"],
-                    },
-                },
-            }
-            fixture = root / "fixture"
-            expected = setup_input_fixture(
-                fixture, RELEASES[0], TRANSACTIONS[0], model,
-                {"targets": {}},
-                {"fields": {"case.note": None, "events.value": None}},
-                scenario_dir=scenario,
-            )
-            site = load_json(fixture / "config/site.json")
-            self.assertEqual(site["input"]["fields"], {
-                "case.note": {"source": "cases", "column": "case.note"},
-                "events.value": {"source": "events", "column": "events.value"},
-            })
-            self.assertEqual(site["input"]["sources"]["events"], {
-                "path": "events.csv", "cardinality": "1:n",
-                "occurrences": {"events": "event_id"},
-            })
-            self.assertEqual(expected["repeat_sources"], [{
-                "source": "events", "repeat_chains": ["events"], "rows": 3,
-            }])
+                prepare(force=True)
+            self.assertEqual((fixture / "input/events.csv").read_bytes(), original)
 
     def test_force_refuses_to_delete_unmarked_input_directories(self) -> None:
-        from decor2hl7.integration.fixtures import setup_input_fixture
-
+        from decor2hl7.integration.fixtures import _replace_managed_fixture
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "not-a-fixture"
             (fixture / "input").mkdir(parents=True)
             with self.assertRaisesRegex(ValueError, "without a decor2hl7 fixture"):
-                setup_input_fixture(
-                    fixture, RELEASES[0], TRANSACTIONS[0],
-                    {"groups": {}, "fields": {}}, {"targets": {}},
-                    {"fields": {}}, force=True,
-                )
+                _replace_managed_fixture(fixture, [fixture / "input"], force=True)
             self.assertTrue((fixture / "input").is_dir())
-
-    def test_synthetic_repeat_fixture_exercises_small_code_domain(self) -> None:
-        from decor2hl7.integration.fixtures import setup_input_fixture
-
-        with tempfile.TemporaryDirectory() as tmp:
-            fixture = Path(tmp) / "fixture"
-            model: dict[str, Any] = {
-                "groups": {"diagnoses": {"repeating": True}},
-                "fields": {
-                    "diagnoses.certainty": {
-                        "type": "code", "repeat_chain": ["diagnoses"],
-                        "accepted_values": {
-                            key: {"code": key, "code_system": "1.2.3"}
-                            for key in ("V", "A", "Z", "G")
-                        },
-                    },
-                    "diagnoses.leading": {
-                        "type": "boolean", "repeat_chain": ["diagnoses"]
-                    },
-                    "diagnoses.sequence": {
-                        "type": "integer", "min_value": 1,
-                        "repeat_chain": ["diagnoses"],
-                    },
-                },
-            }
-            expected = setup_input_fixture(
-                fixture, RELEASES[0], TRANSACTIONS[0], model,
-                {"targets": {}},
-                {"fields": {path: None for path in model["fields"]}},
-            )
-            source = expected["repeat_sources"][0]["source"]
-            with (fixture / "input" / f"{source}.csv").open(newline="", encoding="utf-8") as handle:
-                rows = list(csv.DictReader(handle))
-            self.assertEqual(len(rows), 4)
-            self.assertEqual([row["diagnoses.certainty"] for row in rows], ["V", "A", "Z", "G"])
-            self.assertEqual(rows[0]["diagnoses.leading"], "true")
-            self.assertTrue(all(row["diagnoses.leading"] == "false" for row in rows[1:]))
-            self.assertEqual(
-                [row["diagnoses.sequence"] for row in rows], ["1", "2", "3", "4"]
-            )
 
     def test_stale_pending_output_is_pruned_when_source_changes_or_reverts(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -98,7 +98,6 @@ class CdaModel(TypedDict, total=False):
     document_template: JsonObject
     document: list[CdaNode]
     targets: dict[str, CdaTarget]
-    datapoints: dict[str, CdaTarget]
     validation_rules: list[JsonObject]
     unresolved_templates: list[JsonObject]
     stats: dict[str, int]
@@ -170,7 +169,7 @@ def _cda(value: object) -> TypeGuard[CdaModel]:
     return _json_object(value) and _shape(value, {
         'version': _integer, 'format': _string, 'document_template': _json_object,
         'document': _array(_node), 'targets': _dictionary(_target),
-        'datapoints': _dictionary(_target), 'validation_rules': _array(_json_object),
+        'validation_rules': _array(_json_object),
         'unresolved_templates': _array(_json_object), 'stats': _dictionary(_integer),
         'constraint_diagnostics': _array(_constraint_diagnostic),
         'unresolved_template_prototypes': _array(_template_prototype),

@@ -185,7 +185,7 @@ class OutputLanguageTests(unittest.TestCase):
             config.mkdir(parents=True)
             write_json(test_dir / "expected.json", {
                 "documents": 0,
-                "generated_fields": [],
+                "represented_fields": [],
                 "mapped_fields": [],
                 "cda_mapping_sha256": None,
             })

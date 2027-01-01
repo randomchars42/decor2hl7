@@ -31,9 +31,13 @@ class IntegrationSetupTests(unittest.TestCase):
         scenario = root / "authored"
         write_json(scenario / "scenario.json", {
             "version": 1, "name": "custom", "release": "example", "transaction": transaction,
-            "input": {"case_source": "cases", "sources": {"cases": {"file": "cases.csv", "cardinality": "1:1"}}},
             "expected": {"cases": ["A"], "documents": 1},
         })
+        write_json(scenario / "records.json", {"release": release, "transaction": transaction,
+                   "records": [{"key": "A", "data": {"note": "Authored note"}, "problems": []}]})
+        write_json(scenario / "site.json", {"input": {"adapter": "csv", "record_key": "case_id",
+                   "case_source": "cases", "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}},
+                   "fields": {"note": {"source": "cases", "column": "note"}}}})
         (scenario / "input").mkdir()
         (scenario / "input/cases.csv").write_text("case_id,note\nA,Authored note\n")
         return scenario

@@ -6,7 +6,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from decor2hl7.lib.input_values import normalize_value
+from decor2hl7.runtime.normalize import normalize_value
+from decor2hl7.specification.mapping import admissibility as mapping_admissibility
+from decor2hl7.specification.mapping import candidates as mapping_candidates
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.mapping.structural import value_set_members
@@ -18,7 +20,7 @@ from decor2hl7.specification.retrieval.references import (
 )
 from decor2hl7.specification.retrieval.api import artifact_representations
 from decor2hl7.lib.domain import accepted_values
-from decor2hl7.lib.transforms import apply_transform
+from decor2hl7.runtime.transforms import apply_transform
 
 
 RELEASE = {"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}
@@ -199,7 +201,7 @@ class DatasetCompilationTests(unittest.TestCase):
             model = compile_model(transaction)
             self.assertIn("vital", model["groups"])
             self.assertNotIn("vital", model["fields"])
-            self.assertEqual(model["fields"]["vital.temp"]["repeat"], "vital")
+            self.assertEqual(model["fields"]["vital.temp"]["repeat_chain"], ["vital"])
 
     def test_contains_uses_only_exact_terminal_original_locator(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -479,7 +481,7 @@ class DatasetCompilationTests(unittest.TestCase):
             "code": "2", "codeSystem": "source-system",
             "displayName": "Source blue", "valueSetEffectiveDate": "2026",
         }]
-        result = mapping_compiler._bound_enum_mapping(
+        result = mapping_admissibility._bound_enum_mapping(
             field, {"targets": {
                 "Scale.value": target,
                 "Scale.translation": source_target,
@@ -524,7 +526,7 @@ class DatasetCompilationTests(unittest.TestCase):
                 "strength": "required",
             }],
         }
-        result = mapping_compiler._bound_enum_mapping(
+        result = mapping_admissibility._bound_enum_mapping(
             field, {"targets": {"Referral.code": target}},
             {"target-vs": [{
                 "code": "1", "codeSystem": "target-system",
@@ -545,7 +547,7 @@ class DatasetCompilationTests(unittest.TestCase):
                 "kind": "coded", "logical_types": ["code", "ordinal"],
             },
         }
-        candidates = mapping_compiler._vocabulary_candidates(
+        candidates = mapping_candidates._vocabulary_candidates(
             field, {"shared-vs": [("Referral.code", target)]}, {}, {},
         )
         self.assertEqual(len(candidates), 1)
@@ -666,7 +668,7 @@ class DatasetCompilationTests(unittest.TestCase):
         cda_model = {"targets": {"Code.value": target}, "terminology_constraints": {
             "shared@2015": {"resolved": True, "members": [["OLD", "9"]]},
         }}
-        self.assertIsNone(mapping_compiler._bound_enum_mapping(field, cda_model, members))
+        self.assertIsNone(mapping_admissibility._bound_enum_mapping(field, cda_model, members))
         transform = {"type": "enum", "map": {"New A": new_members[0], "New B": new_members[1]}}
         from decor2hl7.specification import validation as validate
         for selection in ["Code.value", {"target": "Code.value", "transform": transform}]:
@@ -687,7 +689,7 @@ class DatasetCompilationTests(unittest.TestCase):
                    "context": None, "alternatives": []}
             for path, selection in selections.items()
         }
-        result = mapping_compiler._mapping_admissibility(
+        result = mapping_admissibility._mapping_admissibility(
             {"fields": fields, "groups": {}}, cda_model, [], selections,
             details, {}, members,
         )

@@ -34,7 +34,7 @@ The rules governing each boundary are documented by topic in
 not a second copy of those semantic rules.
 
 The canonical handoff contract for the stage rewrite is described in
-[handoff contracts](topics/handoff-contracts.md). The canonical compiler and runtime reader are operational; the local site and record shape will be simplified separately.
+[handoff contracts](topics/handoff-contracts.md). The compiler, independent site policy and runtime reader use the canonical artifacts directly.
 
 ## Package structure
 
@@ -48,7 +48,7 @@ src/decor2hl7/
 │   ├── workspace.py          selection changes and specification artifact paths
 │   ├── retrieval/            acquisition, cache and exact dependency closure
 │   ├── build.py              build orchestration and compiled-to-source parity
-│   ├── compile/              dataset, CDA, datatype policy and schema compilation
+│   ├── compile/              dataset structure/terminology, CDA source/structure/targets and schemas
 │   ├── conformance.py        extract pinned packages and generate validators
 │   ├── validation.py         model, mapping, record and compiled CDA validation
 │   ├── cda_validation.py     execute pinned XSD and compiled Schematron
@@ -59,7 +59,7 @@ src/decor2hl7/
 │   ├── contracts.py, bundle.py reviewed mapping and lock admission
 │   ├── cda_contracts.py, dataset_contract.py specification model contracts
 │   ├── handoff.py            canonical execution and input-definition compiler
-│   ├── mapping/              proposal, audit, portable mapping and fixture commands
+│   ├── mapping/              evidence, candidate generation, admission, audit, guides and authored tests
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
 │   ├── cli.py                decor2hl7-site
@@ -71,7 +71,9 @@ src/decor2hl7/
 │   ├── configuration.py      checked deployment and local connections
 │   ├── deployment.py, template.py load execution products and restore plans
 │   ├── bindings.py           execute prepared assignments
-│   ├── render.py, narrative.py execute XML construction and presentation
+│   ├── render.py, narrative.py traverse the canonical XML tree and build narratives
+│   ├── representations.py, completion.py write CDA datatypes and complete required values
+│   ├── transforms.py, value_format.py execute declarative value operations
 │   ├── preflight.py          execution product and configured source checks
 │   ├── source.py, source_config.py bounded ODBC/SQLite extraction and connections
 │   ├── input.py, csv.py, normalize.py CSV ingestion and mapped source normalization
@@ -82,9 +84,9 @@ src/decor2hl7/
 ├── lib/                     data-only shared primitives
 │   ├── json_types.py         shared JSON shape primitives
 │   ├── handoff.py, site_config.py input and site handoff admission
-│   ├── execution_template.py, template.py execution contract and in-memory types
+│   ├── execution_template.py canonical execution contract
 │   ├── records.py, occurrences.py normalized record and occurrence access
-│   ├── domain.py, input_values.py, transforms.py, value_format.py value operations
+│   ├── domain.py, transforms.py domain and declarative transform schema
 │   ├── tree.py               physical tree navigation
 │   ├── io.py, paths.py        artifact and file primitives
 │   └── values.py, terminology.py, xmlnames.py, site_values.py shared value primitives
@@ -92,8 +94,7 @@ src/decor2hl7/
 └── i18n.py, locales/         packaged English and German message catalogs
 ```
 
-Shared modules never import any workflow package. CDA-specific value primitives and the in-memory execution data types shared
-across stages also live in the library; the full CDA model belongs to Stage 1. Site validation does not load source CSV or the prepared runtime
+Shared modules never import any workflow package. CDA-specific value primitives shared across stages also live in the library; runtime execution plan types stay in runtime; the full CDA model belongs to Stage 1. Site validation does not load source CSV or the prepared runtime
 plan. Runtime owns normalization, construction, connections and delivery;
 construction-only diagnostics check declared construction values, not unrelated
 source or transport configuration. Full formal dataset and CDA verification
@@ -119,7 +120,7 @@ Artifact-producing commands own their output paths:
 | `init-cda-mapping` | reviewed mapping bundle and lock |
 | `compile-template` | portable execution constraints and prepared template |
 | `compile-deployment` | unchanged portable files plus site.json and SQL in a new directory |
-| `setup-test` | isolated generated or authored fixture |
+| `setup-test` | isolate authored normalized records and construction policy |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
 
 The detailed acquisition-to-mapping sequence is in
@@ -146,8 +147,9 @@ See [`topics/dataset-and-terminology.md`](topics/dataset-and-terminology.md).
 
 `specification/compile/cda.py` combines exact templates, reviewed overlays, the pinned
 CDA/RIM graph, datatype representations, assertions, and supporting Schematron
-evidence. `cda.json:targets` is the physical registry. Logical mapping
-datapoints are added only after occurrence-aware mapping analysis.
+evidence. `cda.json:targets` is the physical registry. Logical occurrence labels,
+explicit physical destinations and owner identities belong to the mapping, not
+the physical CDA model.
 
 Rendering consumes compiled paths, roles, order, representations, terminology,
 and occurrence metadata; it does not dispatch on clinical template names.
@@ -158,7 +160,7 @@ See
 ### Mapping boundary
 
 `specification/mapping/analysis.py` combines the target-neutral model, physical CDA model, and
-bounded evidence graph. Candidate discovery and admission produce the final
+bounded evidence graph. Owner XML evidence, direct/contextual candidate discovery and admission are separate modules. Admission produces the final
 decision state before `mapping/audit.py` serializes it and `mapping/review_report.py`
 renders it. The audit and reports use shared coverage/qualification labels;
 presentation never changes the proposal. It emits a rich audit and concise proposal. Reviewed
@@ -189,7 +191,7 @@ INPUT/
   -> SQLite commits delivery state and CDA lineage
 ```
 
-Mapping verification invokes the site compilation and runtime transformation
+Mapping verification invokes portable compilation and runtime construction
 CLIs in separate processes with a disposable deployment and operational root.
 The specification CLI validates the actual normalized records, assignments
 and assertion contexts in the runtime's explicit report. Independent XSD and
@@ -256,7 +258,7 @@ the renderer or its plan types. Only serialized-artifact contracts, data-only
 execution plan types, common navigation/value conversion and setup input
 checks where needed remain shared.
 Formal model, record and CDA validation belongs to the specification workflow.
-Mapping verification invokes the site and runtime CLIs rather than imports
+Mapping verification invokes the specification and runtime CLIs rather than imports
 of their implementation.
 The combined CLI and the integration-test assembler compose stages when a
 command needs more than one.

@@ -133,7 +133,6 @@ def _target_field_errors(
 ) -> tuple[list[str], TargetClaims]:
     errors: list[str] = []
     targets = cda.get("targets", {})
-    datapoints = cda.get("datapoints", {})
     structures_by_id = {
         str(rule.get("id") or ""): rule
         for rule in structure_rules(cda_mapping)
@@ -146,37 +145,6 @@ def _target_field_errors(
         for rule in mapping_rules(value):
             target_name = str(rule["target"])
             cda_target_name = str(rule.get("cda_target") or target_name)
-            if isinstance(datapoints, Mapping) and datapoints:
-                datapoint = datapoints.get(target_name)
-                if not isinstance(datapoint, Mapping):
-                    # The mapping guide also exposes reviewed physical targets
-                    # which are intentionally absent from generated logical
-                    # proposal datapoints. They remain subject to the complete
-                    # physical target, type, and conformance validation below.
-                    if target_name in targets:
-                        if cda_target_name != target_name:
-                            errors.append(
-                                f"cda-mapping: {path} physical target "
-                                f"{target_name} resolves to itself, not "
-                                f"{cda_target_name}"
-                            )
-                            continue
-                        cda_target_name = target_name
-                    else:
-                        errors.append(
-                            f"cda-mapping: {path} references unknown logical CDA "
-                            f"datapoint {target_name}"
-                        )
-                        continue
-                else:
-                    modeled_target = str(datapoint.get("cda_target") or "")
-                    if modeled_target and modeled_target != cda_target_name:
-                        errors.append(
-                            f"cda-mapping: {path} logical datapoint {target_name} resolves "
-                            f"to {modeled_target}, not {cda_target_name}"
-                        )
-                        continue
-                    cda_target_name = modeled_target or cda_target_name
             target = targets.get(cda_target_name)
             if target is None:
                 errors.append(
@@ -296,8 +264,7 @@ def _target_field_errors(
             if structure.get("type") == "repeat_by_discriminator":
                 compatibility_field = dict(field)
                 chain = list(
-                    field.get("repeat_chain")
-                    or ([] if not field.get("repeat") else [field.get("repeat")])
+                    field.get("repeat_chain", [])
                 )
                 compatibility_field["repeat_chain"] = chain + [
                     f"repeat_by_discriminator:{structure_name}"
@@ -376,6 +343,11 @@ def check_mapping(
     errors = _mapping_shape_errors(cda_mapping)
     if errors:
         return errors
+    from .bindings import validate_logical_targets
+    try:
+        validate_logical_targets(cda, cda_mapping)
+    except ValueError as error:
+        return [str(error)]
     errors.extend(_mapping_identity_errors(model, cda, cda_mapping))
     target_errors, claims = _target_field_errors(model, cda, cda_mapping)
     errors.extend(target_errors)

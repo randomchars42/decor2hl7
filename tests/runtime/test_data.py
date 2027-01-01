@@ -5,14 +5,15 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from decor2hl7.lib.records import ensure_occurrence
+from decor2hl7.runtime.input import ensure_occurrence
 from decor2hl7.runtime.normalize import normalize_input_value
 from decor2hl7.lib.site_config import check_aliases
 from tests.input_helpers import csv_site
 from decor2hl7.lib.records import field_value
-from decor2hl7.lib.input_values import normalize_value
+from decor2hl7.runtime.normalize import normalize_value
 from decor2hl7.runtime import input as data
-from decor2hl7.lib.transforms import OMIT, apply_transform
+from decor2hl7.lib.transforms import OMIT
+from decor2hl7.runtime.transforms import apply_transform
 
 
 class DataPipelineTests(unittest.TestCase):
@@ -113,15 +114,15 @@ class DataPipelineTests(unittest.TestCase):
                 "groups": {"diagnoses": {"repeating": True}},
                 "fields": {
                     "diagnoses.sequence": {
-                        "type": "integer", "repeat": "diagnoses",
+                        "type": "integer", "repeat_chain": ["diagnoses"],
                         "repeat_chain": ["diagnoses"],
                     },
                     "diagnoses.icd": {
-                        "type": "text", "repeat": "diagnoses",
+                        "type": "text", "repeat_chain": ["diagnoses"],
                         "repeat_chain": ["diagnoses"],
                     },
                     "diagnoses.text": {
-                        "type": "text", "repeat": "diagnoses",
+                        "type": "text", "repeat_chain": ["diagnoses"],
                         "repeat_chain": ["diagnoses"],
                     },
                 },
@@ -207,7 +208,7 @@ class DataPipelineTests(unittest.TestCase):
             raw = Path(tmp)
             (raw / "cases.csv").write_text("patient_id,value\nP1,a\n", encoding="utf-8")
             (raw / "detail.csv").write_text("patient_id,item\nP2,x\n", encoding="utf-8")
-            model = {"fields": {"x": {"type": "text"}, "d": {"type": "text", "repeat": "g"}}}
+            model = {"fields": {"x": {"type": "text"}, "d": {"type": "text", "repeat_chain": ["g"]}}}
             mapping: dict[str, Any] = {"join": {"column": "patient_id"}, "fields": {"x": {"source": "cases", "column": "value"}, "d": {"source": "detail", "column": "item"}}}
             site = {"input": {"case_source": "cases", "sources": {
                 "cases": {"path": "cases.csv", "cardinality": "1:1"},
@@ -308,8 +309,8 @@ class DataPipelineTests(unittest.TestCase):
             )
             model = {
                 "fields": {
-                    "med.drug": {"type": "text", "repeat": "med", "required": True},
-                    "med.route": {"type": "text", "repeat": "med", "required": False},
+                    "med.drug": {"type": "text", "repeat_chain": ["med"], "required": True},
+                    "med.route": {"type": "text", "repeat_chain": ["med"], "required": False},
                 }
             }
             csv_mapping: dict[str, Any] = {
@@ -349,8 +350,8 @@ class DataPipelineTests(unittest.TestCase):
                 encoding="utf-8",
             )
             model = {"fields": {
-                "med.drug": {"type": "text", "repeat": "med", "repeat_chain": ["med"]},
-                "med.dose.amount": {"type": "integer", "repeat": "med.dose", "repeat_chain": ["med", "med.dose"]},
+                "med.drug": {"type": "text", "repeat_chain": ["med"]},
+                "med.dose.amount": {"type": "integer", "repeat_chain": ["med", "med.dose"]},
             }}
             csv_map: dict[str, Any] = {"join": {"column": "patient_id"}, "fields": {
                 "med.drug": {"source": "details", "column": "drug"}, "med.dose.amount": {"source": "details", "column": "dose"},

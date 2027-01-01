@@ -83,7 +83,7 @@ def _id(location: Location) -> str:
 
 def compile_document(
     cda: Mapping[str, Any], names: set[str], narratives: dict[str, Any],
-    defaults: Mapping[str, Any],
+    defaults: Mapping[str, Any], *, anchors: set[str] | None = None,
 ) -> tuple[dict[str, Any], set[str]]:
     """Emit the reachable canonical XML particle tree directly from owner constraints."""
     document = cda.get("document", [])
@@ -263,6 +263,33 @@ def compile_document(
         actual = [name for name in locations[location].get("targets", []) if name in names]
         if actual != row.get("slots", []):
             row["writes"] = actual
+
+    # Remove inactive placeholders after placing retained slots. Physical IDs
+    # are source identities, not compact child positions. Choice alternatives
+    # and explicitly declared repeat anchors must remain addressable.
+    inactive_keys = {"id", "name", "kind", "occurs", "qname", "diagnostic", "mandatory", "conformance"}
+    def remove_inactive(row: dict[str, Any]) -> None:
+        children = row.get("children", [])
+        if not children:
+            return
+        retained_children = []
+        for child in children:
+            if (row["kind"] != "choice" and child["kind"] != "choice"
+                    and child["id"] not in (anchors or ())
+                    and child["occurs"][0] == 0 and not child.get("mandatory")
+                    and set(child) <= inactive_keys):
+                continue
+            remove_inactive(child)
+            retained_children.append(child)
+        if retained_children:
+            row["children"] = retained_children
+        else:
+            row.pop("children")
+            # Required complex elements must not acquire scalar fallback merely
+            # because their optional child constraints cannot be executed.
+            row["complex"] = True
+
+    remove_inactive(root)
 
     def root_particles(node: Mapping[str, Any]) -> list[Mapping[str, Any]]:
         result = []

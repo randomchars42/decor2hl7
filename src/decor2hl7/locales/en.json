@@ -86,7 +86,7 @@
   "cli.spool_recovery_failed": "could not recover the published artifact: {path}",
   "cli.sqlite_fixture_authored_required": "the SQLite test source requires an authored scenario fixture",
   "cli.sqlite_fixture_description": "Create a synthetic SQLite source bundle from an authored mapping test fixture.",
-  "cli.sqlite_fixture_fixture_help": "fixture directory created by setup-test --scenario",
+  "cli.sqlite_fixture_fixture_help": "authored CSV fixture directory from setup-integration-test",
   "cli.sqlite_fixture_output_exists": "SQLite test source output already exists: {path}",
   "cli.sqlite_fixture_output_help": "new output directory for the database, queries, and site bundle",
   "cli.sqlite_fixture_relative_file": "fixture source file must stay inside its input directory: {path}",
@@ -422,5 +422,7 @@
   "markdown.fields_exercised_in_construction": "Fields exercised in construction:",
   "markdown.mapping_test_construction_only": "Construction only; no source extraction, delivery or state.",
   "markdown.model_fields_represented_in_records": "Model fields represented in normalized records:",
-  "ui.model_datapoints_in_records": "model datapoints in normalized records"
+  "ui.model_datapoints_in_records": "model datapoints in normalized records",
+  "markdown.generated_proposal_evidence_heading": "# Generated proposal evidence",
+  "markdown.generated_proposal_evidence_note": "The following evidence describes compiler proposals, not reviewed decisions."
 }

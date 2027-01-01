@@ -5,7 +5,7 @@ import argparse
 from typing import Any, Mapping
 
 from ..lib.io import explicit_path
-from ..lib.site_config import check_site_shape
+from ..lib.site_config import check_site_input
 from ..cli_support import workspace_root
 from ..lib.records import normalized_record, check_record_shape
 from .input import ingest
@@ -49,7 +49,7 @@ def cmd_check_input(args: argparse.Namespace) -> int:
     definition = read_input_definition(directory)
     model = input_index(definition)
     site = load_json(directory / "site.json")
-    check_site_shape(site, definition, model["fields"])
+    check_site_input(site, definition, model["fields"])
     connection_path = explicit_path(args.connections) if args.connections else root / "connections.json"
     local = load_json(connection_path) if connection_path.exists() or args.connections else {}
     source = input_dir(connection_path.parent, args.input, local.get("input_directory"))

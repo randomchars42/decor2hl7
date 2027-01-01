@@ -10,9 +10,10 @@ from decor2hl7.specification.compile.art_decor import (
     inspect_template_constructs,
     require_supported_constructs,
 )
-from decor2hl7.specification.compile.cda import compile_cda, select_template
+from decor2hl7.specification.compile.cda import compile_cda
+from decor2hl7.specification.compile.cda_source import select_template
 from tests.render_helpers import emit
-from decor2hl7.runtime.render import _validate_compiled_value
+from decor2hl7.runtime.representations import validate_compiled_value
 from decor2hl7.specification.cda_semantics import required_value_set_ids
 from decor2hl7.specification.mapping.structural import members_for_target
 from decor2hl7.specification.compile.transaction import compile_model
@@ -198,20 +199,20 @@ class ArtDecorRuleInventoryTests(unittest.TestCase):
         target = {"datatype": "INT", "properties": [{
             "min_include": 3, "max_include": 15,
         }]}
-        _validate_compiled_value(16, target, target, problems)
+        validate_compiled_value(16, target, target, problems)
         self.assertEqual(len(problems), 1)
-        _validate_compiled_value(10, target, target, [])
+        validate_compiled_value(10, target, target, [])
         with self.assertRaisesRegex(ValueError, "property constraints"):
-            _validate_compiled_value(
+            validate_compiled_value(
                 "ab", {"datatype": "ST", "properties": [{"min_length": 3}]},
                 {"datatype": "ST", "properties": [{"min_length": 3}]}, [],
             )
         with self.assertRaisesRegex(ValueError, "greater than zero"):
-            _validate_compiled_value(
+            validate_compiled_value(
                 0, {"datatype": "INT.POS"}, {"datatype": "INT.POS"}, [],
             )
         with self.assertRaisesRegex(ValueError, "14 timestamp digits"):
-            _validate_compiled_value(
+            validate_compiled_value(
                 "2026-09-12", {"datatype": "TS.DATETIME.MIN"},
                 {"datatype": "TS.DATETIME.MIN"}, [],
             )
@@ -221,12 +222,12 @@ class ArtDecorRuleInventoryTests(unittest.TestCase):
         binding_registry = {"vs@2026": {
             "id": "vs", "resolved": True, "members": [["GOOD", "1.2.3"]],
         }}
-        _validate_compiled_value(
+        validate_compiled_value(
             {"code": "GOOD", "codeSystem": "1.2.3"}, binding_target,
             binding_target, [], binding_registry,
         )
         with self.assertRaisesRegex(ValueError, "outside required"):
-            _validate_compiled_value(
+            validate_compiled_value(
                 {"code": "BAD", "codeSystem": "1.2.3"}, binding_target,
                 binding_target, [], binding_registry,
             )

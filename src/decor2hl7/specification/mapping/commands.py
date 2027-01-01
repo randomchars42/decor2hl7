@@ -15,28 +15,14 @@ from ..cda_contracts import cda_model
 from ..dataset_contract import dataset_model
 from ..contracts import target_mapping
 from ...i18n import localized, message as _msg
-from ...ui import copy_generated_guide, out as _out, say as _say
+from ...ui import out as _out, say as _say
 from ...lib.io import copy_if_missing, load_json, write_json
 from ..workspace import selected_release, selected_transaction
 from ..workspace import transaction_model_dir, transaction_test_dir
 from ..build import _print_source_parity, _report_coverage, _verify_compiled_sources
 
 
-def _mapping_decisions_differ(
-    current: Mapping[str, Any], proposed: Mapping[str, Any],
-) -> bool:
-    """Return whether reviewer-owned executable choices differ from proposal."""
-    return any(
-        current.get(key, {}) != proposed.get(key, {})
-        for key in (
-            "fields", "structures", "defaults", "target_defaults",
-            "site_requirements", "field_reviews", "narratives",
-        )
-    )
-
-
 def _write_mapping_guides(
-    model_dir: Path,
     destination: Path,
     model: Mapping[str, Any],
     cda: Mapping[str, Any],
@@ -47,20 +33,7 @@ def _write_mapping_guides(
     output_language: str = "en",
 ) -> None:
     """Write guides for the actual reviewed mapping, retaining proposal evidence."""
-    if not _mapping_decisions_differ(mapping, proposal):
-        guide_sources = {
-            "cda-mapping.md": "cda-mapping.proposed.md",
-            "cda-mapping-details.md": "cda-mapping-details.md",
-            "cda-mapping-trees.md": "cda-mapping-trees.md",
-            "cda-mapping-trees-extended.md": "cda-mapping-trees-extended.md",
-        }
-        for guide_name, source_name in guide_sources.items():
-            source = model_dir / source_name
-            copy_generated_guide(source, destination.parent / guide_name)
-        return
-
     from .reports import (
-        render_accepted_cda_mappings_markdown,
         render_cda_mapping_extended_trees_markdown,
         render_cda_mapping_markdown,
         render_cda_mapping_trees_markdown,
@@ -77,31 +50,10 @@ def _write_mapping_guides(
             model, cda, mapping, audit, output_language=output_language
         ),
     }
-    generated_details = require_path(
-        model_dir / "cda-mapping-details.md"
-    ).read_text(encoding="utf-8")
-    accepted_start = max(
-        generated_details.find((_msg('markdown.accepted_mappings') + '\n')),
-        generated_details.find("# Akzeptierte mappings\n"),
+    from .review_report import render_mapping_details
+    rendered["cda-mapping-details.md"] = render_mapping_details(
+        model, cda, proposal, audit, mapping=mapping, output_language=output_language,
     )
-    analysis_candidates = [
-        generated_details.find((_msg('markdown.datapoint_analysis') + '\n')),
-        generated_details.find("# Datapoint-Analyse\n"),
-    ]
-    analysis_start = next(
-        (index for index in analysis_candidates if index >= 0), -1
-    )
-    if 0 <= accepted_start < analysis_start:
-        accepted = render_accepted_cda_mappings_markdown(
-            model, cda, mapping, output_language=output_language
-        ).rstrip()
-        rendered["cda-mapping-details.md"] = (generated_details[:accepted_start]
-                + accepted
-                + "\n\n# Generated proposal evidence\n\n"
-                + ('The following audit explains what the compiler could establish without reviewer decisions. It may therefore show a reviewed mapping above as unselected or non-executable in the ' + _msg('ui.generated') + 'proposal.\n\n')
-                + generated_details[analysis_start:])
-    else:
-        rendered["cda-mapping-details.md"] = generated_details
 
     for guide_name, content in rendered.items():
         target = destination.parent / guide_name
@@ -186,13 +138,9 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
             _say((_msg('ui.review')) + str(path))
     mapping = load_json(destination)
     proposal = load_json(source)
-    audit = (
-        load_json(require_path(model_dir / "mapping-audit.json"))
-        if _mapping_decisions_differ(mapping, proposal)
-        else {"fields": {}, "groups": {}}
-    )
+    audit = load_json(require_path(model_dir / "mapping-audit.json"))
     _write_mapping_guides(
-        model_dir, destination, model, cda, mapping, proposal, audit,
+        destination, model, cda, mapping, proposal, audit,
         output_language=args.output_language,
     )
     lock = destination.parent / "mapping-lock.json"
@@ -218,7 +166,7 @@ def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7 build`")))
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
     cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
-    from ..retrieval.fetch import verify_manifest
+    from ..retrieval.cache import verify_manifest
     from ..workspace import release_spec_dir
 
     errors = portable_mapping_errors(model, cda, cda_mapping)
@@ -281,12 +229,11 @@ def cmd_setup_test(args: argparse.Namespace) -> int:
         scenario_dir=(
             explicit_path(args.scenario) if Path(args.scenario).expanduser().is_dir()
             else packaged_scenario(release["key"], transaction["key"], args.scenario)
-        ) if args.scenario else None,
+        ),
     )
     _say(f"{_msg('ui.test_fixture')} {test_dir}")
-    if args.scenario:
-        _say(f"{_msg('ui.authored_scenario_set')} {expected['scenario']['name']}")
-    _say(f"{_msg('ui.generated')}{len(expected['generated_fields'])} {_msg('ui.model_datapoints_in_records')}")
+    _say(f"{_msg('ui.authored_scenario_set')} {expected['scenario']['name']}")
+    _say(f"{_msg('markdown.model_fields_represented_in_records')} {len(expected['represented_fields'])}")
     _say(f"{_msg('ui.cda_mapped_fields_covered_by_input')} {len(expected['mapped_fields'])}")
     return 0
 

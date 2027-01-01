@@ -46,7 +46,11 @@ Stage 1's clinical verification and is the output of runtime construction.
 The root `document` is one recursive, ordered particle tree. Each particle
 has its stable physical `id`, name, kind and cardinality. Attributes,
 children, fixed content, value representations and repeat scopes occur
-at their physical location. The `slots` registry contains one definition
+at their physical location. Inactive optional placeholder particles are omitted;
+IDs retain their original source indices, and all choice alternatives and
+explicit repeat anchors remain addressable. A required complex element whose
+optional children have been omitted retains its complex-content classification.
+The `slots` registry contains one definition
 per logical value slot, and placements reference those definitions; a
 logical slot can have more than one physical placement. Where the writable
 targets of a particle differ from placements (for example a system role),
@@ -141,5 +145,11 @@ Formal verification, assertions, XSD and Schematron remain Stage 1's responsibil
 
 - Stage 1 checks manifest integrity, source parity, reviewed mapping rules and formal dataset/CDA evidence. Its mapping-only fixture uses authored normalized records with the same runtime construction code.
 - Stage 2 checks explicitly authored site mappings, aliases, requirements and SQL files against the published constraints, with no source data or connection.
-- Stage 3 checks connectivity and input normalization separately. `check-input` does not load the construction template; `construct` takes normalized records directly and writes XML/evidence without operational state.
+- Stage 3 checks connectivity and input normalization separately. `check-input` and standalone `extract-source` do not load the construction template or check unrelated transport policy; `construct` takes normalized records directly and writes XML/evidence without operational state.
 - Cross-stage integration exercises CSV and SQLite extraction/normalization and the normal runtime pipeline. The authored reference records are independent of construction and anchor the comparison.
+
+The runtime traverses canonical particle objects directly with derived location
+and occurrence indexes, rather than recreating the full owner model. Input
+parsing, transform execution, datatype representation and completion are runtime
+responsibilities. Shared code validates the declarative transform schema; site
+input transforms cannot introduce target-specific CDA coded fallback decisions.

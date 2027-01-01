@@ -1,0 +1,673 @@
+{
+  "timezone": "Europe/Berlin",
+  "organization": {
+    "name": "decor2hl7 synthetic mapping test",
+    "oid": "1.2.276.0.76.999.1"
+  },
+  "identifiers": {
+    "document_root": "1.2.276.0.76.999.1.1",
+    "patient_root": "1.2.276.0.76.999.1.2",
+    "encounter_root": "1.2.276.0.76.999.1.3",
+    "roots": {
+      "CDAEncompassingEncounter.id_2": "1.2.276.0.76.999.1",
+      "CDAEncompassingEncounter.id_1": "1.2.276.0.76.999.1",
+      "PatientIdentifier.id": "1.2.276.0.76.999.1",
+      "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.associatedEntity.id": "1.2.276.0.76.999.1"
+    }
+  },
+  "null_flavor": {
+    "missing_required": "NI"
+  },
+  "values": {
+    "CDAconfidentialityCode.confidentialityCode": {
+      "code": "N",
+      "codeSystem": "2.16.840.1.113883.5.25",
+      "displayName": "normal"
+    },
+    "CDAlanguageCode.languageCode": "de-DE",
+    "Medikation.moodCode": "EVN",
+    "UVSubordinateadministration.moodCode": "EVN",
+    "UVSubordinateadministration.statusCode": "completed",
+    "CDAauthor.assignedPerson::PersonElements.name": "decor2hl7user"
+  },
+  "input": {
+    "adapter": "csv",
+    "record_key": "case_id",
+    "case_source": "cases",
+    "encoding": "utf-8-sig",
+    "delimiter": ",",
+    "decimal_separator": ".",
+    "empty_is_null": true,
+    "null_values": [
+      "NULL",
+      "NA",
+      "N/A"
+    ],
+    "sources": {
+      "cases": {
+        "cardinality": "1:1",
+        "path": "cases.csv"
+      },
+      "extensions": {
+        "cardinality": "1:1",
+        "path": "extensions.csv"
+      },
+      "diagnoses": {
+        "cardinality": "1:n",
+        "path": "diagnoses.csv",
+        "occurrences": {
+          "abschlussdiagnosen.abschlussdiagnose": "occurrence_1"
+        }
+      },
+      "xray": {
+        "cardinality": "1:n",
+        "path": "xray.csv",
+        "occurrences": {
+          "diagnostik.bildgebende_diagnostik.rontgen": "occurrence_1"
+        }
+      },
+      "additional-diagnostics": {
+        "cardinality": "1:n",
+        "path": "additional-diagnostics.csv",
+        "occurrences": {
+          "diagnostik.wildcard_diagnostik": "occurrence_1"
+        }
+      },
+      "medications": {
+        "cardinality": "1:n",
+        "path": "medications.csv",
+        "occurrences": {
+          "masnahmen.medikamentose_therapie": "occurrence_1"
+        }
+      },
+      "additional-therapies": {
+        "cardinality": "1:n",
+        "path": "additional-therapies.csv",
+        "occurrences": {
+          "masnahmen.wildcard_therapie": "occurrence_1"
+        }
+      },
+      "vitals": {
+        "cardinality": "1:n",
+        "path": "vitals.csv",
+        "occurrences": {
+          "vitalparameter": "occurrence_1"
+        }
+      }
+    },
+    "unit_aliases": {
+      "ml/h": "mL/h",
+      "l/h": "L/h",
+      "µg/h": "ug/h",
+      "g / h": "g/h"
+    },
+    "fields": {
+      "patient.anschrift.postleitzahl": {
+        "source": "cases",
+        "column": "patient.anschrift.postleitzahl"
+      },
+      "patient.identifikatoren.patienten_id": {
+        "source": "cases",
+        "column": "patient.identifikatoren.patienten_id"
+      },
+      "hauptkostentrager.kostentrager.name": {
+        "source": "cases",
+        "column": "hauptkostentrager.kostentrager.name"
+      },
+      "hauptkostentrager.versicherungsverhaltnis.identifikation": {
+        "source": "cases",
+        "column": "hauptkostentrager.versicherungsverhaltnis.identifikation"
+      },
+      "administrative_aufnahmeinformationen.aufnahmezeitpunkt": {
+        "source": "cases",
+        "column": "administrative_aufnahmeinformationen.aufnahmezeitpunkt"
+      },
+      "administrative_aufnahmeinformationen.fallnummer": {
+        "source": "cases",
+        "column": "administrative_aufnahmeinformationen.fallnummer"
+      },
+      "administrative_aufnahmeinformationen.episodennummer": {
+        "source": "cases",
+        "column": "administrative_aufnahmeinformationen.episodennummer"
+      },
+      "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": {
+        "source": "cases",
+        "column": "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung"
+      },
+      "administrative_aufnahmeinformationen.transport.transportmittel": {
+        "source": "cases",
+        "column": "administrative_aufnahmeinformationen.transport.transportmittel"
+      },
+      "administrative_aufnahmeinformationen.transport.medizinische_begleitung": {
+        "source": "cases",
+        "column": "administrative_aufnahmeinformationen.transport.medizinische_begleitung",
+        "aliases": {
+          "nicht-ärztlich begleitet": "Escorting subject of care (procedure)"
+        }
+      },
+      "ersteinschatzung.direkter_arztkontakt": {
+        "source": "cases",
+        "column": "ersteinschatzung.direkter_arztkontakt"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem",
+        "aliases": {
+          "ESI": "Emergency Severity Index (assessment scale)",
+          "MTS": "Manchester Triage System (assessment scale)"
+        }
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_rot": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_rot"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_orange": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_orange"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_gelb": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_gelb"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_grun": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_grun"
+      },
+      "ersteinschatzung.parameter_der_ersteinschatzung.esitriage": {
+        "source": "cases",
+        "column": "ersteinschatzung.parameter_der_ersteinschatzung.esitriage"
+      },
+      "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext": {
+        "source": "cases",
+        "column": "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext"
+      },
+      "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_cedis": {
+        "source": "cases",
+        "column": "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_cedis"
+      },
+      "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": {
+        "source": "cases",
+        "column": "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt"
+      },
+      "notfallanamnese.zeitpunkt_erster_arztkontakt": {
+        "source": "cases",
+        "column": "notfallanamnese.zeitpunkt_erster_arztkontakt"
+      },
+      "notfallanamnese.notfallanamnese_des_patienten": {
+        "source": "cases",
+        "column": "notfallanamnese.notfallanamnese_des_patienten"
+      },
+      "notfallanamnese.unfallanamnese.unfallursache": {
+        "source": "cases",
+        "column": "notfallanamnese.unfallanamnese.unfallursache"
+      },
+      "notfallanamnese.unfallanamnese.fahrzeug_des_verunfallten": {
+        "source": "cases",
+        "column": "notfallanamnese.unfallanamnese.fahrzeug_des_verunfallten",
+        "aliases": {
+          "Fahrrad": "Pedal cycle, device (physical object)"
+        }
+      },
+      "notfallanamnese.unfallanamnese.unfallkinetik": {
+        "source": "cases",
+        "column": "notfallanamnese.unfallanamnese.unfallkinetik",
+        "aliases": {
+          "Fahrzeug gegen sich bewegendes Objekt": "Injury of unknown intent due to impact with moving vehicle (disorder)"
+        }
+      },
+      "notfallanamnese.unfallanamnese.unfallart_trauma_register": {
+        "source": "cases",
+        "column": "notfallanamnese.unfallanamnese.unfallart_trauma_register",
+        "aliases": {
+          "Verkehr – Fahrrad": "Pedal cycle rider injured in other and unspecified transport accidents"
+        }
+      },
+      "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": {
+        "source": "cases",
+        "column": "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq"
+      },
+      "klinische_basisdaten_patient.allergien.allergie_beschreibung": {
+        "source": "cases",
+        "column": "klinische_basisdaten_patient.allergien.allergie_beschreibung"
+      },
+      "klinische_basisdaten_patient.allergien.agens": {
+        "source": "cases",
+        "column": "klinische_basisdaten_patient.allergien.agens"
+      },
+      "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie": {
+        "source": "cases",
+        "column": "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie"
+      },
+      "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie": {
+        "source": "cases",
+        "column": "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie"
+      },
+      "klinische_basisdaten_patient.schwangerschaft": {
+        "source": "cases",
+        "column": "klinische_basisdaten_patient.schwangerschaft"
+      },
+      "klinische_basisdaten_patient.tetanusschutz": {
+        "source": "cases",
+        "column": "klinische_basisdaten_patient.tetanusschutz"
+      },
+      "vitalparameter.zeitpunkt": {
+        "source": "vitals",
+        "column": "vitalparameter.zeitpunkt"
+      },
+      "vitalparameter.atemfrequenz": {
+        "source": "vitals",
+        "column": "vitalparameter.atemfrequenz"
+      },
+      "vitalparameter.pulsoximetrische_sauerstoffsattigung": {
+        "source": "vitals",
+        "column": "vitalparameter.pulsoximetrische_sauerstoffsattigung"
+      },
+      "vitalparameter.blutdruck.systolischer_blutdruck": {
+        "source": "vitals",
+        "column": "vitalparameter.blutdruck.systolischer_blutdruck"
+      },
+      "vitalparameter.blutdruck.diastolischer_blutdruck": {
+        "source": "vitals",
+        "column": "vitalparameter.blutdruck.diastolischer_blutdruck"
+      },
+      "vitalparameter.herzfrequenz": {
+        "source": "vitals",
+        "column": "vitalparameter.herzfrequenz"
+      },
+      "vitalparameter.puls.pulsfrequenz": {
+        "source": "vitals",
+        "column": "vitalparameter.puls.pulsfrequenz"
+      },
+      "vitalparameter.pupillenweite.pupillenweite_rechts": {
+        "source": "vitals",
+        "column": "vitalparameter.pupillenweite.pupillenweite_rechts"
+      },
+      "vitalparameter.pupillenweite.pupillenweite_links": {
+        "source": "vitals",
+        "column": "vitalparameter.pupillenweite.pupillenweite_links"
+      },
+      "vitalparameter.pupillenreaktion.pupillenreaktion_rechts": {
+        "source": "vitals",
+        "column": "vitalparameter.pupillenreaktion.pupillenreaktion_rechts"
+      },
+      "vitalparameter.pupillenreaktion.pupillenreaktion_links": {
+        "source": "vitals",
+        "column": "vitalparameter.pupillenreaktion.pupillenreaktion_links"
+      },
+      "vitalparameter.korperkerntemperatur.korperkerntemperatur": {
+        "source": "vitals",
+        "column": "vitalparameter.korperkerntemperatur.korperkerntemperatur"
+      },
+      "scores.glasgow_coma_scale_gcs.gcs_augenoffnen": {
+        "source": "cases",
+        "column": "scores.glasgow_coma_scale_gcs.gcs_augenoffnen"
+      },
+      "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort": {
+        "source": "cases",
+        "column": "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort"
+      },
+      "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort": {
+        "source": "cases",
+        "column": "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort"
+      },
+      "scores.glasgow_coma_scale_gcs.gcs_summe": {
+        "source": "cases",
+        "column": "scores.glasgow_coma_scale_gcs.gcs_summe"
+      },
+      "scores.modified_rankin_skala_score": {
+        "source": "cases",
+        "column": "scores.modified_rankin_skala_score"
+      },
+      "scores.schmerzmessung.numerischen_rating_skala": {
+        "source": "cases",
+        "column": "scores.schmerzmessung.numerischen_rating_skala"
+      },
+      "diagnostik.bildgebende_diagnostik.magnetresonanztomographie.untersuchungsregion": {
+        "source": "cases",
+        "column": "diagnostik.bildgebende_diagnostik.magnetresonanztomographie.untersuchungsregion"
+      },
+      "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion": {
+        "source": "xray",
+        "column": "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt"
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+        "source": "cases",
+        "column": "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie"
+      },
+      "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitpunkt": {
+        "source": "additional-diagnostics",
+        "column": "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitpunkt"
+      },
+      "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitraum": {
+        "source": "additional-diagnostics",
+        "column": "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitraum"
+      },
+      "diagnostik.wildcard_diagnostik.code": {
+        "source": "additional-diagnostics",
+        "column": "diagnostik.wildcard_diagnostik.code",
+        "aliases": {
+          "EEG": {
+            "code": "EEG",
+            "codeSystem": "2.25.186589136976866630731912149362364494481",
+            "displayName": "Elektroenzephalographie"
+          }
+        }
+      },
+      "diagnostik.wildcard_diagnostik.wert": {
+        "source": "additional-diagnostics",
+        "column": "diagnostik.wildcard_diagnostik.wert"
+      },
+      "diagnostik.wildcard_diagnostik.definitorischer_link": {
+        "source": "additional-diagnostics",
+        "column": "diagnostik.wildcard_diagnostik.definitorischer_link"
+      },
+      "masnahmen.isolation.isolation": {
+        "source": "cases",
+        "column": "masnahmen.isolation.isolation"
+      },
+      "masnahmen.isolation.isolation_begrundung": {
+        "source": "cases",
+        "column": "masnahmen.isolation.isolation_begrundung",
+        "aliases": {
+          "COVID-19": "Disease caused by severe acute respiratory syndrome coronavirus 2 (disorder)",
+          "Influenza": "Influenza (disorder)",
+          "Meningitis": "Meningitis (disorder)",
+          "multiresistenter Keim": "Infection caused by multi antimicrobial drug resistant bacteria (disorder)",
+          "Neutropenie": "Neutropenic disorder (disorder)",
+          "Gastroenteritis": "Inflammation of stomach and intestine (disorder)"
+        }
+      },
+      "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitpunkt": {
+        "source": "additional-therapies",
+        "column": "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitpunkt"
+      },
+      "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitraum": {
+        "source": "additional-therapies",
+        "column": "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitraum"
+      },
+      "masnahmen.wildcard_therapie.code": {
+        "source": "additional-therapies",
+        "column": "masnahmen.wildcard_therapie.code",
+        "aliases": {
+          "OXYGEN": {
+            "code": "OXYGEN",
+            "codeSystem": "2.25.1021511283152997440161685070563521730",
+            "displayName": "Sauerstofftherapie"
+          }
+        }
+      },
+      "masnahmen.wildcard_therapie.definitorischer_link": {
+        "source": "additional-therapies",
+        "column": "masnahmen.wildcard_therapie.definitorischer_link"
+      },
+      "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": {
+        "source": "diagnoses",
+        "column": "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose"
+      },
+      "abschlussdiagnosen.abschlussdiagnose.icd10": {
+        "source": "diagnoses",
+        "column": "abschlussdiagnosen.abschlussdiagnose.icd10"
+      },
+      "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": {
+        "source": "diagnoses",
+        "column": "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose"
+      },
+      "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen": {
+        "source": "diagnoses",
+        "column": "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen"
+      },
+      "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer": {
+        "source": "diagnoses",
+        "column": "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer"
+      },
+      "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere": {
+        "source": "cases",
+        "column": "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere"
+      },
+      "administrative_verlegungsentlassungsinformationen.typ_verlegung": {
+        "source": "cases",
+        "column": "administrative_verlegungsentlassungsinformationen.typ_verlegung",
+        "aliases": {
+          "Intensivstation": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)",
+          "Überwachungsstation": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)"
+        }
+      },
+      "administrative_verlegungsentlassungsinformationen.typ_entlassung": {
+        "source": "cases",
+        "column": "administrative_verlegungsentlassungsinformationen.typ_entlassung"
+      },
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung": {
+        "source": "cases",
+        "column": "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung"
+      },
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": {
+        "source": "cases",
+        "column": "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig"
+      },
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": {
+        "source": "cases",
+        "column": "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach"
+      },
+      "dokumentationsinformationen.beginn_patientenbezogene_dokumentation.zeitpunkt_beginn_patientenbezogene_dokumentation": {
+        "source": "cases",
+        "column": "dokumentationsinformationen.beginn_patientenbezogene_dokumentation.zeitpunkt_beginn_patientenbezogene_dokumentation"
+      },
+      "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": {
+        "source": "cases",
+        "column": "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export"
+      },
+      "dokumentationsinformationen.datenbereitstellung.name_des_edis": {
+        "source": "cases",
+        "column": "dokumentationsinformationen.datenbereitstellung.name_des_edis"
+      },
+      "dokumentationsinformationen.datenbereitstellung.version_des_edis": {
+        "source": "cases",
+        "column": "dokumentationsinformationen.datenbereitstellung.version_des_edis"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.chargennummer": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.medikament.chargennummer"
+      },
+      "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.startzeitpunkt_der_anwendung": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.startzeitpunkt_der_anwendung"
+      },
+      "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.stoppzeitpunkt_der_anwendung": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.stoppzeitpunkt_der_anwendung"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.sequenznummer": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.sequenznummer"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.freitext": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.freitext"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.zeitpunkt": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.zeitpunkt"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.ereignis": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.ereignis"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.korperstelle": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.korperstelle"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.dosismenge_und_einheit": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.dosismenge_und_einheit"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.kontinuierliche_gabe_rate": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.dosierung.kontinuierliche_gabe_rate"
+      },
+      "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext"
+      },
+      "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung": {
+        "source": "medications",
+        "column": "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung"
+      },
+      "patient.geschlecht": {
+        "source": "extensions",
+        "column": "patient.geschlecht",
+        "aliases": {
+          "m": "Male",
+          "w": "Female",
+          "d": "Undifferentiated"
+        }
+      },
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+        "source": "extensions",
+        "column": "hauptkostentrager.versicherungsverhaltnis.versichertenstatus"
+      },
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+        "source": "extensions",
+        "column": "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv"
+      },
+      "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+        "source": "extensions",
+        "column": "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung",
+        "aliases": {
+          "LOCAL-A": {
+            "code": "LOCAL-A",
+            "codeSystem": "1.2.276.0.76.999.2",
+            "displayName": "Lokaler Versichertenstatus A"
+          }
+        }
+      },
+      "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+        "source": "extensions",
+        "column": "hauptkostentrager.versicherungsverhaltnis.kv_fall"
+      },
+      "administrative_aufnahmeinformationen.transport.ankunftszeit": {
+        "source": "extensions",
+        "column": "administrative_aufnahmeinformationen.transport.ankunftszeit"
+      },
+      "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+        "source": "diagnoses",
+        "column": "abschlussdiagnosen.abschlussdiagnose.lateralitat"
+      },
+      "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung": {
+        "source": "extensions",
+        "column": "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung"
+      }
+    }
+  }
+}

@@ -27,12 +27,9 @@ from decor2hl7.specification.retrieval.fetch import (
     RequestBudget, RequestBudgetExceeded,
     _evidence_references,
     _fetch_want,
-    _inventory,
-    _payload_matches_request,
-    _resolved_effective_date,
-    _satisfied,
     fetch_spec,
 )
+from decor2hl7.specification.retrieval.payload import _inventory, _payload_matches_request, _resolved_effective_date, _satisfied
 from decor2hl7.specification.retrieval.api import REQUIRED_PATHS
 from decor2hl7.lib.io import load_json
 

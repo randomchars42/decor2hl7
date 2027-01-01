@@ -1,7 +1,7 @@
 {
   "2026.1.2": {
     "input_definition_sha256": "881d6325c2b432d043e1fe1627b563118c9d5ebf18922cd8acccea71604905a6",
-    "template_sha256": "3ad32b194288c27b16e617c9eb21bffe49fd4431076933a00b8f63f1ccd00f6f",
+    "template_sha256": "50ba163eeb0aa92c51b20759ad69aa56860536d9141a7eeda7f8b7c2da82dc88",
     "cases": [
       {
         "key": "SCENARIO-01",
@@ -49,7 +49,7 @@
   },
   "2026.1.3": {
     "input_definition_sha256": "bc45a1a7341bed103f51acdbb54ff91341ad68789a2c1acaa4c08798534b8c62",
-    "template_sha256": "d9ce89c9b4d6b09d4e82571873108b102179b90a5fd497a582535264be5686bc",
+    "template_sha256": "e43db1752450a3bb136d6023fb8767e038f1e8fd43c582c1fbac250ef9637f92",
     "cases": [
       {
         "key": "SCENARIO-01",

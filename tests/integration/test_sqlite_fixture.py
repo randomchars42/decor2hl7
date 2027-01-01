@@ -6,9 +6,9 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from typing import Any
 
 from decor2hl7.runtime import source
-from decor2hl7.specification.mapping.fixtures import synthetic_site
 from decor2hl7.lib.io import write_json
 from decor2hl7.integration.sqlite import create_source
 
@@ -24,7 +24,7 @@ class SQLiteFixtureTests(unittest.TestCase):
             "name": "authored-source-test", "release": "release-v1",
             "transaction": {"id": "1.2.3.4.1", "key": "example--1", "effective_date": "2024-01-01T00:00:00"},
         }
-        site = synthetic_site({}, {})
+        site: dict[str, Any] = {}
         site["input"] = {"adapter": "csv", "record_key": "case_id", "case_source": "cases", "fields": {}, "sources": {
             "cases": {"path": "cases.csv", "cardinality": "1:1"},
             "diagnoses": {"path": "diagnoses.csv", "cardinality": "1:n", "occurrences": {"diagnosis": "rank"}},

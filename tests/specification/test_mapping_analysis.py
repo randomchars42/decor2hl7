@@ -7,9 +7,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from decor2hl7.lib.input_values import normalize_value
+from decor2hl7.runtime.normalize import normalize_value
 from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
+from decor2hl7.specification.mapping import candidates as mapping_candidates
+from decor2hl7.specification.mapping import context_candidates as mapping_context_candidates
+from decor2hl7.specification.mapping import inventory as mapping_inventory
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.compile.artifacts import write_build_diagnostics
@@ -20,7 +23,7 @@ from decor2hl7.specification.mapping.reports import (
     render_cda_mapping_markdown,
 )
 from decor2hl7.lib.domain import accepted_values
-from decor2hl7.lib.transforms import apply_transform
+from decor2hl7.runtime.transforms import apply_transform
 
 
 def find_required(parent: ET.Element[str], path: str) -> ET.Element[str]:
@@ -35,7 +38,7 @@ def mapping_proposal(
     cda_model: Mapping[str, Any],
     xml_paths: Iterable[Path],
 ) -> tuple[dict[str, Any], str]:
-    proposal, _, report, _ = mapping_compiler.cda_mapping_audit(
+    proposal, _, report = mapping_compiler.cda_mapping_audit(
         model, cda_model, xml_paths
     )
     return proposal, report
@@ -70,7 +73,7 @@ class MappingAnalysisTests(unittest.TestCase):
         }
 
         self.assertEqual(
-            mapping_compiler._principal_target(
+            mapping_candidates._principal_target(
                 "edis",
                 field,
                 {"edis": [
@@ -91,7 +94,7 @@ class MappingAnalysisTests(unittest.TestCase):
                 "kind": "element_text", "logical_types": ["text"],
             },
         }
-        suggestions = mapping_compiler._unbridged_writable_candidates(
+        suggestions = mapping_context_candidates._unbridged_writable_candidates(
             field,
             {"node": {"locations": ["0"], "path": "hl7:participant"}},
             {"targets": {"Organization.name": target}},
@@ -234,10 +237,10 @@ class MappingAnalysisTests(unittest.TestCase):
             "a": {"target": "logical", "cda_target": "T.value"},
             "b": [{"target": "T.id"}],
         }
-        claimed_by, occurrence_claims = mapping_compiler._mapping_target_claims(
+        claimed_by, occurrence_claims = mapping_inventory._mapping_target_claims(
             fields, cda_model
         )
-        inventory = mapping_compiler._possible_target_inventory(
+        inventory = mapping_inventory._possible_target_inventory(
             {"type": "text", "repeat_chain": []},
             {"target": "T.container", "node": {"locations": ["0"]}},
             cda_model, claimed_by, occurrence_claims,
@@ -309,7 +312,7 @@ class MappingAnalysisTests(unittest.TestCase):
                 **values,
             }
 
-        pool = mapping_compiler._cda_target_candidate_pool({
+        pool = mapping_inventory._cda_target_candidate_pool({
             "targets": {
                 "Clinical.value": target(),
                 "Generated.reference": target(
@@ -402,7 +405,7 @@ class MappingAnalysisTests(unittest.TestCase):
                 }]},
             },
         }
-        inventory = mapping_compiler._possible_target_inventory(
+        inventory = mapping_inventory._possible_target_inventory(
             {"type": "datetime", "repeat_chain": []},
             {"target": "T.root", "node": {"locations": ["0"]}},
             cda_model, {}, {},
@@ -605,7 +608,7 @@ class MappingAnalysisTests(unittest.TestCase):
             self.assertIn("OPEN_CODED_DOMAIN", report)
             self.assertIn("UNIQUE_DESCENDANT", report)
             self.assertIn("YES · STRONG · INDIRECT · TRANSFORM", report)
-            _, audit, _, _ = mapping_compiler.cda_mapping_audit(
+            _, audit, _ = mapping_compiler.cda_mapping_audit(
                 model, compiled, [project]
             )
             guide = render_accepted_cda_mappings_markdown(

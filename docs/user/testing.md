@@ -61,17 +61,18 @@ another version's cases.
 
 To change cases, copy the scenario directory from the source checkout or the
 `scenario/` snapshot in a [generated rehearsal](#build-a-runnable-sqlite-baseline)
-to `/data/decor2hl7-test-cases`. It contains `scenario.json` and `records.json` (plus CSVs for integration tests).
+to `/data/decor2hl7-test-cases`. It contains `scenario.json`, `records.json` and `site.json` (plus CSVs for integration tests). The latter declares construction values and, for integration only, exact CSV paths, columns and occurrence keys using the normal site schema.
 Keep these parts aligned when adding or changing cases:
 
 | In `scenario.json` | What to set |
 |---|---|
 | `release`, `transaction` | Match the workspace's release key, transaction key, OID, and effective date. |
-| `input` | Integration only: declare every CSV, join column, cardinality and occurrence key. No CSV data is needed for mapping tests. |
-| `codes`, `site.values` | Explicit integration aliases and required test-site construction values. |
 | `expected.cases`, `expected.documents` | List case identifiers in normalized record order and the corresponding document count. |
 | `expected.case_fields` | Declare fields that must be present or absent after normalization, and `present_templates` or `absent_templates` for each case. |
 | `expected.coverage` | Require all mapped fields, or state the intended coverage and any reviewed exclusions explicitly. |
+
+In `site.json`, declare required construction values and (for integration only)
+`input.sources`, `input.fields` including aliases, and all occurrence keys.
 
 For example, add these expectations to `SCENARIO-01` in `scenario.json`, keeping
 the existing case and branch expectations:
@@ -132,9 +133,7 @@ The mapping test compiles the portable template and invokes runtime `construct` 
 its report through the specification CLI. It retains only the fixture XML and
 results. The independent conformance gate reads validation assets directly
 from the selected specification workspace. The fixture uses its own normalized records and construction values. To verify your site's
-configuration, continue with level 2. Generated input from `setup-test` without
-`--scenario` is useful for smoke testing but may conflict with mutually exclusive
-clinical branches.
+configuration, continue with level 2. The `--scenario` argument is required: mapping tests do not generate records or source configuration.
 
 ## 2. Test the site input
 
@@ -219,7 +218,7 @@ The result separates source data from runtime:
 /tmp/decor2hl7-integration/
 ├── README.md                  commands for this setup
 ├── integration-test.json      identities, expected cases and initial checksums
-├── scenario/                  preserved authored scenario.json and input CSVs
+├── scenario/                  preserved authored scenario, records, site policy and input CSVs
 ├── fixture/                   integration-test input, config, and expected.json
 ├── input/
 │   ├── source.sqlite          synthetic source database

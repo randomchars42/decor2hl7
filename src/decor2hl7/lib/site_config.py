@@ -6,7 +6,7 @@ from typing import Any, Mapping
 import re
 
 from .handoff import shape, object_at, dataset_index, reference
-from .transforms import validate_transform
+from .transforms import validate_input_transform
 from .domain import accepted_values, admitted_logical_values
 from .site_values import construction_configuration_errors
 
@@ -40,9 +40,8 @@ def check_aliases(path: str, aliases: Mapping[str, Any], field: Mapping[str, Any
             raise ValueError(f"{path}: alias {raw!r} maps to unknown canonical value {value!r}")
 
 
-def check_site_shape(value: Any, definition: Mapping[str, Any], fields: Mapping[str, Any]) -> None:
-    """Validate exactly the authored input mapping, not files or a connection."""
-    site = shape(value, "site.json", "input", "timezone identifiers organization null_flavor operation values transport")
+def check_site_input(site: Mapping[str, Any], definition: Mapping[str, Any], fields: Mapping[str, Any]) -> None:
+    """Validate the authored source mapping and parsing settings alone."""
     cfg = shape(site["input"], "input", "adapter case_source record_key sources fields",
                 "extraction encoding delimiter decimal_separator empty_is_null null_values unit_aliases")
     adapter = cfg["adapter"]
@@ -95,7 +94,7 @@ def check_site_shape(value: Any, definition: Mapping[str, Any], fields: Mapping[
             raise ValueError(f"{name}: missing explicit occurrence keys")
         if locator.get("parse_as") not in {None, "string", "text", "identifier", "datetime", "date", "boolean", "code", "quantity", "decimal", "integer", "count", "ordinal", "duration"}:
             raise ValueError(f"{name}: unknown parse_as")
-        if reasons := validate_transform(locator.get("transform")):
+        if reasons := validate_input_transform(locator.get("transform")):
             raise ValueError(f"{name}: {', '.join(reasons)}")
         check_aliases(name, object_at(locator.get("aliases", {}), name), fields[name])
     if "delimiter" in cfg and (not isinstance(cfg["delimiter"], str) or len(cfg["delimiter"]) != 1):
@@ -108,13 +107,20 @@ def check_site_shape(value: Any, definition: Mapping[str, Any], fields: Mapping[
         raise ValueError("input.empty_is_null must be boolean")
     if "null_values" in cfg and (not isinstance(cfg["null_values"], list) or not all(isinstance(item, str) for item in cfg["null_values"])):
         raise ValueError("input.null_values must be an array of strings")
-    for key in ("identifiers", "organization", "null_flavor", "values"):
-        object_at(site.get(key, {}), key)
-    if "timezone" in site:
-        _text(site["timezone"], "timezone")
     for key, target in object_at(cfg.get("unit_aliases", {}), "unit_aliases").items():
         _text(key, "unit alias")
         _text(target, "unit alias")
+    if "timezone" in site:
+        _text(site["timezone"], "timezone")
+    object_at(site.get("null_flavor", {}), "null_flavor")
+
+
+def check_site_shape(value: Any, definition: Mapping[str, Any], fields: Mapping[str, Any]) -> None:
+    """Admit all deployment policy; source-only checks use check_site_input."""
+    site = shape(value, "site.json", "input", "timezone identifiers organization null_flavor operation values transport")
+    check_site_input(site, definition, fields)
+    for key in ("identifiers", "organization", "values"):
+        object_at(site.get(key, {}), key)
     operation = shape(site.get("operation", {}), "operation", "", "failure_threshold")
     if type(operation.get("failure_threshold", 0)) is not int or operation.get("failure_threshold", 0) < 0:
         raise ValueError("operation.failure_threshold must be a non-negative integer")

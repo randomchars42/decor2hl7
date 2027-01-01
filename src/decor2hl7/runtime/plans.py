@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 from ..lib.tree import Location
 
 
@@ -66,21 +66,15 @@ class PreparedNode:
 
     ordered_children: tuple[tuple[int, Mapping[str, Any]], ...]
     subtree_targets: frozenset[str]
-    qname: str
-    identity: str
-    attribute_qnames: tuple[str, ...]
-    fixed_attributes: tuple[tuple[str, str], ...]
     representation_target: Mapping[str, Any] | None
     represented_attributes: frozenset[str]
-    fixed_code: Mapping[str, Any] | None
-    assertion_context: bool
 
 
 @dataclass(frozen=True)
 class TreePlan:
     """Execution particles and their indexes, without owner-model metadata."""
 
-    document: Sequence[Mapping[str, Any]]
+    document: Mapping[str, Any]
     targets: Mapping[str, Any]
     domains: Mapping[str, Any]
     nodes: Mapping[Location, PreparedNode]
