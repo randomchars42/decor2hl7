@@ -126,14 +126,14 @@ The following are field-assignment modes under `fields`, not entries in
 
 ## Binding preparation and execution
 
-`specification.bindings.compile_bindings()` resolves the reviewed scalar targets, presence
+`specification.bindings.compile_assignments()` resolves the reviewed scalar targets, presence
 eligibility, explicit repeat alignment, structural sources, discriminator
-targets and depths, target defaults and required-value policy in memory. An
-admitted configuration is prepared at Stage 1 portable template compilation. The prepared
-plan holds read-only configuration references and no clinical record data.
+targets and depths. Stage 1 emits canonical expressions and assignment rules;
+target defaults and required-value policy are emitted by the handoff compiler.
+These rules contain no clinical record data.
 `execute_bindings()` applies the existing transforms, sparse occurrence
 alignment, structural composition, conditional/fallback rules and quantity
-expansion independently to each record. The runtime restores and executes the serialized plan using
+expansion independently to each record. The runtime indexes the canonical rules and executes them using
 `runtime.bindings.execute_bindings()`. The compilation and validation code
 remains in the specification package.
 
@@ -148,16 +148,16 @@ and narrative preparation resolves presentation rules during compilation.
 
 `specification.narrative.compile_narratives()` prepares section ownership, titles,
 source labels, source-to-section occurrence projections, structure-source
-metadata at Stage 1 portable template compilation. Document language is
+metadata directly in canonical narrative rules at Stage 1 portable template compilation. Document language is
 selected from site policy at runtime. It also indexes
 the compiled entry-reference relationships by their exact physical owner
-locations. The plan holds read-only configuration references and no patient
-values. The existing presentation functions select and format contributions,
+locations. The rules contain no patient values. The existing presentation functions select and format contributions,
 choose coalesce winners, preserve sparse occurrence identity, and generate
 record/version-local fragment IDs for each actual record. This introduces no
-new narrative syntax. Stage 1 persists the prepared plan with references to
+new narrative syntax. Stage 1 emits the rules with references to
 retained dataset field and CDA placeholder definitions; `runtime.narrative`
-executes it. Unit tests can prepare and execute plans directly.
+derives its own indexes and executes them. Construction component tests can exercise
+compilation and execution directly.
 
 Every present executable field mapping is also presented in the narrative of
 its owning CDA section. Direct mappings to the section text remain paragraphs;

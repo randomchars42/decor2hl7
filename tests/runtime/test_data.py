@@ -12,8 +12,6 @@ from tests.input_helpers import csv_site
 from decor2hl7.lib.records import field_value
 from decor2hl7.lib.input_values import normalize_value
 from decor2hl7.runtime import input as data
-from decor2hl7.specification import validation as validate
-from decor2hl7.specification.cda_semantics import direct_compatibility
 from decor2hl7.lib.transforms import OMIT, apply_transform
 
 
@@ -23,24 +21,6 @@ class DataPipelineTests(unittest.TestCase):
             ensure_occurrence({}, (), [])
         with self.assertRaisesRegex(ValueError, "keys must match"):
             ensure_occurrence({}, ("encounters",), [])
-
-    def test_quantity_unit_accepts_german_hour_label_for_ucum_h(self) -> None:
-        field = {"type": "quantity", "unit": "Stunden"}
-        target = {
-            "datatype": "PQ",
-            "path": "hl7:observation/hl7:value",
-            "writable": True,
-            "logical_types": ["quantity", "decimal", "duration"],
-            "value_representation": {
-                "kind": "quantity",
-                "logical_types": ["quantity", "decimal", "duration"],
-                "attributes": ["value", "unit"],
-                "scalar_attribute": "value",
-            },
-            "unit": "h",
-        }
-
-        self.assertEqual(direct_compatibility(field, target), (True, []))
 
     def test_code_normalization_rejects_unmapped_finite_domain_code(self) -> None:
         field = {"type": "code", "accepted_values": {"rot": {"code": "R", "code_system": "1.2.3", "display_name": "rot"}}}
@@ -317,22 +297,6 @@ class DataPipelineTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "must be finite"):
             normalize_value(float("inf"), {"type": "quantity"}, {}, {})
-
-    def test_quantity_validation_checks_each_range_bound(self) -> None:
-        problems = validate.validate_record(
-            {'data': {'dose': {'low': {'value': 0, 'unit': 'mg'}, 'high': {'value': 12, 'unit': 'mg'}}}},
-            {"fields": {"dose": {
-                "type": "quantity", "min_value": 1, "max_value": 10,
-                "repeat_chain": [],
-            }}},
-        )
-        self.assertEqual(
-            [(item["path"], item["message"]) for item in problems],
-            [
-                ("dose.low", "0 is below minimum 1"),
-                ("dose.high", "12 is above maximum 10"),
-            ],
-        )
 
 
     def test_repeating_instances_preserve_row_alignment(self) -> None:

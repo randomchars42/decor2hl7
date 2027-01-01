@@ -127,10 +127,12 @@ None imports a workflow. Stage 1's `specification/handoff.py` compiles from admi
 and reviewed decisions and verifies derived repeat alignments against the
 binding compiler. `runtime/template.py` indexes the canonical particle tree,
 slots, expressions and narrative rules without importing the compiler.
-The in-memory execution plan types in `lib/template.py` are not serialized.
+Stage 1 emits the canonical products directly, without building runtime plans.
+The derived execution plan types in `runtime/plans.py` belong only to Stage 3
+and are not serialized.
 Neither the complete CDA model nor its formal validation evidence crosses the
-handoff. Reference tests compare actual construction under the canonical
-reader with the directly compiled execution rules and verify authored cases
+handoff. Reference tests pin the reviewed canonical product digests and deterministic
+XML, assignment and verification-evidence digests, and verify authored cases
 with independent formal dataset and CDA validation.
 
 Formal verification, assertions, XSD and Schematron remain Stage 1's responsibility.

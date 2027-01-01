@@ -171,17 +171,17 @@ required-value completion steps. These steps consume compiled representations an
 occurrence context; they do not select clinical mappings or re-read ART-DECOR.
 
 
-During Stage 1 portable template compilation, `specification.tree.compile_tree()` indexes the existing
-compiled physical tree in memory. The plan resolves dotted target locations,
+During Stage 1 portable template compilation, `specification.tree.compile_document()`
+emits the reachable canonical XML particle tree directly. It resolves dotted target locations,
 repeat dependencies, subtree target membership, XML particle order and names,
 fixed attributes and single-code constraints, representation targets, system
 roles, datatype companion relationships, and the admitted replacement position.
-It holds read-only compiled model references, not clinical or delivery state.
+It retains only executable dependencies and diagnostic identities, not clinical or delivery state.
 The original physical source indices remain distinct from render order,
 including within transparent includes and selected choice branches.
 
 `runtime.render` keeps the same ElementTree traversal and per-occurrence checks.
-It imports the shared plan types and value contracts, not the tree compiler,
+It imports runtime-owned plan types and shared value contracts, not the tree compiler,
 datatype catalogue or formal conformance validators.
 Assignments determine activation, repeat counts, choice selection and
 conditional values; the prepared metadata never activates a branch itself.
@@ -189,8 +189,7 @@ Required-value completion remains part of rendering. Assertions and compound
 datatype/co-occurrence checks run separately through
 `decor2hl7-spec validate-transformation REPORT` using actual assignments and
 XML context locations. Runtime does not evaluate these formal checks.
-The specification compiler persists the tree plan as part of the executable
-JSON template with references to the physical model, preserving the existing
-constraint representation. Stage 2 copies the portable artifacts unchanged and
-runtime restores the persisted plan. Single-record unit tests prepare it
-through the same compilation function.
+Stage 2 copies the portable artifacts unchanged. Stage 3 derives in-memory
+indexes from the canonical tree; it does not restore a persisted Python plan.
+Construction component tests exercise the compiler and reader together; runtime
+recovery tests use an independently stored canonical deployment fixture.

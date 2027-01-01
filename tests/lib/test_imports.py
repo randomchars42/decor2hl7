@@ -30,7 +30,7 @@ class ImportTests(unittest.TestCase):
             "import sys; "
             "from decor2hl7.runtime import input as data; "
             "assert data.__name__ == 'decor2hl7.runtime.input'; "
-            "assert not ({'decor2hl7.lib.template', 'decor2hl7.runtime.render', 'decor2hl7.runtime.template'} & sys.modules.keys())"
+            "assert not ({'decor2hl7.runtime.plans', 'decor2hl7.runtime.render', 'decor2hl7.runtime.template'} & sys.modules.keys())"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -87,7 +87,7 @@ class ImportTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 forbidden = {f"decor2hl7.{other}" for other in stages if other != stage}
                 if stage == "site":
-                    forbidden.update({"decor2hl7.lib.template", "decor2hl7.lib.execution_template", "decor2hl7.lib.records"})
+                    forbidden.update({"decor2hl7.runtime.plans", "decor2hl7.lib.execution_template", "decor2hl7.lib.records"})
                 if stage != "runtime":
                     forbidden.update({"decor2hl7.runtime.input", "decor2hl7.runtime.csv"})
                 result = self._run_isolated(

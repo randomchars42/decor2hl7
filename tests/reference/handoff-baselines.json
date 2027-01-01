@@ -1,0 +1,98 @@
+{
+  "2026.1.2": {
+    "input_definition_sha256": "881d6325c2b432d043e1fe1627b563118c9d5ebf18922cd8acccea71604905a6",
+    "template_sha256": "3ad32b194288c27b16e617c9eb21bffe49fd4431076933a00b8f63f1ccd00f6f",
+    "cases": [
+      {
+        "key": "SCENARIO-01",
+        "xml_sha256": "5c9806b0d118f1b17a84cf450296853653d2e5b3a0adc47ebaab7f251fb7ccff",
+        "warnings": [],
+        "assigned_sha256": "15e841f34a19a9a7d7f6d289b031dda06e533faed2fc09a4bbd959a10ace4c3b",
+        "evidence_sha256": "a38935014cddf78a59b4e4a9caf3020c21f4c9fa1c5c2a17992e0e5366fc35f7"
+      },
+      {
+        "key": "SCENARIO-02",
+        "xml_sha256": "d5cfd91d0a5f4bafee47977a27bcda6ae5f3027c683752b04c54a0e3cd23c79d",
+        "warnings": [],
+        "assigned_sha256": "b3fb9d91a8542df086a118ff6be9fa7e40b9132d1d9287e3c2ee7d1e71ef2422",
+        "evidence_sha256": "d74bb24ffb7ace053ef38a574d86f959c12951955da1e96c747dc44c0d037eff"
+      },
+      {
+        "key": "SCENARIO-03",
+        "xml_sha256": "ef04083d42eabe32a4ef8cafefd293aca905f10fb808aed6359c6437453a3651",
+        "warnings": [],
+        "assigned_sha256": "011de960af739a840edd6243f29f46ff1f8430c26f5ee8b2ca109dbf7d20bd78",
+        "evidence_sha256": "eb6f036551a455b60e8777eba54f4076fc06413058e14656063c30f8500af0e5"
+      },
+      {
+        "key": "SCENARIO-04",
+        "xml_sha256": "5902ff6ea35381ddf0a1061df18baea8d2b0cebdd5e0adf40706e530ff74f0f2",
+        "warnings": [],
+        "assigned_sha256": "fb60081fff05c35d308b9fdee9dd8d8d76db1bd74cd0f483e4de9cfee7528513",
+        "evidence_sha256": "62fee5df67bfe6f2a337422ceccfe8687015b09d9d2752c278730b50cb27ba3a"
+      },
+      {
+        "key": "SCENARIO-05",
+        "xml_sha256": "96cd864cd84c27b7c673b5ccf498b8fef192b4ff3067cca1bdff2c83ea710527",
+        "warnings": [],
+        "assigned_sha256": "c036f3a6c818e9dc748f0a093f9c368bf5aeec847df36aaded4806cffe1dfd8c",
+        "evidence_sha256": "bb8ab684d5f77a9082c024f4edf4bba2f6df1bc99ffd35f05fc727bd9fd5a1a9"
+      },
+      {
+        "key": "SCENARIO-06",
+        "xml_sha256": "0f3f70d7b89ac3d396477a8e0c97a45539e65e6fa0c952d9fa88638ad88f3c73",
+        "warnings": [],
+        "assigned_sha256": "53d7137151458055cea8540732b0e740441db9899c7878f700b63c379854ea19",
+        "evidence_sha256": "ac0cccfbd71edee9d57e9026b7f9376e504fbc3e3f4b1efbd083154c92f881e3"
+      }
+    ]
+  },
+  "2026.1.3": {
+    "input_definition_sha256": "bc45a1a7341bed103f51acdbb54ff91341ad68789a2c1acaa4c08798534b8c62",
+    "template_sha256": "d9ce89c9b4d6b09d4e82571873108b102179b90a5fd497a582535264be5686bc",
+    "cases": [
+      {
+        "key": "SCENARIO-01",
+        "xml_sha256": "87520ef0d1ca7bafc8ca1e80b29b11b7f0c45f3aeef97487b24923c5e44647a2",
+        "warnings": [],
+        "assigned_sha256": "7feeeace5e58921357b6e23c0537a56cb4c0585ff827b71c69a54e7e9f381eb9",
+        "evidence_sha256": "22d00fb24239cbb31a949b5e72abbc28d749ba60740d06f715aa45852992df69"
+      },
+      {
+        "key": "SCENARIO-02",
+        "xml_sha256": "36da2a223a01132dee9f86dcf44580cd88969a42afb35bd88cb2517cab07792b",
+        "warnings": [],
+        "assigned_sha256": "5def0984dfd614a88ff5610dc18442d31efa17b1ee278a0985d4351ed4f6f821",
+        "evidence_sha256": "a6182ddc6bb2c4595e53cd99f065ea8e7bfe02880cd1d9c65f08a7c13005179f"
+      },
+      {
+        "key": "SCENARIO-03",
+        "xml_sha256": "58b06f540fe47584b72a9223bbe01d5058a945262491ceff35d96ee68f872a9e",
+        "warnings": [],
+        "assigned_sha256": "18cab43cac6a7e5a302d9d16658e8c826d0b24274287869fb94e6ceaabf9662d",
+        "evidence_sha256": "f673af245f65bfe05954e23bb4fc1de04355dbeccb877bb332e5d54334d825b1"
+      },
+      {
+        "key": "SCENARIO-04",
+        "xml_sha256": "75ca4510d04a294489e038c7d14d4e5e2b65bd39f9adcc580f0c6d175998f962",
+        "warnings": [],
+        "assigned_sha256": "3706f58cf753d4c5354a769be5668646c1b8f73768e806e58b072ea5631308e2",
+        "evidence_sha256": "b37f33d1b8ddcf799770ffa104705e715d6799b8f10e69bba6b1d2ccc66bd223"
+      },
+      {
+        "key": "SCENARIO-05",
+        "xml_sha256": "8e6fdb02187cbd4db83cb4f6cd9e4aa8c32d6d139ec881b03843744f19e41e9c",
+        "warnings": [],
+        "assigned_sha256": "0e8bef0740424fc7902d24b85c0a4f3edb0939098a515e0b993c85814ab04744",
+        "evidence_sha256": "4a645ddf1380508579619124ccc361d08e2e6529906c008fbfee10d2dcaf5cfb"
+      },
+      {
+        "key": "SCENARIO-06",
+        "xml_sha256": "1e5b31d720c6ddddc569f0142cb315d4cf3b5e92df886c6d76ec466e9bdf2798",
+        "warnings": [],
+        "assigned_sha256": "51eb15034edd3d0635fe5553ed3cc88f31acec182a282adfdbb9fdffc0565524",
+        "evidence_sha256": "4b86da7849ce0c461c3e0b4ce53d636a7aff70f640ea1e92e4e5cb88c986da5d"
+      }
+    ]
+  }
+}

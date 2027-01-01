@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Any, Mapping
-from .bindings import for_each_target_positions, physical_target_name, structure_rules, structure_sources
-from ..lib.template import StructureSource, NarrativeSection, NarrativeSource, NarrativeLink, NarrativePlan
+from typing import Any, Mapping, Callable
+from .bindings import for_each_target_positions, physical_target_name, structure_rules
 from .contracts import mapping_rules
 
 
@@ -195,7 +194,7 @@ def _section_index(cda: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[s
     return sections, target_sections
 
 
-def _compile_links(targets: Mapping[str, Any]) -> tuple[NarrativeLink, ...]:
+def _compile_links(targets: Mapping[str, Any]) -> list[dict[str, Any]]:
     # Index the exact physical owner prefixes once, not every target for every
     # record/entry. Retain the source-name order of reference completion.
     links: list[tuple[str, str, str, str, int, int, str]] = []
@@ -227,77 +226,64 @@ def _compile_links(targets: Mapping[str, Any]) -> tuple[NarrativeLink, ...]:
                     members = owners.get(".".join(parts[:depth]))
                     if members is not None:
                         members.add(name)
-    return tuple(
-        NarrativeLink(name, reference, section, depth, section_depth, frozenset(owners[owner]), label)
+    return [
+        {"source_name": name, "reference_name": reference, "section_name": section,
+         "occurrence_depth": depth, "section_depth": section_depth,
+         "owner_targets": sorted(owners[owner]), "label": label}
         for name, reference, section, owner, depth, section_depth, label in links
-    )
+    ]
 
 
 def compile_narratives(
     model: Mapping[str, Any],
     cda: Mapping[str, Any],
     mapping: Mapping[str, Any],
-) -> NarrativePlan:
-    """Resolve section ownership, source projections and entry links once."""
+    explicit: set[str],
+    expression: Callable[[str, Mapping[str, Any] | None], str],
+) -> dict[str, Any]:
+    """Emit only reviewed narrative sources and their reachable sections."""
     sections, target_sections = _section_index(cda)
     targets = cda.get("targets", {})
     fields = model.get("fields", {})
-    prepared_sections: list[NarrativeSection] = []
     for section in sections:
         narrative_name = str(section.get("narrative_target") or "")
         title_name = str(section.get("title_target") or "")
         label = str(section.get("label") or "Section")
         title_target = targets.get(title_name, {})
-        title = str(
-            title_target.get("fixed_text")
-            if isinstance(title_target, Mapping) and title_target.get("fixed_text") is not None
-            else label
+        section.update(
+            title=str(title_target.get("fixed_text") if isinstance(title_target, Mapping)
+                      and title_target.get("fixed_text") is not None else label),
+            depth=len(targets.get(narrative_name, {}).get("repeat_ancestors", [])),
         )
-        prepared_sections.append(NarrativeSection(
-            narrative_name, title_name, label, title,
-            len(targets.get(narrative_name, {}).get("repeat_ancestors", [])),
-        ))
-    activation_targets = {
+    activation = {
         name: (section_id, len(target.get("repeat_ancestors", [])))
         for name, section_id in target_sections.items()
         for target in [targets.get(name, {})]
-        if isinstance(target, Mapping) and not target.get("system_value")
+        if name in explicit and isinstance(target, Mapping) and not target.get("system_value")
     }
-    structures = {str(item.get("id") or ""): item for item in structure_rules(mapping)}
-    coalesces = {
-        name: (
-            str(structure.get("policy") or "equal_or_error"),
-            tuple(
-                StructureSource(str(spec["source"]), fields.get(str(spec["source"]), {}), spec.get("transform"))
-                for spec in structure_sources(structure)
-            ),
-        )
-        for name, structure in structures.items()
-        if structure.get("type") == "coalesce"
-    }
-    sources: list[NarrativeSource] = []
+    coalesces = {str(item.get("id") or "") for item in structure_rules(mapping)
+                 if item.get("type") == "coalesce"}
+    sources: list[dict[str, Any]] = []
 
     def prepare_source(
         source: str, field: Mapping[str, Any], label: str, section_id: int, target_name: str,
         *, transform: Mapping[str, Any] | None = None, presence: bool = False,
         coalesce: str | None = None, paragraph: bool = False, activate: bool = False,
     ) -> None:
+        if not activate and target_name not in explicit:
+            return
         chain = tuple(str(item) for item in field.get("repeat_chain", []))
-        section_depth = prepared_sections[section_id].depth
+        depth = sections[section_id]["depth"]
         positions = for_each_target_positions(field, targets.get(target_name, {}), cda, mapping)
-        section_indices: tuple[int | None, ...] | None = None
-        used: frozenset[int] = frozenset()
+        indices = None
         if positions is not None and len(positions) == len(chain):
             source_by_target = {target_position: index for index, target_position in enumerate(positions)}
-            section_indices = tuple(source_by_target.get(index) for index in range(section_depth))
-            used = frozenset(index for index in section_indices if index is not None)
-            local_chain = tuple(item for index, item in enumerate(chain) if index not in used)
-        else:
-            local_chain = chain[section_depth:]
-        sources.append(NarrativeSource(
-            source, field, label, section_id, target_name, len(chain), section_indices,
-            used, local_chain, transform, presence, coalesce, paragraph, activate,
-        ))
+            indices = [source_by_target.get(index) for index in range(depth)]
+        sources.append({
+            "field": source, "transform": transform, "section_id": section_id, "label": label,
+            "target_name": target_name, "section_indices": indices, "presence": presence,
+            "coalesce": coalesce, "paragraph": paragraph, "activate": activate,
+        })
 
     for source, selection in mapping.get("fields", {}).items():
         if selection is None:
@@ -314,11 +300,10 @@ def compile_narratives(
                 str(source), field, label, section_id, target_name,
                 transform=rule.get("transform"), presence=rule.get("mode") == "presence",
                 coalesce=structure_name if structure_name in coalesces else None,
-                paragraph=not structure_name and target_name == prepared_sections[section_id].narrative_target,
+                paragraph=not structure_name and target_name == sections[section_id]["narrative_target"],
             )
 
-    # Narrative-only contributions retain configuration order after structured
-    # mappings and may activate their own sections.
+    # Narrative-only contributions retain configuration order and activate their sections.
     for block in narrative_blocks(mapping):
         source = str(block.get("source") or "")
         target_name = str(block.get("section_target") or "")
@@ -326,11 +311,24 @@ def compile_narratives(
         field = fields.get(source, {})
         if section_id is None or not isinstance(field, Mapping):
             continue
-        prepare_source(
-            source, field, str(block.get("label") or field.get("name") or source),
-            section_id, target_name, activate=True,
-        )
-    return NarrativePlan(
-        tuple(prepared_sections), activation_targets, tuple(sources), coalesces,
-        _compile_links(targets),
-    )
+        prepare_source(source, field, str(block.get("label") or field.get("name") or source),
+                       section_id, target_name, activate=True)
+
+    section_ids = {index for index, _ in activation.values()} | {
+        row["section_id"] for row in sources if row["activate"]
+    }
+    return {
+        "sections": {
+            section["narrative_target"]: {key: value for key, value in section.items() if key != "narrative_target"}
+            for index in sorted(section_ids) for section in [sections[index]]
+        },
+        "sources": [
+            {**{key: value for key, value in row.items() if key not in {"field", "transform", "section_id"}},
+             "expression": expression(row["field"], row["transform"]),
+             "section": sections[row["section_id"]]["narrative_target"]}
+            for row in sources if row["section_id"] in section_ids
+        ],
+        "links": _compile_links(targets),
+        "activation": {name: [sections[index]["narrative_target"], depth]
+                       for name, (index, depth) in activation.items()},
+    }

@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any, Mapping
 
-from ..lib.template import (
+from .plans import (
     BindingPlan, FieldBinding, FieldRule, StructureBinding, StructureSource,
     NarrativeLink, NarrativePlan, NarrativeSection, NarrativeSource,
     PreparedNode, TreePlan, PreparedTemplate,
@@ -36,10 +36,25 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any], index: Map
             "locations": [],
         }
 
-    def source(expression: str) -> StructureSource:
-        row = value["expressions"][expression]
-        return StructureSource(row["field"], fields[row["field"]], row.get("transform"))
+    sources = expression_sources(value, fields)
+    tree = read_tree(value, targets, {**definition["domains"], **value["domains"]})
+    bindings = read_bindings(value, fields, sources, targets, occurrence_alignments(definition, value),
+                             {name: req["channel"] for name, req in definition["site_values"].items()})
+    narratives = read_narratives(value["narratives"], sources, chains, bindings.structures)
+    return PreparedTemplate(bindings, tree, narratives)
 
+
+def expression_sources(value: Mapping[str, Any], fields: Mapping[str, Any]) -> dict[str, StructureSource]:
+    return {
+        name: StructureSource(row["field"], fields[row["field"]], row.get("transform"))
+        for name, row in value["expressions"].items()
+    }
+
+
+def read_tree(
+    value: Mapping[str, Any], targets: dict[str, Any], domains: Mapping[str, Any],
+) -> TreePlan:
+    """Derive physical indexes from canonical particles and slot definitions."""
     def location(row: Mapping[str, Any]) -> Location:
         return tuple(map(int, row["id"].split(".")))
 
@@ -103,8 +118,8 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any], index: Map
         locations = sorted(tuple(map(int, key.split("."))) for key in target["locations"])
         target_locations[name] = tuple(locations)
         target["locations"] = [".".join(map(str, parts)) for parts in locations]
-    tree = TreePlan(
-        [document], targets, {**definition["domains"], **value["domains"]},
+    return TreePlan(
+        [document], targets, domains,
         nodes, target_locations, repeat_sources, tuple(value["namespaces"].items()),
         tuple((name, target["system_value"]) for name, target in targets.items() if target.get("system_value") and target.get("writable") and len(target["locations"]) == 1),
         tuple(sorted(roles, key=lambda role: role[0])),
@@ -112,9 +127,15 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any], index: Map
         frozenset(value["replacement"]) if value["replacement"] is not None else None,
     )
 
+def read_bindings(
+    value: Mapping[str, Any], fields: Mapping[str, Any], sources: Mapping[str, StructureSource],
+    targets: Mapping[str, Any], alignments: list[tuple[list[int] | None, int] | None],
+    requirements: Mapping[str, str],
+) -> BindingPlan:
+    """Index canonical scalar and compound assignment rules."""
     field_rules: dict[str, list[FieldRule]] = defaultdict(list)
-    for rule, alignment in zip(value["assignments"], occurrence_alignments(definition, value), strict=True):
-        expr = source(rule["expression"])
+    for rule, alignment in zip(value["assignments"], alignments, strict=True):
+        expr = sources[rule["expression"]]
         positions, depth = alignment if alignment is not None else (None, 0)
         field_rules[expr.path].append(FieldRule(
             rule["slot"], targets[rule["slot"]], expr.transform, rule["mode"],
@@ -126,24 +147,29 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any], index: Map
         if kind == "for_each":
             continue
         branches = rule.get("branches", [])
-        sources = tuple(source(key) for key in (
+        rule_sources = tuple(sources[key] for key in (
             [branch["expression"] for branch in branches] if kind == "repeat_by_discriminator" else rule["sources"]
         ))
         structures.append(StructureBinding(
-            kind, rule["id"], rule["options"], rule["slot"], sources,
+            kind, rule["id"], rule["options"], rule["slot"], rule_sources,
             tuple(branch["constants"] for branch in branches), rule.get("depth", 0),
         ))
-    bindings = BindingPlan(
+    return BindingPlan(
         tuple(FieldBinding(path, fields[path], tuple(rules)) for path, rules in field_rules.items()),
-        tuple(structures), targets, value["defaults"], value["null_flavor"],
-        {name: req["channel"] for name, req in definition["site_values"].items()},
+        tuple(structures), targets, value["defaults"], value["null_flavor"], requirements,
     )
-    narrative = value["narratives"]
+
+
+def read_narratives(
+    narrative: Mapping[str, Any], sources: Mapping[str, StructureSource],
+    chains: Mapping[str, tuple[str, ...]], structures: tuple[StructureBinding, ...],
+) -> NarrativePlan:
+    """Index canonical section and narrative rules."""
     sections = tuple(NarrativeSection(narrative_target=name, **row) for name, row in narrative["sections"].items())
     section_ids = {section.narrative_target: index for index, section in enumerate(sections)}
     narrative_sources = []
     for row in narrative["sources"]:
-        expr = source(row["expression"])
+        expr = sources[row["expression"]]
         section_id = section_ids[row["section"]]
         chain = chains[expr.path]
         indices = tuple(row["section_indices"]) if row["section_indices"] is not None else None
@@ -158,9 +184,8 @@ def _prepare(definition: Mapping[str, Any], value: Mapping[str, Any], index: Map
         rule.rule_id: (str(rule.rule.get("policy") or "equal_or_error"), rule.sources)
         for rule in structures if rule.kind == "coalesce" and any(src.coalesce == rule.rule_id for src in narrative_sources)
     }
-    narratives = NarrativePlan(
+    return NarrativePlan(
         sections, {name: (section_ids[section], depth) for name, (section, depth) in narrative["activation"].items()},
         tuple(narrative_sources), coalesces,
         tuple(NarrativeLink(**{**row, "owner_targets": frozenset(row["owner_targets"])}) for row in narrative["links"]),
     )
-    return PreparedTemplate(bindings, tree, narratives)

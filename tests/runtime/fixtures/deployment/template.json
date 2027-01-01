@@ -1,0 +1,81 @@
+{
+  "document": {
+    "id": "0",
+    "name": "hl7:ClinicalDocument",
+    "kind": "element",
+    "occurs": [
+      1,
+      1
+    ],
+    "qname": "{urn:hl7-org:v3}ClinicalDocument",
+    "children": [
+      {
+        "id": "0.0",
+        "name": "hl7:text",
+        "kind": "element",
+        "occurs": [
+          0,
+          1
+        ],
+        "qname": "{urn:hl7-org:v3}text",
+        "datatype": "ST",
+        "representation": "Document.note",
+        "slots": [
+          "Document.note"
+        ]
+      },
+      {
+        "id": "0.1",
+        "name": "hl7:relatedDocument",
+        "kind": "element",
+        "occurs": [
+          0,
+          null
+        ],
+        "qname": "{urn:hl7-org:v3}relatedDocument"
+      }
+    ]
+  },
+  "namespaces": {},
+  "companions": [],
+  "replacement": [],
+  "slots": {
+    "Document.note": {
+      "path": "hl7:ClinicalDocument/hl7:text",
+      "datatype": "ST",
+      "logical_types": [
+        "text"
+      ],
+      "renderable": true,
+      "writable": true,
+      "value_representation": {
+        "kind": "element_text",
+        "logical_types": [
+          "text"
+        ]
+      }
+    }
+  },
+  "domains": {},
+  "expressions": {
+    "e1": {
+      "field": "note"
+    }
+  },
+  "assignments": [
+    {
+      "slot": "Document.note",
+      "expression": "e1",
+      "mode": "assign"
+    }
+  ],
+  "structures": [],
+  "null_flavor": "NI",
+  "defaults": {},
+  "narratives": {
+    "sections": {},
+    "sources": [],
+    "links": [],
+    "activation": {}
+  }
+}
