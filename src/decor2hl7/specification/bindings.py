@@ -152,17 +152,8 @@ def construction_supplied_targets(
     target defaults, declared site requirements, and
     constants owned by structural rules.
     """
-    datapoints = cda.get("datapoints", {})
-
     def physical(name: Any) -> str:
-        configured = str(name or "")
-        logical = (
-            datapoints.get(configured, {})
-            if isinstance(datapoints, Mapping) else {}
-        )
-        if isinstance(logical, Mapping) and logical.get("cda_target"):
-            return str(logical["cda_target"])
-        return configured
+        return str(name or "")
 
     supplied: set[str] = set()
     for selection in mapping.get("fields", {}).values():
@@ -194,17 +185,8 @@ def _construction_activating_targets(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
 ) -> set[str]:
     """Return capabilities that may select an otherwise optional branch."""
-    datapoints = cda.get("datapoints", {})
-
     def physical(name: Any) -> str:
-        configured = str(name or "")
-        logical = (
-            datapoints.get(configured, {})
-            if isinstance(datapoints, Mapping) else {}
-        )
-        if isinstance(logical, Mapping) and logical.get("cda_target"):
-            return str(logical["cda_target"])
-        return configured
+        return str(name or "")
 
     activating: set[str] = set()
     for selection in mapping.get("fields", {}).values():
@@ -457,13 +439,6 @@ def required_unmapped_null_flavor(mapping: Mapping[str, Any]) -> str:
     return flavor
 
 
-def _physical_default_target(cda: Mapping[str, Any], configured: str) -> str:
-    datapoint = cda.get("datapoints", {}).get(configured, {})
-    if isinstance(datapoint, Mapping) and datapoint.get("cda_target"):
-        return str(datapoint["cda_target"])
-    return configured
-
-
 def site_requirement_targets(
     cda: Mapping[str, Any], mapping: Mapping[str, Any],
     *, channels: set[str] | None = None,
@@ -490,7 +465,7 @@ def site_requirement_targets(
             or not isinstance(reason, str) or not reason.strip()
         ):
             continue
-        physical = _physical_default_target(cda, str(configured))
+        physical = str(configured)
         target = targets.get(physical)
         if (
             not isinstance(target, Mapping)
@@ -539,7 +514,7 @@ def validate_site_requirements(
         if not isinstance(reason, str) or not reason.strip():
             errors.append(f"{prefix}.reason must be non-empty text")
 
-        physical = _physical_default_target(cda, name)
+        physical = name
         target = targets.get(physical)
         if not isinstance(target, Mapping):
             errors.append(f"{prefix} references unknown CDA target {physical!r}")
@@ -638,7 +613,7 @@ def target_default_values(
             raise ValueError(
                 f"cda-mapping: target_defaults[{name!r}] must be an object"
             )
-        physical = _physical_default_target(cda, name)
+        physical = name
         value = (
             {"nullFlavor": str(rule.get("nullFlavor") or "")}
             if "nullFlavor" in rule else rule.get("value")
@@ -745,7 +720,7 @@ def validate_target_defaults(
         if has_value and (not isinstance(reason, str) or not reason.strip()):
             errors.append(f"{prefix}.reason must be non-empty text for a value default")
 
-        physical = _physical_default_target(cda, name)
+        physical = name
         target = targets.get(physical)
         if not isinstance(target, Mapping):
             errors.append(f"{prefix} references unknown CDA target {physical!r}")
@@ -833,26 +808,37 @@ def _permits_element_null_flavor(
     return False
 
 
-def physical_target_name(
-    cda: Mapping[str, Any], rule: Mapping[str, Any]
-) -> str:
-    """Resolve one logical mapping target to its compiled physical CDA target.
-
-    A rule may repeat the physical target explicitly for portability, but that
-    declaration must agree with the compiled logical datapoint.  Keeping this
-    check at the shared mapping boundary ensures reports cannot describe a
-    rule that runtime construction would reject.
-    """
+def physical_target_name(cda: Mapping[str, Any], rule: Mapping[str, Any]) -> str:
+    """A physical target is named directly; a logical label has an explicit physical target."""
     logical = str(rule.get("target") or "")
-    datapoint = cda.get("datapoints", {}).get(logical, {})
-    modeled = str(datapoint.get("cda_target") or "") if isinstance(datapoint, Mapping) else ""
     configured = cda_target_name(rule)
-    if modeled and configured and modeled != configured:
-        raise ValueError(
-            f"logical CDA datapoint {logical!r} resolves to {modeled!r}, "
-            f"but the mapping specifies {configured!r}"
-        )
-    return modeled or configured
+    if logical in cda.get("targets", {}) and configured != logical:
+        raise ValueError(f"physical CDA target {logical!r} resolves to itself, not {configured!r}")
+    return configured
+
+
+def validate_logical_targets(cda: Mapping[str, Any], mapping: Mapping[str, Any]) -> None:
+    """Check that logical occurrence labels agree with reviewed owner identities.
+
+    Labels are mapping data, never properties of the physical CDA model. A
+    label may be introduced by an explicit new mapping rule, but all its
+    claims (including structure branches and existing identity records) must
+    resolve to the same physical target.
+    """
+    identities = mapping.get("target_identities", {})
+    claimed: dict[str, str] = {}
+    rules: list[Mapping[str, Any]] = [rule for choice in mapping.get("fields", {}).values() for rule in mapping_rules(choice)]
+    for structure in structure_rules(mapping):
+        rules.extend(branch for branch in structure.get("branches", []) if isinstance(branch, Mapping) and branch.get("target"))
+    for rule in rules:
+        logical = str(rule.get("target") or "")
+        physical = physical_target_name(cda, rule)
+        owner = identities.get(logical, {}) if isinstance(identities, Mapping) else {}
+        modeled = str(owner.get("cda_target") or "") if isinstance(owner, Mapping) else ""
+        previous = claimed.setdefault(logical, physical)
+        for expected in (previous, modeled):
+            if expected and expected != physical:
+                raise ValueError(f"logical CDA datapoint {logical!r} resolves to {expected!r}, but the mapping specifies {physical!r}")
 
 
 def non_null_requirement_satisfied(
@@ -899,8 +885,7 @@ def for_each_target_positions(
     repeat level, the index of its bound CDA repeat ancestor.
     """
     chain = list(
-        field.get("repeat_chain")
-        or ([] if not field.get("repeat") else [field.get("repeat")])
+        field.get("repeat_chain", [])
     )
     if not chain:
         return []
@@ -935,6 +920,7 @@ def compile_assignments(
     expression: Callable[[str, Mapping[str, Any] | None], str],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[tuple[list[int] | None, int] | None]]:
     """Emit canonical assignments and structures; retain alignment only for verification."""
+    validate_logical_targets(cda, mapping)
     targets = cda.get("targets", {})
     fields = model.get("fields", {})
     assignments: list[dict[str, Any]] = []

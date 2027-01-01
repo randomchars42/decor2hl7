@@ -175,11 +175,6 @@ class CdaDatatypeTests(unittest.TestCase):
                     "source": "DTr1_IVL_TS.sch",
                 }]},
             }
-            # A reviewed physical target remains selectable even when the
-            # generated proposal has a non-empty logical datapoint registry.
-            compiled["datapoints"] = {
-                "unrelated.logical": {"cda_target": low_name},
-            }
             csv_mapping = {"fields": {"event": None}}
             low_mapping = {"fields": {"event": low_name}}
             self.assertEqual(
@@ -456,7 +451,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 "EIVL_TS",
             )
 
-            proposal, audit, _, details = cda_mapping_audit(
+            proposal, audit, details = cda_mapping_audit(
                 model, compiled, [source]
             )
             self.assertIsNone(proposal["fields"]["timing.offset"])
@@ -495,7 +490,7 @@ class CdaDatatypeTests(unittest.TestCase):
                     "timing.offset": offset_field,
                 },
             }
-            paired, _, _, _ = cda_mapping_audit(
+            paired, _, _ = cda_mapping_audit(
                 paired_model, compiled, [source]
             )
             self.assertEqual(paired["fields"]["timing.event"], event_name)
@@ -2308,7 +2303,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertEqual(compiled["datatype_inventory"]["datatype"], ["AD"])
             self.assertEqual(compiled["datatype_inventory"]["alias"], ["PN"])
 
-            proposal, _, report, _ = cda_mapping_audit(model, compiled, [source])
+            proposal, _, report = cda_mapping_audit(model, compiled, [source])
             self.assertEqual(
                 proposal["fields"]["patient.anschrift.postleitzahl"], postcode_name,
                 report,

@@ -1,63 +1,33 @@
-"""Fetch a recursively closed specification through the current API.
+"""Fetch and resolve the selected transaction dependency closure.
 
-The release is the cache scope; a transaction owns only ``transaction.xml``
-and ``closure.json``. Shared datasets/templates/value sets/concepts are stored
-once below ``spec/<release>/`` and may be reused by other transactions in the
-same release.
-
-The selected transaction and its exact artifact dependencies define build
-truth. A live project extract is fetched once as *evidence only*: it may
-provide historical associations, formal origins, and relationships for mapping analysis but never changes
-model/template selection.
+The release owns the cache; a transaction owns only its selection and closure.
+Exact artifact dependencies define build truth. A live project extract provides
+mapping evidence but never changes executable model/template selection.
 """
 
 from __future__ import annotations
-
-import hashlib
 import json
-import re
 import urllib.error
 import xml.etree.ElementTree as ET
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol, TypedDict, cast
-
-from .api import (
-    artifact_representations,
-    openapi_url,
-    project_extract_url,
-    project_url,
-    projects_url,
-    transaction_representations,
-    validate_openapi,
-    valueset_expansion_url,
-)
+from .api import artifact_representations, openapi_url, project_extract_url, project_url, projects_url, transaction_representations, validate_openapi, valueset_expansion_url
 from .client import DEFAULT_API_BASE, FINAL_STATUS, get
 from .artifacts import REQUIRED_ROLES
-from .sources import (
-    SATISFYING_COMPLETENESS, apply_source_hint, builtin_payload, resolve_alias,
-)
+from .sources import SATISFYING_COMPLETENESS, apply_source_hint, builtin_payload, resolve_alias
 from .expansion import expansion_status
 from .xml import local, parse_text
-from .references import (
-    KIND_ORDER, KINDS, TEMPLATE_PROTOTYPE_RELATIONSHIP, Want,
-    display_references, hard_references,
-    original_references, soft_references,
-)
-from .resolution import (
-    candidate_projects as _candidate_projects,
-    load_artifact_owners as _load_artifact_owners,
-    payload_artifact_owner as _payload_artifact_owner,
-    project_owner as _owner,
-    remember_artifact_owner as _remember_artifact_owner,
-    write_artifact_owners as _write_artifact_owners,
-)
+from .references import KIND_ORDER, KINDS, TEMPLATE_PROTOTYPE_RELATIONSHIP, Want, display_references, hard_references, original_references, soft_references
+from .resolution import candidate_projects as _candidate_projects, load_artifact_owners as _load_artifact_owners, payload_artifact_owner as _payload_artifact_owner, project_owner as _owner, remember_artifact_owner as _remember_artifact_owner, write_artifact_owners as _write_artifact_owners
 from ...lib.io import load_json, write_json
 from ..compile.core import CORE_FILES, CORE_RAW_BASE, CORE_REVISION
 from ..compile.extensions import CdaExtension, normalize_extensions
-from ..cda_validation import VALIDATION_ARCHIVES, package_archive_path, validation_package_problems
+from ..cda_validation import VALIDATION_ARCHIVES, package_archive_path
 from ..conformance import extract_validation_packages
+from .payload import _filename, _identity, _inventory, _key, _matching_embedded, _parse, _payload_matches_request, _resolved_effective_date, _satisfied, _valueset_needs_expansion, classify_payload
+from .cache import CachedRepresentations, _cached_representations, _digest, _existing_cache_payload, _previous_resource, _store_representation
 
 
 class RequestBudgetExceeded(RuntimeError):
@@ -71,13 +41,16 @@ class RequestBudget(TypedDict):
     made: int
     max: int
 
+
 def _emit(progress: Progress | None, message: str) -> None:
     if progress is not None:
         progress(message)
 
+
 def _resource_label(want: Mapping[str, str]) -> str:
     effective = want.get("effective_date") or "dynamic"
     return f"{want.get('kind', 'resource')} {want.get('id', '?')} @ {effective}"
+
 
 def _size_text(size: int) -> str:
     if size < 1024:
@@ -86,208 +59,6 @@ def _size_text(size: int) -> str:
         return f"{size / 1024:.1f} KiB"
     return f"{size / (1024 * 1024):.1f} MiB"
 
-def _safe(text: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]+", "_", text).strip("_") or "resource"
-
-def _digest(payload: bytes) -> str:
-    return hashlib.sha256(payload).hexdigest()
-
-def _identity(
-    want: Mapping[str, object],
-    *,
-    project: str = "",
-    effective_date: str = "",
-    api_base: str = "",
-) -> dict[str, str]:
-    """Return the complete retrieval identity recorded with cached artifacts."""
-    return {
-        "type": str(want.get("kind") or ""),
-        "id": str(want.get("id") or ""),
-        "effective_date": effective_date
-        or str(want.get("effective_date") or "dynamic"),
-        "project": project or str(want.get("project") or ""),
-        "api_base": api_base
-        or str(want.get("api_base") or DEFAULT_API_BASE),
-        **({"context_id": str(want["dataset"])} if want.get("dataset") else {}),
-        **(
-            {"context_effective_date": str(want["dataset_effective_date"])}
-            if want.get("dataset_effective_date") else {}
-        ),
-    }
-
-def _key(want: Mapping[str, object]) -> str:
-    effective = str(want.get("effective_date") or "")
-    suffix = f"@{effective}" if effective else ""
-    key = f"{want['kind']}:{want['id']}{suffix}"
-    dataset = str(want.get("dataset") or "")
-    if dataset:
-        dataset_date = str(want.get("dataset_effective_date") or "")
-        key += f"|context={dataset}{('@' + dataset_date) if dataset_date else ''}"
-    return key
-
-def _filename(want: Mapping[str, object], form: str = "analysis") -> str:
-    stamp = _safe(str(want.get("effective_date") or ""))
-    name = _safe(str(want["id"]))
-    if stamp:
-        name += f"_{stamp}"
-    directory = {
-        "dataset": "datasets",
-        "template": "templates",
-        "valueset": "valuesets",
-        "codesystem": "codesystems",
-        "concept": "concepts",
-    }[str(want["kind"])]
-    suffix = "" if form == "analysis" else f".{form}"
-    return f"{directory}/{name}{suffix}.xml"
-
-def classify_payload(payload: bytes) -> tuple[str, str]:
-    """Return ``ok``, ``empty`` or ``unparseable`` for a service response."""
-    if not payload.strip():
-        return "empty", "zero bytes"
-    try:
-        root, _ = parse_text(payload.decode("utf-8", "replace"))
-    except (ET.ParseError, ValueError) as error:
-        return "unparseable", str(error)
-    if len(list(root)) == 0 and not (root.text or "").strip():
-        return "empty", f"<{local(root.tag)}/> with no content"
-    return "ok", ""
-
-def _parse(path: Path) -> ET.Element | None:
-    try:
-        return parse_text(path.read_text(encoding="utf-8", errors="replace"))[0]
-    except (ET.ParseError, OSError):
-        return None
-
-def _valueset_complete(
-    node: ET.Element, document: ET.Element | None = None,
-) -> bool:
-    resources = document if document is not None else node
-    members = any(
-        local(child.tag) in {"concept", "exception"}
-        and child.get("code")
-        and child.get("codeSystem")
-        for child in node.iter()
-    )
-    if not members:
-        return False
-    local_value_sets = {
-        child.get("id") for child in resources.iter()
-        if local(child.tag) == "valueSet" and child.get("id")
-    }
-    local_code_systems = {
-        child.get("id") for child in resources.iter()
-        if local(child.tag) == "codeSystem" and child.get("id")
-    }
-    for child in node.iter():
-        if local(child.tag) != "include":
-            continue
-        if child.get("ref") and child.get("ref") not in local_value_sets:
-            return False
-        if (
-            child.get("codeSystem")
-            and child.get("codeSystem") not in local_code_systems
-        ):
-            return False
-    return True
-
-def _valueset_needs_expansion(payload: bytes) -> bool:
-    try:
-        root, _ = parse_text(payload.decode("utf-8", "replace"))
-    except (ET.ParseError, ValueError):
-        return False
-    value_sets = [
-        node for node in root.iter() if local(node.tag) == "valueSet"
-    ]
-    if not value_sets and local(root.tag) == "valueSet":
-        value_sets = [root]
-    return (
-        any(local(node.tag) == "include" for node in root.iter())
-        or not value_sets
-        or any(not _valueset_complete(node, root) for node in value_sets)
-    )
-
-def _inventory(root: ET.Element | None) -> set[tuple[str, str, str]]:
-    """Resources already embedded in an XML document (kind, id, effectiveDate)."""
-    result: set[tuple[str, str, str]] = set()
-    if root is None:
-        return result
-    tags = {
-        "dataset": "dataset",
-        "concept": "concept",
-        "template": "template",
-        "valueSet": "valueset",
-        "codeSystem": "codesystem",
-    }
-    for node in root.iter():
-        kind = tags.get(local(node.tag))
-        ident = node.get("id")
-        if not kind or not ident:
-            continue
-        if kind == "template" and not (node.get("name") or node.get("displayName") or node.get("effectiveDate")):
-            continue
-        if kind == "valueset" and not _valueset_complete(node, root):
-            continue
-        result.add((kind, ident, node.get("effectiveDate") or ""))
-    return result
-
-def _satisfied(
-    want: Mapping[str, object], have: set[tuple[str, str, str]],
-) -> bool:
-    kind = str(want["kind"])
-    ident = str(want["id"])
-    effective = str(want.get("effective_date") or "")
-    if effective:
-        return (kind, ident, effective) in have
-    # A frozen embedded revision cannot prove a dynamic/latest request. The
-    # direct artifact response is needed to freeze the revision selected by
-    # ART-DECOR; otherwise an arbitrary older embedded definition wins merely
-    # because it appeared first in the containing analysis document.
-    return (kind, ident, "") in have
-
-def _matching_embedded(
-    roots: Iterable[ET.Element | None],
-    want: Mapping[str, object],
-    *,
-    not_after: str = "",
-) -> list[ET.Element]:
-    """Return the embedded resource revision that satisfies *want*.
-
-    ``not_after`` is used for the live main-project snapshot: a live
-    project may contain draft template revisions newer than the selected
-    release, and those must never become part of a released build merely
-    because they are locally available.  For a dynamic reference the newest
-    eligible revision is returned.
-    """
-    tag_for = {
-        "dataset": "dataset",
-        "concept": "concept",
-        "template": "template",
-        "valueset": "valueSet",
-        "codesystem": "codeSystem",
-    }
-    wanted_tag = tag_for.get(str(want.get("kind") or ""))
-    if not wanted_tag:
-        return []
-    rows: list[ET.Element] = []
-    effective = want.get("effective_date") or ""
-    for root in roots:
-        if root is None:
-            continue
-        for node in root.iter():
-            if local(node.tag) != wanted_tag or node.get("id") != want.get("id"):
-                continue
-            node_effective = node.get("effectiveDate") or ""
-            if effective and node_effective != effective:
-                continue
-            if not_after and node_effective and node_effective > not_after:
-                continue
-            if wanted_tag == "template" and not (node.get("name") or node.get("displayName") or node_effective):
-                continue
-            rows.append(node)
-    if effective or len(rows) <= 1:
-        return rows
-    rows.sort(key=lambda node: node.get("effectiveDate") or "")
-    return rows[-1:]
 
 def _evidence_references(root: ET.Element, relevant_ids: set[str]) -> list[Want]:
     """External evidence references relevant to the selected transaction only.
@@ -321,70 +92,6 @@ def _evidence_references(root: ET.Element, relevant_ids: set[str]) -> list[Want]
     return list(found.values())
 
 
-ARTIFACT_TAG_FOR_KIND = {
-    "dataset": "dataset",
-    "concept": "concept",
-    "template": "template",
-    "valueset": "valueSet",
-    "codesystem": "codeSystem",
-}
-
-def _artifact_identity_nodes(
-    root: ET.Element, want: Mapping[str, object]
-) -> list[ET.Element]:
-    """Return the nodes in a payload that declare the requested identity.
-
-    A defining artifact carries its identity on `id`.  A code system that a
-    project references rather than defines — an external terminology such as
-    SNOMED CT or LOINC, but also a locally referenced table — is published as a
-    reference declaration that carries the same identity on `ref` instead, in
-    both the source and the analysis form.  Such a node identifies the artifact
-    even though it enumerates no concepts, so a cached reference declaration is
-    a genuine cache hit for its own identity.
-    """
-    wanted_tag = ARTIFACT_TAG_FOR_KIND.get(str(want.get("kind") or ""))
-    wanted_id = str(want.get("id") or "")
-    if not wanted_tag or not wanted_id:
-        return []
-    return [
-        node for node in root.iter()
-        if local(node.tag) == wanted_tag
-        and wanted_id in {node.get("id"), node.get("ref")}
-    ]
-
-def _resolved_effective_date(payload: bytes, want: Mapping[str, object]) -> str:
-    try:
-        root, _ = parse_text(payload.decode("utf-8", "replace"))
-    except (ET.ParseError, ValueError):
-        return ""
-    rows = [
-        node.get("effectiveDate") or ""
-        for node in _artifact_identity_nodes(root, want)
-        if node.get("effectiveDate")
-    ]
-    if not rows and root.get("effectiveDate"):
-        rows.append(root.get("effectiveDate") or "")
-    return max(rows) if rows else ""
-
-def _payload_matches_request(payload: bytes, want: Mapping[str, str]) -> bool:
-    """Return whether cached XML contains the exact requested artifact.
-
-    Deterministic filenames make an orphan cache discoverable after the
-    manifest is deleted, but the filename alone is not evidence that the
-    contents have the requested kind, identifier and (for static requests)
-    revision.  A reference declaration proves kind and identifier; it can only
-    satisfy a static request when it also carries the requested revision.
-    """
-    try:
-        root, _ = parse_text(payload.decode("utf-8", "replace"))
-    except (ET.ParseError, ValueError):
-        return False
-    wanted_date = want.get("effective_date") or ""
-    return any(
-        not wanted_date or node.get("effectiveDate") == wanted_date
-        for node in _artifact_identity_nodes(root, want)
-    )
-
 def _repositories(*roots: ET.Element | None, own: str) -> list[str]:
     result = [own]
     for root in roots:
@@ -397,6 +104,7 @@ def _repositories(*roots: ET.Element | None, own: str) -> list[str]:
                     result.append(ident)
     return result
 
+
 def _project_directory(root: ET.Element | None) -> dict[str, str]:
     result: dict[str, str] = {}
     if root is None:
@@ -407,6 +115,7 @@ def _project_directory(root: ET.Element | None) -> dict[str, str]:
         if ident and prefix and ident not in result:
             result[ident] = prefix
     return result
+
 
 def _seed_artifact_owners(
     artifact_owners: dict[str, str],
@@ -426,6 +135,7 @@ def _seed_artifact_owners(
                     artifact_owners, want, project
                 ) or changed
     return changed
+
 
 def _seed_manifest_artifact_owners(
     artifact_owners: dict[str, str],
@@ -455,6 +165,7 @@ def _seed_manifest_artifact_owners(
                 replace=True,
             ) or changed
     return changed
+
 
 def _requests(
     want: Mapping[str, object],
@@ -492,33 +203,6 @@ def _requests(
         rows = [row for row in rows if row["form"] == "analysis"]
     return rows
 
-def _existing_cache_payload(
-    target: Path,
-    old: Mapping[str, Any],
-    *,
-    classify_xml: bool = True,
-) -> bytes | None:
-    """Return a usable on-disk cache payload, even if the manifest is stale.
-
-    A valid file is enough to reconstruct a missing/stale manifest entry.  If an
-    existing successful manifest entry carries a checksum, however, a checksum
-    mismatch is treated as a modified/corrupt cache entry and forces a fresh
-    download rather than silently blessing the changed bytes.
-    """
-    if not target.is_file():
-        return None
-    try:
-        payload = target.read_bytes()
-    except OSError:
-        return None
-    if classify_xml:
-        status, _detail = classify_payload(payload)
-        if status != "ok":
-            return None
-    expected = str(old.get("sha256") or "")
-    if old.get("status") == "ok" and expected and _digest(payload) != expected:
-        return None
-    return payload
 
 def _external_manifest_fields(want: Mapping[str, str]) -> dict[str, str]:
     source_url = want.get("source_url") or want.get("publication_url") or ""
@@ -537,6 +221,7 @@ def _external_manifest_fields(want: Mapping[str, str]) -> dict[str, str]:
         ),
     }
 
+
 def _source_hint_fields(want: Mapping[str, object]) -> dict[str, str]:
     return {
         **(
@@ -548,6 +233,7 @@ def _source_hint_fields(want: Mapping[str, object]) -> dict[str, str]:
             if want.get("source_hint_origin") else {}
         ),
     }
+
 
 def _materialize_external(
     release_dir: Path,
@@ -731,6 +417,7 @@ def _materialize_external(
     _emit(progress, f"fetch: {display}: builtin {action} ({completeness})")
     return True, target if status == "ok" else None
 
+
 def _fetch_direct(
     release_dir: Path,
     manifest: dict[str, Any],
@@ -849,6 +536,7 @@ def _fetch_direct(
     _emit(progress, f"fetch: {display}: {stored_status} ({_size_text(len(payload))})")
     return target
 
+
 def _fetch_validation_packages(
     release_dir: Path,
     manifest: dict[str, Any],
@@ -909,6 +597,7 @@ def _fetch_validation_packages(
     }
     _emit(progress, "fetch: validation packages: verified and extracted")
     return True
+
 
 def _fetch_openapi(
     release_dir: Path,
@@ -974,77 +663,6 @@ def _fetch_openapi(
     }
     return target
 
-def _previous_resource(
-    manifest: dict[str, Any], key: str, resolved_want: Mapping[str, object],
-) -> Mapping[str, Any]:
-    old = manifest.setdefault("resources", {}).get(key, {})
-    # An earlier dynamic request may already have frozen the exact revision
-    # now named by a reviewed profile rule. Reuse that checksum-verified
-    # representation instead of requiring a duplicate network fetch or file.
-    if not old.get("file"):
-        wanted_identity = _identity(resolved_want)
-        wanted_date = str(wanted_identity.get("effective_date") or "")
-        if wanted_date:
-            for candidate in manifest.setdefault("resources", {}).values():
-                if not isinstance(candidate, Mapping):
-                    continue
-                identity = candidate.get("identity", {})
-                if not isinstance(identity, Mapping):
-                    continue
-                if (
-                    candidate.get("status") == "ok"
-                    and candidate.get("file")
-                    and str(identity.get("type") or "")
-                    == str(wanted_identity.get("type") or "")
-                    and str(identity.get("id") or "")
-                    == str(wanted_identity.get("id") or "")
-                    and str(identity.get("effective_date") or "") == wanted_date
-                ):
-                    old = candidate
-                    break
-    return old if isinstance(old, Mapping) else {}
-
-
-@dataclass(frozen=True)
-class CachedRepresentations:
-    entries: dict[str, dict[str, Any]]
-    payloads: dict[str, bytes]
-    expansion_warning: str
-
-def _cached_representations(
-    release_dir: Path, old: Mapping[str, Any],
-) -> CachedRepresentations:
-    old_representations = (
-        old.get("representations", {})
-        if isinstance(old.get("representations"), Mapping) else {}
-    )
-
-    def cached_representation(form: str) -> tuple[bytes | None, dict[str, Any]]:
-        entry = old_representations.get(form, {})
-        if not isinstance(entry, Mapping) or not entry.get("file"):
-            return None, {}
-        path = release_dir / str(entry["file"])
-        payload = _existing_cache_payload(path, entry)
-        return payload, dict(entry) if payload is not None else {}
-
-    cached_representations: dict[str, dict[str, Any]] = {}
-    cached_payloads: dict[str, bytes] = {}
-    cached_expansion_warning = ""
-    for form in old_representations:
-        payload, entry = cached_representation(str(form))
-        if payload is not None:
-            if str(form) == "expansion":
-                usable, warning = expansion_status(payload)
-                if not usable:
-                    cached_expansion_warning = warning
-                    cached_representations["expansion-evidence"] = entry
-                    cached_payloads["expansion-evidence"] = payload
-                    continue
-            elif str(form) == "expansion-evidence":
-                _, cached_expansion_warning = expansion_status(payload)
-            cached_representations[str(form)] = entry
-            cached_payloads[str(form)] = payload
-    return CachedRepresentations(cached_representations, cached_payloads, cached_expansion_warning)
 
 def _request_representation(
     project: str, form: str, url: str, *, display: str, ipv4: bool,
@@ -1102,43 +720,6 @@ def _request_representation(
         )
         return None
     return payload
-
-
-def _store_representation(
-    form: str, payload: bytes, url: str, *, release_dir: Path, relative: str,
-    request_want: Mapping[str, object], manifest: dict[str, Any],
-    saved_representations: dict[str, dict[str, Any]],
-) -> Path:
-    form_relative = relative if form == "analysis" else _filename(request_want, form)
-    path = release_dir / form_relative
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(payload)
-    representation = {
-        "status": "ok",
-        "file": form_relative,
-        "url": url,
-        "bytes": len(payload),
-        "sha256": _digest(payload),
-    }
-    saved_representations[form] = representation
-    # Dynamic and exact requests can converge on one frozen representation
-    # path. Expansion envelopes carry request-time UUID/timestamp metadata,
-    # so a later equivalent response changes the physical checksum. Keep
-    # every manifest reference to that shared file synchronized.
-    resources = manifest.get("resources", {})
-    for resource in resources.values() if isinstance(resources, Mapping) else ():
-        if not isinstance(resource, dict):
-            continue
-        forms = resource.get("representations", {})
-        if not isinstance(forms, dict):
-            continue
-        for old_form, old_representation in list(forms.items()):
-            if (
-                isinstance(old_representation, Mapping)
-                and old_representation.get("file") == form_relative
-            ):
-                forms[old_form] = dict(representation)
-    return path
 
 
 def _adopt_cached_analysis(
@@ -1234,6 +815,7 @@ def _adopt_cached_analysis(
             if not needs_expansion or offline:
                 return True
     return False
+
 
 def _fetch_want(
     release_dir: Path,
@@ -1625,50 +1207,6 @@ def _fetch_want(
     _emit(progress, f"fetch: {display}: {final_status} after {len(attempts)} attempt(s)")
     return finish(None)
 
-def verify_manifest(release_dir: Path) -> list[str]:
-    manifest_path = release_dir / "manifest.json"
-    if not manifest_path.exists():
-        return [f"missing {manifest_path}"]
-    manifest = load_json(manifest_path)
-    errors: list[str] = []
-    checked: set[tuple[str, str]] = set()
-
-    def verify_entry(label: str, entry: Mapping[str, Any]) -> None:
-        relative = str(entry.get("file") or "")
-        if entry.get("status") != "ok" or not relative:
-            return
-        marker = (relative, str(entry.get("sha256") or ""))
-        if marker in checked:
-            return
-        checked.add(marker)
-        path = release_dir / relative
-        if not path.exists():
-            errors.append(f"{label}: missing downloaded file {relative}")
-        elif entry.get("sha256") and _digest(path.read_bytes()) != entry["sha256"]:
-            errors.append(f"{label}: checksum mismatch for {relative}")
-        elif (
-            entry.get("expected_sha256")
-            and _digest(path.read_bytes()) != entry["expected_sha256"]
-        ):
-            errors.append(f"{label}: pinned checksum mismatch for {relative}")
-
-    for key, entry in manifest.get("resources", {}).items():
-        if not isinstance(entry, Mapping):
-            continue
-        verify_entry(key, entry)
-        representations = entry.get("representations", {})
-        if isinstance(representations, Mapping):
-            for form, representation in representations.items():
-                if isinstance(representation, Mapping):
-                    verify_entry(f"{key}[{form}]", representation)
-    validation_packages = manifest.get("validation_packages", {})
-    if isinstance(validation_packages, Mapping) and validation_packages.get("status") == "ok":
-        errors.extend(
-            f"validation packages: {problem}"
-            for problem in validation_package_problems(release_dir)
-        )
-    return errors
-
 
 class Checkpoint(Protocol):
     def __call__(
@@ -1725,11 +1263,13 @@ class FetchContext:
     artifact_owners: dict[str, str]
     save_artifact_owners: Callable[[], None]
 
+
 def _observe_optional(state: CrawlState, *roots: ET.Element | None) -> None:
     for root in roots:
         if root is not None:
             for want in display_references(root):
                 state.optional_references.setdefault(_key(want), want)
+
 
 def _pending_keys(state: CrawlState, role: str) -> list[str]:
     queue = state.build_queue if role == "build" else state.evidence_queue
@@ -1737,6 +1277,7 @@ def _pending_keys(state: CrawlState, role: str) -> list[str]:
         _key(want) for want in [*state.pending_batch[role], *queue]
         if _key(want) not in state.visited[role]
     })
+
 
 def _checkpoint(
     state: CrawlState, context: ClosureContext, manifest: dict[str, Any], *,
@@ -1922,6 +1463,7 @@ def _checkpoint(
     write_json(context.closure_path, closure)
     return closure
 
+
 def _crawl_build(
     state: CrawlState, context: FetchContext, checkpoint: Checkpoint,
     queue: deque[Want], embedded_roots: list[ET.Element | None],
@@ -1994,6 +1536,7 @@ def _crawl_build(
         state.pending_batch["build"] = []
         checkpoint(complete=False)
 
+
 def _next_evidence(root: ET.Element, want: Want) -> list[Want]:
     if want.get("kind") == "concept":
         return original_references(root, {want["id"]})
@@ -2061,6 +1604,7 @@ def _next_evidence(root: ET.Element, want: Want) -> list[Want]:
                 analysis_only="true",
             ))
     return dependencies
+
 
 def _resolve_evidence(
     state: CrawlState, context: FetchContext, checkpoint: Checkpoint,
@@ -2164,6 +1708,7 @@ def _resolve_evidence(
                     queue.extend(_next_evidence(root, want))
         state.pending_batch["evidence"] = []
         checkpoint(complete=False)
+
 
 def fetch_spec(
     release_dir: Path,

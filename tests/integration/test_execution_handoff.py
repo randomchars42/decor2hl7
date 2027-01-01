@@ -201,12 +201,12 @@ class ExecutionHandoffTests(unittest.TestCase):
             self.assertEqual(combined.getvalue(), scoped.getvalue())
 
             snapshot = root / "snapshot"
+            (root / "portable/template.json").unlink()
+            (root / "deployment/template.json").rename(root / "template-for-transform.json")
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 self.assertEqual(runtime_main([
                     *options, "extract-source", "--output", str(snapshot), "--since", "2026-01-01",
                 ]), 0)
-                (root / "portable/template.json").unlink()
-                (root / "deployment/template.json").rename(root / "template-for-transform.json")
                 self.assertEqual(runtime_main([*options, "check-input", "--input", str(snapshot)]), 0)
                 (root / "template-for-transform.json").rename(root / "deployment/template.json")
                 self.assertEqual(runtime_main([*options, "transform", "--input", str(snapshot)]), 0)
@@ -238,6 +238,7 @@ class ExecutionHandoffTests(unittest.TestCase):
                 }],
             }
             cda["document"][0]["children"].insert(1, unused)
+            cda["document"][0]["children"].append({"kind": "element", "name": "hl7:required", "min": 1, "max": 1, "datatype": "ST"})
             cda["targets"]["Unused.text"] = {
                 **cda["targets"]["Document.note"], "locations": ["0.1.0"],
             }
@@ -257,7 +258,7 @@ class ExecutionHandoffTests(unittest.TestCase):
             self.assertNotIn("target_locations", json.dumps(template))
             self.assertNotIn("subtree_targets", json.dumps(template))
             # The next sibling retains its original source index for diagnostics.
-            self.assertIn("0.2", json.dumps(template))
+            self.assertEqual([node["id"] for node in template["document"]["children"]], ["0.0", "0.3"])
             site = load_json(site_path)
             site["values"] = {"Document.note": "not delegated"}
             write_json(site_path, site)
@@ -390,7 +391,7 @@ class ExecutionHandoffTests(unittest.TestCase):
                 self.assertFalse(hasattr(template.tree, "cda"))
                 self.assertNotIn("description", deployment.model["fields"]["note"])
                 self.assertNotIn("provenance", template.bindings.targets["Document.note"])
-                self.assertNotIn("provenance", template.tree.document[0]["children"][0])
+                self.assertNotIn("provenance", template.tree.document["children"][0])
                 self.assertEqual(deployment.site["input"]["fields"], site_config["input"]["fields"])
                 self.assertNotIn("database", deployment.site.get("source") or {})
                 self.assertEqual((output / "sql/0000.sql").read_bytes(), source_sql)

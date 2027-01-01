@@ -23,7 +23,8 @@ from decor2hl7.specification.mapping.reports import (
     render_accepted_cda_mappings_markdown,
     render_cda_mapping_markdown,
 )
-from decor2hl7.lib.transforms import OMIT, apply_transform
+from decor2hl7.lib.transforms import OMIT
+from decor2hl7.runtime.transforms import apply_transform
 
 
 def find_required(parent: ET.Element[str], path: str) -> ET.Element[str]:
@@ -168,9 +169,6 @@ class ConstructionTests(unittest.TestCase):
     def test_construction_rejects_conflicting_logical_and_physical_targets(self) -> None:
         model: dict[str, Any] = {"fields": {"finding": {}}}
         compiled = {
-            "datapoints": {
-                "Finding_right.value": {"cda_target": "Finding.value"},
-            },
             "targets": {
                 "Finding.value": {
                     "writable": True,
@@ -183,7 +181,7 @@ class ConstructionTests(unittest.TestCase):
                 },
             },
         }
-        mapping = {"fields": {"finding": {
+        mapping = {"target_identities": {"Finding_right.value": {"cda_target": "Finding.value"}}, "fields": {"finding": {
             "target": "Finding_right.value",
             "cda_target": "Other.value",
         }}}
@@ -979,7 +977,7 @@ class ConstructionTests(unittest.TestCase):
             }],
         }
         model = {"fields": {
-            "med.drug": {"repeat": "med"}, "med.route": {"repeat": "med"},
+            "med.drug": {"repeat_chain": ["med"]}, "med.route": {"repeat_chain": ["med"]},
         }}
         record = {'key': 'P1', 'data': {'med': [{'key': 'fixture-1', 'data': {'drug': 'A'}}, {'key': 'fixture-2', 'data': {'drug': 'B', 'route': 'oral'}}]}}
         complete_fixture_value_targets(compiled)
@@ -1314,7 +1312,7 @@ class ConstructionTests(unittest.TestCase):
               </element>
             </template></project>''', encoding="utf-8")
             model = {"meta": {"template_id": "doc", "template_effective_date": "2026-01-01"}, "fields": {
-                "outer.inner.value": {"type": "integer", "repeat": "outer.inner", "repeat_chain": ["outer", "outer.inner"]},
+                "outer.inner.value": {"type": "integer", "repeat_chain": ["outer", "outer.inner"]},
             }}
             compiled = compile_cda([project], model)
             target_name = next(

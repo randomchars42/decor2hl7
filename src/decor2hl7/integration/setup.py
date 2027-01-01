@@ -15,7 +15,7 @@ from ..specification.dataset_contract import dataset_model
 from ..specification.contracts import target_mapping
 from ..lib.io import json_digest, sha256_file
 from ..i18n import message as _msg
-from ..specification.retrieval.fetch import verify_manifest
+from ..specification.retrieval.cache import verify_manifest
 from ..lib.io import require_path
 from ..specification.bundle import cda_mapping_path
 from ..specification.scenario import packaged_scenario
@@ -75,7 +75,7 @@ def setup_integration_test(
         shutil.copytree(scenario_path, staging / "scenario")
         fixture = staging / "fixture"
         expected = setup_input_fixture(
-            fixture, release, transaction, model, cda, mapping,
+            fixture, release, transaction, model,
             scenario_dir=staging / "scenario",
         )
         # Provenance paths are relative to this generated test directory; no

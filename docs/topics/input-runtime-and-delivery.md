@@ -373,7 +373,7 @@ this guard or provide a replication watermark with the stated property.
 
 ## Mapping scenarios
 
-Authored scenarios contain normalized `records.json` and `scenario.json` pinned to the exact release and transaction. Expected presence/absence, template coverage and test-site construction values are explicit. Integration scenarios additionally contain CSVs and explicit source relationships and aliases. Generated CDA is never its own oracle.
+Authored scenarios contain normalized `records.json`, identity and expectations in `scenario.json`, and construction policy in `site.json`, pinned to the exact release and transaction. Expected presence/absence and template coverage are explicit. Integration scenarios additionally contain CSVs and the canonical authored `input` mapping in the same `site.json`. The CSV normalization result must equal the independent authored records. Generated CDA is never its own oracle.
 
 Scenario admission checks exact identity and declared expectations before replacing existing fixtures.
 
@@ -381,9 +381,7 @@ Scenario admission checks exact identity and declared expectations before replac
 formal dataset and compiled CDA outcomes as well as actual
 normalized field presence, assigned target names, conversion/render outcomes
 and emitted XML against the scenario. It copies XML and writes the existing
-fixture results; it deletes the temporary diagnostic directory and never sends or creates operational state. This uses the same prepared renderer, independently of source normalization. A compile or runtime failure fails the mapping test. The deterministic synthetic generator
-remains available for broad smoke coverage, but it cannot prove mutually
-exclusive clinical branches.
+fixture results; it deletes the temporary diagnostic directory and never sends or creates operational state. This uses the same prepared renderer, independently of source normalization. A compile or runtime failure fails the mapping test. Stage 1 has no automatic fixture generator and never consumes CSV or SQL input.
 
 Fixture coverage treats both structured field selections and checked
 narrative-only sources as mapped. This ensures reviewed wording-only fields are

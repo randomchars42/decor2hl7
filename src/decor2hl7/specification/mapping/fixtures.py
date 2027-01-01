@@ -1,4 +1,4 @@
-"""Workspace-facing synthetic and authored CDA mapping tests.
+"""Workspace-facing authored CDA mapping tests.
 
 The mapping fixture contains independent normalized records. Verification uses
 the runtime construction CLI in a disposable directory with no operational state.
@@ -9,7 +9,6 @@ from __future__ import annotations
 from ..scenario import case_filename_key
 from ...lib.io import json_digest
 
-import hashlib
 import json
 import os
 import shutil
@@ -18,109 +17,11 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Mapping
 
-from ...lib.domain import accepted_values
 from ...i18n import message as _msg, localized
-from ...lib.value_representation import ValueRepresentationKind
-from ..narrative import narrative_blocks, narrative_source_rules
+from ..narrative import narrative_source_rules, narrative_blocks
 from ...lib.io import load_json, write_json
-
-
-def _bounded_text(field: Mapping[str, Any], value: str) -> str:
-    minimum = int(field.get("min_length") or 0)
-    maximum = field.get("max_length")
-    if len(value) < minimum:
-        value += "x" * (minimum - len(value))
-    if maximum is not None:
-        value = value[: int(maximum)]
-    return value
-
-
-def synthetic_value(path: str, field: Mapping[str, Any], occurrence: int = 0) -> str:
-    """Return a deterministic, parseable value for one model field."""
-    kind = str(field.get("type") or "text")
-    values = accepted_values(field)
-    if values:
-        keys = list(values)
-        # Repeated terminology fields exercise more than the first member.
-        return str(keys[occurrence % len(keys)])
-    if kind == "datetime":
-        precision = str(field.get("precision") or "")
-        return "2026-01-15" if precision == "YMD" else "2026-01-15T10:00:00+01:00"
-    if kind == "date":
-        return "2026-01-15"
-    if kind == "boolean":
-        return "true" if occurrence == 0 else "false"
-    if kind in {"integer", "count", "ordinal"}:
-        low = field.get("min_value")
-        high = field.get("max_value")
-        # Repeating numeric fields should exercise distinct legal values.  In
-        # particular this prevents the generated fixture from manufacturing
-        # several occurrences of an order/sequence discriminator with the
-        # same value while remaining entirely model- and bound-driven.
-        number = (int(low) if low is not None else 1) + occurrence
-        if high is not None:
-            number = min(number, int(high))
-        return str(number)
-    if kind in {"quantity", "decimal", "duration"}:
-        low = field.get("min_value")
-        high = field.get("max_value")
-        decimal_number = float(low) if low is not None else 1.0
-        if high is not None:
-            decimal_number = min(decimal_number, float(high))
-        return str(
-            int(decimal_number)
-            if decimal_number.is_integer()
-            else decimal_number
-        )
-    if kind == "code":
-        # An unbound code remains target-neutral during normalization. A
-        # reviewed CDA transform may later choose a target representation.
-        return "SYNTHETIC"
-    prefix = "TEST-ID" if kind == "identifier" else "Synthetic"
-    return _bounded_text(field, f"{prefix}-{hashlib.sha1(path.encode()).hexdigest()[:10]}")
-
-
-def _replace_managed_fixture(
-    test_dir: Path, managed: Iterable[Path], *, force: bool,
-) -> None:
-    existing = [path for path in managed if path.exists()]
-    if existing and not force:
-        raise ValueError(
-            f"test fixture already exists: {test_dir}; pass --force to replace "
-            "fixture input/config"
-        )
-    if not force:
-        return
-    resolved = test_dir.resolve()
-    if resolved == Path(resolved.anchor) or resolved == Path.home().resolve():
-        raise ValueError(f"refusing to replace an unsafe test fixture path: {resolved}")
-    expected_path = test_dir / "expected.json"
-    generated_directories = [
-        path for path in existing if path.name in {"input", "config"}
-    ]
-    if generated_directories:
-        try:
-            contract = load_json(expected_path)
-        except (OSError, ValueError, json.JSONDecodeError):
-            contract = {}
-        if not isinstance(contract, Mapping):
-            contract = {}
-        if not (
-            contract.get("version") == 1
-            and isinstance(contract.get("transaction"), Mapping)
-            and isinstance(contract.get("generated_fields"), list)
-        ):
-            raise ValueError(
-                f"refusing to replace input/config without a decor2hl7 "
-                f"fixture contract at {expected_path}"
-            )
-    for path in existing:
-        if path.is_symlink() or path.is_file():
-            path.unlink()
-        elif path.is_dir():
-            shutil.rmtree(path)
 
 
 def _selected_target_names(cda_mapping: Mapping[str, Any]) -> set[str]:
@@ -146,97 +47,24 @@ def _selected_target_names(cda_mapping: Mapping[str, Any]) -> set[str]:
     return names
 
 
-def _mapping_roots(
-    cda: Mapping[str, Any], cda_mapping: Mapping[str, Any]
-) -> dict[str, str]:
-    roots: dict[str, str] = {}
-    names = _selected_target_names(cda_mapping)
-    for name in names:
-        target = cda.get("targets", {}).get(name, {})
-        fixed = target.get("fixed", {})
-        representation = target.get("value_representation", {})
-        if (
-            isinstance(representation, Mapping)
-            and representation.get("kind") == ValueRepresentationKind.IDENTIFIER.value
-            and not (
-            isinstance(fixed, Mapping) and fixed.get("root")
-            )
-        ):
-            roots[name] = "1.2.276.0.76.999.1"
-    return roots
-
-
-def synthetic_site(
-    cda: Mapping[str, Any], cda_mapping: Mapping[str, Any]
-) -> dict[str, Any]:
-    return {
-        "timezone": "Europe/Berlin",
-        "organization": {
-            "name": "decor2hl7 synthetic mapping test",
-            "oid": "1.2.276.0.76.999.1",
-        },
-        "identifiers": {
-            "document_root": "1.2.276.0.76.999.1.1",
-            "patient_root": "1.2.276.0.76.999.1.2",
-            "encounter_root": "1.2.276.0.76.999.1.3",
-            "roots": _mapping_roots(cda, cda_mapping),
-        },
-        "null_flavor": {"missing_required": "NI"},
-        "values": {},
-    }
-
-
 def setup_fixture(
     test_dir: Path, release: Mapping[str, Any], transaction: Mapping[str, Any],
     model: Mapping[str, Any], cda: Mapping[str, Any], cda_mapping: Mapping[str, Any],
-    *, force: bool = False, scenario_dir: Path | None = None,
+    *, scenario_dir: Path, force: bool = False,
 ) -> dict[str, Any]:
     """Prepare a mapping-only fixture: normalized records, construction policy and expectations."""
-    from ...lib.records import normalized_record
-    from ...lib.input_values import normalize_value
-    from ...lib.records import complete_required_values, ensure_occurrence, set_field, relative_path, field_value
+    from ...lib.records import field_value
     from ...lib.occurrences import present
+    from ..scenario import read_authored_scenario
 
-    identity = {"release": {key: release[key] for key in ("key", "date")},
-                "transaction": {key: transaction[key] for key in ("key", "id", "effective_date")}}
+    identity, scenario, records, site = read_authored_scenario(scenario_dir, release, transaction)
+    # Stage 1 consumes construction policy only, never source configuration.
+    construction = {key: site[key] for key in ("timezone", "organization", "identifiers", "null_flavor", "values") if key in site}
     fields = model.get("fields", {})
-    site = synthetic_site(cda, cda_mapping)
-    scenario_meta: dict[str, Any] | None = None
-    if scenario_dir:
-        scenario = load_json(scenario_dir / "scenario.json")
-        source = load_json(scenario_dir / "records.json")
-        if any(source.get(key) != value for key, value in identity.items()) or scenario.get("release") != release["key"] or scenario.get("transaction") != identity["transaction"]:
-            raise ValueError("scenario identity mismatch")
-        if not isinstance(source.get("records"), list) or not source["records"]:
-            raise ValueError("scenario requires explicit normalized records")
-        records = [normalized_record(record) for record in source["records"]]
-        expected_cfg = scenario["expected"]
-        expected_cases = expected_cfg["cases"]
-        if [record["key"] for record in records] != expected_cases or len(set(expected_cases)) != len(expected_cases):
-            raise ValueError("scenario normalized records do not match expected cases")
-        site["values"].update(scenario.get("site", {}).get("values", {}))
-        scenario_meta = {"name": scenario["name"], "source": str(scenario_dir.resolve()),
-                         "sha256": json_digest({"scenario": scenario, "records": source})}
-    else:
-        record: dict[str, Any] = {"key": "TEST-1", "data": {}, "problems": []}
-        by_chain: dict[tuple[str, ...], list[str]] = {}
-        for path, field in fields.items():
-            by_chain.setdefault(tuple(field.get("repeat_chain", [])), []).append(path)
-        for chain, paths in sorted(by_chain.items()):
-            num = max([2, *[min(4, len(accepted_values(fields[path]))) for path in paths]]) if chain else 1
-            for index in range(num):
-                values = (ensure_occurrence(record["data"], chain,
-                          [f"{depth + 1}-{index + 1}" for depth in range(len(chain))])
-                          if chain else record["data"])
-                for path in paths:
-                    try:
-                        set_field(values, relative_path(path, chain[-1] if chain else ""), normalize_value(synthetic_value(path, fields[path], index), fields[path], {}, site))
-                    except ValueError as error:
-                        record["problems"].append({"severity": "error", "path": path, "message": str(error)})
-        complete_required_values(record, model, "NI")
-        records = [normalized_record(record)]
-        expected_cases = ["TEST-1"]
-        expected_cfg = {"cases": expected_cases, "documents": 1, "coverage": "all-mapped"}
+    expected_cfg = scenario["expected"]
+    expected_cases = expected_cfg["cases"]
+    scenario_meta = {"name": scenario["name"], "source": str(scenario_dir.resolve()),
+                     "sha256": json_digest({"scenario": scenario, "records": records, "site": construction})}
     all_mapped = set(path for path, selected in cda_mapping.get("fields", {}).items() if selected is not None)
     all_mapped.update(narrative_source_rules(cda_mapping))
     coverage = expected_cfg.get("coverage", "all-mapped")
@@ -256,20 +84,25 @@ def setup_fixture(
         for key in ("present", "absent"):
             if set(expectation.get(key, [])) - fields.keys():
                 raise ValueError("scenario references unknown field")
-    generated = sorted(path for path, field in fields.items()
+    represented = sorted(path for path, field in fields.items()
                        if any(present(field_value(record, path, field)) for record in records))
     expected = {"version": 1, "release": release["key"], "transaction": identity["transaction"],
                 "model_sha256": json_digest(model), "cda_sha256": json_digest(cda),
                 "cda_mapping_sha256": json_digest(cda_mapping), "cases": expected_cases,
                 "expected_documents": expected_cfg.get("documents", len(expected_cases)),
-                "generated_fields": generated, "mapped_fields": sorted(mapped), "case_fields": case_fields,
+                "represented_fields": represented, "mapped_fields": sorted(mapped), "case_fields": case_fields,
                 "unmapped_fields": sorted(set(fields) - all_mapped), "limitations": expected_cfg.get("limitations", [])}
-    if scenario_meta:
-        expected["scenario"] = scenario_meta
-    managed = [test_dir / name for name in ("records.json", "site.json", "expected.json", "input", "config")]
-    _replace_managed_fixture(test_dir, managed, force=force)
+    expected["scenario"] = scenario_meta
+    managed = [test_dir / name for name in ("records.json", "site.json", "expected.json")]
+    resolved = test_dir.resolve()
+    if resolved in {Path(resolved.anchor), Path.home().resolve()}:
+        raise ValueError(f"unsafe mapping fixture directory: {resolved}")
+    if any(path.is_dir() for path in managed):
+        raise ValueError("mapping fixture paths must be files")
+    if not force and any(path.exists() or path.is_symlink() for path in managed):
+        raise ValueError(f"test fixture already exists: {test_dir}; pass --force to replace it")
     write_json(test_dir / "records.json", {**identity, "records": records})
-    write_json(test_dir / "site.json", site)
+    write_json(test_dir / "site.json", construction)
     write_json(test_dir / "expected.json", expected)
     return expected
 
@@ -438,7 +271,7 @@ def run_fixture(
             "Rerun setup-test --force to refresh fixture provenance."
         )
     if unassigned_targets:
-        fixture_kind = "authored scenario set" if expected.get("scenario") else "synthetic scenario"
+        fixture_kind = "authored scenario set"
         test_warnings.append(
             f"{len(unassigned_targets)} selected target branch(es) were not assigned in this "
             f"{fixture_kind}: "
@@ -454,7 +287,7 @@ def run_fixture(
         "render_warnings": render_warnings,
         "test_warnings": test_warnings,
         "coverage": {
-            "generated_fields": len(expected.get("generated_fields", [])),
+            "represented_fields": len(expected.get("represented_fields", [])),
             "mapped_fields": len(expected.get("mapped_fields", [])),
             "exercised_fields": len(exercised),
             "mapped_fields_not_exercised": missing_exercise,
@@ -478,7 +311,7 @@ def run_fixture(
         lines.append(f"- {_msg('markdown.authored_scenario_set')} {expected['scenario'].get('name')}")
     lines.extend([
         f"- {_msg('markdown.generated_documents')} {len(documents)}/{expected_count}",
-        f"- {_msg('markdown.model_fields_represented_in_records')} {len(expected.get('generated_fields', []))}",
+        f"- {_msg('markdown.model_fields_represented_in_records')} {len(expected.get('represented_fields', []))}",
         f"- {_msg('markdown.cda_mapped_fields')} {len(expected.get('mapped_fields', []))}",
         f"- {_msg('markdown.fields_exercised_in_construction')} {len(exercised)}", "",
     ])

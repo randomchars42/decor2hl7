@@ -6,9 +6,53 @@ from typing import Any, Mapping
 from ..i18n import message as _msg
 from .csv import read_csv_table
 from ..lib.records import NormalizedRecord, normalized_record
-from ..lib.input_values import is_null
-from .normalize import normalize_input_value
-from ..lib.records import complete_required_values, ensure_occurrence, relative_path, set_field, repeat_chain
+from .normalize import is_null, normalize_input_value, _null
+from ..lib.records import field_required_in_scope, occurrence_scopes, get_field, relative_path, repeat_chain
+
+def set_field(data: dict[str, Any], path: str, value: Any) -> None:
+    if value is None:
+        return
+    parts = path.split('.')
+    for part in parts[:-1]:
+        data = data.setdefault(part, {})
+    data[parts[-1]] = value
+
+
+def complete_required_values(record: dict[str, Any], model: Mapping[str, Any], null_flavor: str) -> None:
+    """Determine activation before adding required null flavors."""
+    by_chain: dict[tuple[str, ...], list[tuple[str, Mapping[str, Any]]]] = {}
+    for path, field in model.get('fields', {}).items():
+        by_chain.setdefault(repeat_chain(field), []).append((path, field))
+    for chain, fields in by_chain.items():
+        prefix = chain[-1] if chain else ''
+        for scope, _ in occurrence_scopes(record, chain):
+            pending = [relative_path(path, prefix) for path, field in fields
+                       if get_field(scope, relative_path(path, prefix)) is None
+                       and field_required_in_scope(path, field, scope, model)]
+            if not isinstance(scope, dict):
+                raise ValueError('record occurrence must be an object')
+            for path in pending:
+                set_field(scope, path, _null(null_flavor))
+
+
+def ensure_occurrence(data: dict[str, Any], chain: tuple[str, ...], keys: list[str]) -> dict[str, Any]:
+    if not chain or len(keys) != len(chain):
+        raise ValueError('occurrence keys must match the repeat chain')
+    prefix = ''
+    for group, key in zip(chain, keys, strict=True):
+        relative = relative_path(group, prefix)
+        parts = relative.split('.')
+        for part in parts[:-1]:
+            data = data.setdefault(part, {})
+        bucket = data.setdefault(parts[-1], [])
+        row = next((item for item in bucket if item['key'] == key), None)
+        if row is None:
+            row = {'key': key, 'data': {}}
+            bucket.append(row)
+        data = row['data']
+        prefix = group
+    return data
+
 
 _MISSING = object()
 

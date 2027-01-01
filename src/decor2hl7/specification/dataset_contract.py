@@ -68,7 +68,6 @@ class FieldDefinition(TypedDict, total=False):
     min: int
     max: int | None
     required: bool
-    repeat: str | None
     repeat_chain: list[str]
     precision: str
     unit: str
@@ -99,7 +98,6 @@ class GroupDefinition(TypedDict, total=False):
     min: int
     max: int | None
     required: bool
-    repeat: str | None
     repeat_chain: list[str]
     repeating: bool
     contains_resolution: str
@@ -117,7 +115,7 @@ class DatasetModel(TypedDict, total=False):
 _COMMON: dict[str, Check] = {
     'name': _string, 'description': _nullable(_string), 'concept': _string,
     'parent': _nullable(_string), 'min': _integer, 'max': _nullable(_integer),
-    'required': _boolean, 'repeat': _nullable(_string), 'repeat_chain': _array(_string),
+    'required': _boolean, 'repeat_chain': _array(_string),
 }
 
 

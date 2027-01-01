@@ -34,9 +34,9 @@ for index, code in enumerate(("A", "B")):
         "template_name": code,
         "repeat_ancestors": [],
     }
-proposal, audit, report, appendix = cda_mapping_audit(
+proposal, audit, appendix = cda_mapping_audit(
     model,
     {"document": [], "targets": targets, "document_template": {"name": "Document"}, "datapoints": {}},
     [],
 )
-print(json.dumps([proposal, audit, report, appendix], sort_keys=True))
+print(json.dumps([proposal, audit, appendix], sort_keys=True))

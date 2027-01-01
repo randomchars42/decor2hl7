@@ -15,7 +15,7 @@ from .transport_config import configuration_error, configured_name
 from ..ui import say as _say
 from ..lib.io import explicit_path
 from ..lib.handoff import read_input_definition
-from .configuration import RuntimeDeployment, admit_deployment, deployment_directory, outside_deployment
+from .configuration import RuntimeDeployment, admit_deployment, deployment_directory, outside_deployment, extraction_settings
 from .state import state_dir
 from ..lib.paths import transaction_out_dir
 from .input import input_dir
@@ -570,10 +570,12 @@ def extract_source_snapshot(
 ) -> int:
     from . import source, state
 
-    runtime_bundle = admit_deployment(root, deployment_override, connection_override)
-    _check_source(runtime_bundle)
+    directory, site, connection_dir = extraction_settings(root, deployment_override, connection_override)
+    errors = source.query_errors(site, directory)
+    if errors:
+        raise ValueError("\n".join(errors))
     output = explicit_path(output_path)
-    outside_deployment(output, runtime_bundle.directory)
+    outside_deployment(output, directory)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(
@@ -582,8 +584,8 @@ def extract_source_snapshot(
         )
         try:
             manifest = source.extract(
-                runtime_bundle.site, runtime_bundle.directory, output, since=since,
-                config_dir=runtime_bundle.connection_dir, output_language=output_language,
+                site, directory, output, since=since,
+                config_dir=connection_dir, output_language=output_language,
             )
             state.finish_run(
                 state_dir(root), run_id, status="extracted",

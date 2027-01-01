@@ -158,8 +158,8 @@ decor2hl7-spec validate-cda \
 The packaged name selects cases for the exact release and transaction;
 `2026.1.2` and `2026.1.3` have separate reference scenarios. For another
 specification, supply an authored directory with `setup-test --scenario PATH`.
-Without `--scenario`, generated smoke-test input may need adjustment for
-mutually exclusive clinical branches. Use `--force` when deliberately replacing
+The scenario must include authored normalized records and construction policy;
+there is no generated smoke-test input. Use `--force` when deliberately replacing
 an existing fixture after mapping changes:
 `decor2hl7 setup-test --scenario valid-reference-cases --force`.
 Inspect `out/conformance.md` for validation stages and `out/conformance.json`

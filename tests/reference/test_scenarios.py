@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import csv
 import json
-import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
 
 from decor2hl7.specification.scenario import packaged_scenario
-from decor2hl7.integration.scenario import prepare_scenario_input
+from decor2hl7.specification.scenario import read_authored_scenario
 
 
 TRIAGE_ROOT = "ersteinschatzung.parameter_der_ersteinschatzung"
@@ -54,8 +52,8 @@ class AuthoredScenarioTests(unittest.TestCase):
             path = packaged_scenario(release, "notaufnahmeregister--60", "valid-reference-cases")
             manifest = json.loads((path / "scenario.json").read_text())
             self.assertEqual(manifest["release"], release)
-            for spec in manifest["input"]["sources"].values():
-                self.assertTrue((path / "input" / spec["file"]).is_file())
+            for spec in json.loads((path / "site.json").read_text())["input"]["sources"].values():
+                self.assertTrue((path / "input" / spec["path"]).is_file())
 
     def test_valid_reference_cases_preserve_clinical_branch_invariants(self) -> None:
         scenario = packaged_scenario("2026.1.2", "notaufnahmeregister--60", "valid-reference-cases")
@@ -94,78 +92,16 @@ class AuthoredScenarioTests(unittest.TestCase):
             component_sum = sum(int(row[path].split()[0]) for path in GCS_COMPONENTS)
             self.assertEqual(component_sum, int(row[GCS_SUM]))
 
-    def test_invalid_expectations_leave_inputs_and_site_unchanged(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            scenario = root / "scenario"
-            (scenario / "input").mkdir(parents=True)
-            (scenario / "input/cases.csv").write_text("case_id,note\ncase,Example\n")
-            transaction = {"key": "test", "id": "1.2.3", "effective_date": "2026-01-01"}
-            (scenario / "scenario.json").write_text(json.dumps({
-                "version": 1, "release": "test", "transaction": transaction,
-                "input": {"case_source": "cases", "sources": {"cases": {"file": "cases.csv"}}},
-                "expected": {"cases": ["different-case"]},
-                "site": {"values": {'changed': 'value'}},
-            }))
-            site: dict[str, Any] = {"input": {}, "values": {'original': 'value'}}
-            original = json.dumps(site, sort_keys=True)
-            destination = root / "prepared"
-            with self.assertRaisesRegex(ValueError, "expected.cases"):
-                prepare_scenario_input(
-                    scenario, destination, {"key": "test"}, transaction,
-                    {"fields": {"note": {"repeat_chain": []}}, "groups": {}}, site,
-                )
-            self.assertFalse(destination.exists())
-            self.assertEqual(json.dumps(site, sort_keys=True), original)
-
-    def test_authored_scenario_carries_explicit_site_cda_values(self) -> None:
-        scenario = packaged_scenario("2026.1.2", "notaufnahmeregister--60", "valid-reference-cases")
-        manifest = json.loads((scenario / "scenario.json").read_text())
-        release = {"key": manifest["release"]}
-        transaction = manifest["transaction"]
-        headers: set[str] = set()
-        for source in manifest["input"]["sources"].values():
-            with (scenario / "input" / source["file"]).open(
-                encoding="utf-8-sig", newline=""
-            ) as handle:
-                headers.update(csv.DictReader(handle).fieldnames or [])
-        model: dict[str, Any] = {
-            "fields": {
-                header: {
-                    "repeat_chain": [],
-                    "type": "code" if header in manifest["codes"] else "text",
-                }
-                for header in headers
-                if header != "case_id" and not header.startswith("occurrence_")
-            },
-            "groups": {
-                path: {"repeating": True}
-                for source in manifest["input"]["sources"].values()
-                for path in source.get("occurrence_keys", {})
-            },
-        }
-        for source in manifest["input"]["sources"].values():
-            chain = list(source.get("occurrence_keys", {}))
-            with (scenario / "input" / source["file"]).open(
-                encoding="utf-8-sig", newline=""
-            ) as handle:
-                for header in csv.DictReader(handle).fieldnames or []:
-                    if header in model["fields"] and chain:
-                        model["fields"][header]["repeat_chain"] = chain
-        site: dict[str, Any] = {
-            "input": {},
-            "values": {},
-        }
-
-        with tempfile.TemporaryDirectory() as tmp:
-            prepared = prepare_scenario_input(
-                scenario, Path(tmp), release, transaction, model, site
-            )
-
-        self.assertEqual(
-            site["values"], manifest["site"]["values"]
-        )
-        self.assertEqual(prepared.metadata["codes"], manifest["codes"])
+    def test_authored_scenarios_have_canonical_site_config_and_records(self) -> None:
+        for release in ("2026.1.2", "2026.1.3"):
+            scenario = packaged_scenario(release, "notaufnahmeregister--60", "valid-reference-cases")
+            source = json.loads((scenario / "records.json").read_text())
+            _, manifest, records, site = read_authored_scenario(scenario, source["release"], source["transaction"])
+            self.assertEqual([record["key"] for record in records], manifest["expected"]["cases"])
+            self.assertTrue(site["values"])
+            self.assertTrue(site["input"]["fields"])
+            self.assertTrue(any(locator.get("aliases") for locator in site["input"]["fields"].values()))
+            self.assertFalse(set(manifest) & {"input", "codes", "site"})
 
 
 if __name__ == "__main__":

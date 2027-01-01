@@ -34,7 +34,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         selected_closure_templates,
         write_build_diagnostics,
     )
-    from .compile.cda import write_cda_model
+    from .compile.cda import compile_cda
+    from .assertions import schematron
     from .compile.core import core_paths
     from .mapping.analysis import write_cda_mapping
     from .compile.transaction import write_transaction_model
@@ -70,8 +71,8 @@ def cmd_build(args: argparse.Namespace) -> int:
         ],
     }
     write_json(model_dir / "model.json", model)
-    cda = write_cda_model(
-        inputs["templates"], model_dir, model,
+    cda = compile_cda(
+        inputs["templates"], model, strict=False,
         core_definition_paths=core_paths(release_spec_dir(root, release)),
         cda_extensions=inputs.get("cda_extensions", []),
         strict_specializations=bool(
@@ -110,6 +111,8 @@ def cmd_build(args: argparse.Namespace) -> int:
                 "status": "unavailable",
             },
         }
+    write_json(model_dir / "cda.json", cda)
+    (model_dir / "cda-assertions.sch").write_text(schematron(cda), encoding="utf-8")
     cda_mapping = write_cda_mapping(
         inputs["mapping_evidence"], model_dir, model, cda,
         output_language=args.output_language,
@@ -128,7 +131,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     write_json(model_dir / "model.json", model)
     _say(f"model: {len(model['fields'])} datapoints, {len(model['groups'])} groups")
     _say(
-        f"CDA: {cda['stats']['reachable_templates']} {_msg('ui.reachable_templates')}, {cda['stats']['targets']} {_msg('ui.physical_named_targets')}, {cda['stats'].get('datapoints', 0)} {_msg('ui.logical_mapped_datapoints')}"
+        f"CDA: {cda['stats']['reachable_templates']} {_msg('ui.reachable_templates')}, {cda['stats']['targets']} {_msg('ui.physical_named_targets')}"
     )
     constraint_diagnostics = list(cda.get("constraint_diagnostics", []))
     specialization_diagnostics = [

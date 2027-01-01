@@ -16,6 +16,7 @@ from typing import Any, cast
 from unittest.mock import patch
 
 from decor2hl7.specification.compile.parity import declared_endpoint_parity
+from decor2hl7.specification.mapping import inventory as mapping_inventory
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.artifacts import compiler_inputs, selected_closure_templates
 from decor2hl7.specification.mapping.analysis import mapping_field_delta
@@ -121,15 +122,12 @@ class ReferenceClosureTests(unittest.TestCase):
         from datetime import datetime, timezone
         from decor2hl7.runtime.render import emit
         from decor2hl7.runtime.template import read_template
-        from decor2hl7.specification.mapping.fixtures import synthetic_site
         from decor2hl7.specification.scenario import packaged_scenario
 
         restored = read_template(definition, template)
         scenario_dir = packaged_scenario(release["key"], transaction["key"], "valid-reference-cases")
-        scenario = self._load(scenario_dir / "scenario.json")
         records = self._load(scenario_dir / "records.json")["records"]
-        site = synthetic_site(cda, mapping)
-        site["values"].update(scenario.get("site", {}).get("values", {}))
+        site = self._load(scenario_dir / "site.json")
 
         actual = []
         for record in records:
@@ -319,14 +317,14 @@ class ReferenceClosureTests(unittest.TestCase):
         cda = self._load(self.model_dir / "cda.json")
         audit = self._load(self.model_dir / "mapping-audit.json")
         proposal = self._load(self.model_dir / "cda-mapping.proposed.json")
-        claimed_by, occurrence_claims = mapping_compiler._mapping_target_claims(
+        claimed_by, occurrence_claims = mapping_inventory._mapping_target_claims(
             proposal["fields"], cda
         )
         inventories: dict[str, dict[str, Any]] = {}
         for path, detail in audit["fields"].items():
             if detail.get("selected") is not None:
                 continue
-            inventory = mapping_compiler._possible_target_inventory(
+            inventory = mapping_inventory._possible_target_inventory(
                 model["fields"][path], detail.get("context"), cda,
                 claimed_by, occurrence_claims,
             )
@@ -390,13 +388,13 @@ class ReferenceClosureTests(unittest.TestCase):
             unavoidable_targets_problems(cda, selected_targets).values()
         ))
 
-        claimed_by, occurrence_claims = mapping_compiler._mapping_target_claims(
+        claimed_by, occurrence_claims = mapping_inventory._mapping_target_claims(
             accepted["fields"], cda
         )
         path = (
             "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt"
         )
-        inventory = mapping_compiler._possible_target_inventory(
+        inventory = mapping_inventory._possible_target_inventory(
             model["fields"][path], audit["fields"][path].get("context"), cda,
             claimed_by, occurrence_claims,
         )

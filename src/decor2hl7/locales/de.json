@@ -86,7 +86,7 @@
   "cli.spool_recovery_failed": "Das veröffentlichte Dokument konnte nicht wiederhergestellt werden: {path}",
   "cli.sqlite_fixture_authored_required": "die SQLite-Testquelle erfordert eine verfasste Szenario-Fixture",
   "cli.sqlite_fixture_description": "Ein synthetisches SQLite-Quellbundle aus einer verfassten mapping-Testfixture erstellen.",
-  "cli.sqlite_fixture_fixture_help": "mit setup-test --scenario erstelltes Fixture-Verzeichnis",
+  "cli.sqlite_fixture_fixture_help": "Verzeichnis mit expliziten CSV-Testdaten aus setup-integration-test",
   "cli.sqlite_fixture_output_exists": "Ausgabe der SQLite-Testquelle existiert bereits: {path}",
   "cli.sqlite_fixture_output_help": "neues Ausgabeverzeichnis für Datenbank, Abfragen und Site-Bundle",
   "cli.sqlite_fixture_relative_file": "Fixture-Quelldatei muss im Eingabeverzeichnis liegen: {path}",
@@ -422,5 +422,7 @@
   "markdown.fields_exercised_in_construction": "Bei der Konstruktion verwendete Felder:",
   "markdown.mapping_test_construction_only": "Nur Konstruktion; keine Quellextraktion, Übermittlung oder Statusänderung.",
   "markdown.model_fields_represented_in_records": "Modellfelder in normalisierten Datensätzen:",
-  "ui.model_datapoints_in_records": "model datapoints in normalisierten records"
+  "ui.model_datapoints_in_records": "model datapoints in normalisierten records",
+  "markdown.generated_proposal_evidence_heading": "# Evidenz des generierten Vorschlags",
+  "markdown.generated_proposal_evidence_note": "Die folgende Evidenz beschreibt die Vorschläge des Compilers, nicht die geprüften Zuordnungen."
 }

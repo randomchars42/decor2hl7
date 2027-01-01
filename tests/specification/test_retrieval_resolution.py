@@ -9,7 +9,7 @@ from typing import Any
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
-from decor2hl7.specification.compile.cda import collect_templates, select_template
+from decor2hl7.specification.compile.cda_source import collect_templates, select_template
 from decor2hl7.specification.retrieval.artifacts import closure_records
 from decor2hl7.specification.retrieval.fetch import _fetch_want, fetch_spec
 from decor2hl7.specification.retrieval.references import (

@@ -67,32 +67,12 @@ def read_tree(
     repeat_sources: dict[Location, tuple[tuple[str, int | None], ...]] = {}
     roles: list[tuple[Location, str, Mapping[str, Any]]] = []
 
-    def particle(row: Mapping[str, Any]) -> dict[str, Any]:
+    def particle(row: Mapping[str, Any]) -> Mapping[str, Any]:
         here = location(row)
-        minimum, maximum = row["occurs"]
-        raw = {key: row[key] for key in ("name", "kind", "datatype", "mandatory", "conformance",
-                         "transparent_inline", "fixed_text", "xsi_type", "unit", "properties") if key in row}
-        raw.update(min=minimum, max=maximum, targets=writes(row))
-        fixed = row.get("fixed_attributes", {})
-        attributes = []
-        attribute_qnames = []
-        subtree = set(raw["targets"])
+        subtree = set(writes(row))
         for attr in row.get("attributes", []):
-            attribute = {key: attr[key] for key in ("name", "value", "optional", "conditional_fixed") if key in attr}
-            qname = attr.get("qname", attr["name"])
-            attribute_qnames.append(qname)
-            if qname in fixed and "value" not in attribute:
-                attribute["value"] = fixed[qname]
-            attribute["targets"] = writes(attr)
-            subtree.update(attribute["targets"])
-            attributes.append(attribute)
-        if attributes:
-            raw["attributes"] = attributes
+            subtree.update(writes(attr))
         ordered = tuple((location(child)[-1], particle(child)) for child in row.get("children", []))
-        if ordered:
-            # The particle list remains in physical source order while the
-            # renderer uses the declared XML order, including choice branches.
-            raw["children"] = [child for _, child in sorted(ordered)]
         for index, _ in ordered:
             subtree.update(nodes[(*here, index)].subtree_targets)
         representation = targets.get(str(row.get("representation") or ""))
@@ -100,17 +80,12 @@ def read_tree(
         represented = frozenset(str(name) for name in (
             list(rep.get("attributes", [])) + [rep.get("attribute"), rep.get("scalar_attribute")]
         ) if name)
-        nodes[here] = PreparedNode(
-            ordered, frozenset(subtree), row.get("qname", row["name"]),
-            row.get("diagnostic", row["name"]), tuple(attribute_qnames),
-            tuple(fixed.items()), representation, represented, row.get("fixed_code"),
-            row.get("assertion_context", False),
-        )
+        nodes[here] = PreparedNode(ordered, frozenset(subtree), representation, represented)
         if row.get("repeat_sources"):
             repeat_sources[here] = tuple(tuple(item) for item in row["repeat_sources"])
         for role in row.get("roles", []):
             roles.append((here, role["role"], targets.get(role.get("slot"), {})))
-        return raw
+        return row
 
     document = particle(value["document"])
     target_locations = {}
@@ -119,7 +94,7 @@ def read_tree(
         target_locations[name] = tuple(locations)
         target["locations"] = [".".join(map(str, parts)) for parts in locations]
     return TreePlan(
-        [document], targets, domains,
+        document, targets, domains,
         nodes, target_locations, repeat_sources, tuple(value["namespaces"].items()),
         tuple((name, target["system_value"]) for name, target in targets.items() if target.get("system_value") and target.get("writable") and len(target["locations"]) == 1),
         tuple(sorted(roles, key=lambda role: role[0])),

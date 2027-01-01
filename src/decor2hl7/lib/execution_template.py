@@ -93,10 +93,11 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
             reference(name, slots, identity)
 
     def walk(node: Any, parent: str = "") -> None:
-        row = shape(node, "node", "id name kind occurs", "slots writes attributes children datatype mandatory conformance transparent_inline fixed_text xsi_type unit properties qname diagnostic fixed_attributes fixed_code representation assertion_context repeat_sources roles")
+        row = shape(node, "node", "id name kind occurs", "slots writes attributes children datatype mandatory conformance transparent_inline fixed_text xsi_type unit properties qname diagnostic fixed_attributes fixed_code representation assertion_context repeat_sources roles complex")
         identity = row["id"]
         if not isinstance(identity, str) or (not parent and identity != "0") or (
             parent and (identity.rpartition(".")[0] != parent or not identity.rpartition(".")[2].isdigit()
+                        or str(int(identity.rpartition(".")[2])) != identity.rpartition(".")[2]
                         or int(identity.rpartition(".")[2]) >= 100000)
         ):
             raise ValueError(f"invalid physical location {identity!r}")
@@ -119,8 +120,8 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
         children = array(row.get("children", []), "children")
         for child in children:
             walk(child, identity)
-        if {child["id"] for child in children} != {f"{identity}.{i}" for i in range(len(children))}:
-            raise ValueError(f"{identity}: missing physical child location")
+        if row["kind"] == "choice" and {child["id"] for child in children} != {f"{identity}.{i}" for i in range(len(children))}:
+            raise ValueError(f"{identity}: incomplete choice alternatives")
 
     walk(template["document"])
     if placed != set(slots):

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from decor2hl7.lib.input_values import normalize_value
+from decor2hl7.runtime.normalize import normalize_value
 from decor2hl7.lib.handoff import shape
 
 

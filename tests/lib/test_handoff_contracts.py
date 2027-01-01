@@ -77,6 +77,20 @@ class HandoffContractTests(unittest.TestCase):
         plan["structures"].pop(1)
         self.assertEqual(occurrence_alignments(spec, plan)[-1], (None, 2))
 
+    def test_sparse_particle_identities_and_complete_choice_branches(self) -> None:
+        spec, plan = definition(), template()
+        plan["document"]["children"].append({
+            "id": "0.9", "name": "required", "kind": "element", "occurs": [1, 1],
+            "complex": True,
+        })
+        check_template(spec, plan)
+        plan["document"]["children"][-1] = {
+            "id": "0.9", "name": "choice", "kind": "choice", "occurs": [0, 1],
+            "children": [{"id": "0.9.1", "name": "b", "kind": "element", "occurs": [0, 1]}],
+        }
+        with self.assertRaisesRegex(ValueError, "incomplete choice"):
+            check_template(spec, plan)
+
     def test_every_existing_transform_is_representable(self) -> None:
         spec, plan = definition(), template()
         value_set = {"id": "1.2.3", "effective_date": "2026-01-01"}

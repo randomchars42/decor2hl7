@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Mapping
-from ...i18n import message as _msg
+from ...i18n import message as _msg, localized
 from .decisions import (
     gap_reopening_evidence_label, mapping_coverage, mapping_qualification,
 )
@@ -152,7 +152,7 @@ def candidate_rows(detail: Mapping[str, Any], limit: int) -> list[tuple[Mapping[
     return rows
 
 
-def field_section(context: ReportContext, path: str, *, detailed: bool) -> list[str]:
+def field_section(context: ReportContext, path: str) -> list[str]:
     model_fields, fields = context.model.get("fields", {}), context.proposal["fields"]
     cda, details = context.cda, context.details
     field = model_fields[path]
@@ -199,24 +199,18 @@ def field_section(context: ReportContext, path: str, *, detailed: bool) -> list[
             "",
         ]
 
-    rows = candidate_rows(detail, 8 if detailed else 5)
+    rows = candidate_rows(detail, 8)
     if rows:
-        if detailed:
-            out += ["### Candidates", "", "| Target | Datatype | Confidence | Evidence | Score | Result |", "|---|---|---|---|---:|---|"]
-        else:
-            out += ["**Candidates:**", "", "| Target | Datatype | Confidence | Evidence | Result |", "|---|---|---|---|---|"]
+        out += ["### Candidates", "", "| Target | Datatype | Confidence | Evidence | Score | Result |", "|---|---|---|---|---:|---|"]
         for candidate, result in rows:
             name = str(candidate.get("target") or "—").replace("|", "\\|")
             confidence_text = str(candidate.get("confidence") or "—")
             evidence_text = evidence(candidate).replace("|", "\\|")
             dtype = target_datatype(cda, str(candidate.get("target") or ""))
-            if detailed:
-                out.append(f"| `{name}` | `{dtype}` | {confidence_text} | {evidence_text} | {candidate.get('score', 0)} | {result} |")
-            else:
-                out.append(f"| `{name}` | `{dtype}` | {confidence_text} | {evidence_text} | {result} |")
+            out.append(f"| `{name}` | `{dtype}` | {confidence_text} | {evidence_text} | {candidate.get('score', 0)} | {result} |")
         out.append("")
 
-    if detailed and primary:
+    if primary:
         target = cda.get("targets", {}).get(primary.get("target"), {})
         out += ["### Evidence chain", ""]
         concept = str(field.get("concept") or "")
@@ -271,20 +265,18 @@ def field_section(context: ReportContext, path: str, *, detailed: bool) -> list[
     return out
 
 
-def render_mapping_analysis(
+@localized
+def render_mapping_details(
     model: Mapping[str, Any], cda: Mapping[str, Any], proposal: Mapping[str, Any],
-    details: dict[str, dict[str, Any]], group_results: dict[str, dict[str, Any]],
-) -> tuple[str, str]:
+    audit: Mapping[str, Any], *, mapping: Mapping[str, Any] | None = None,
+    output_language: str = "en",
+) -> str:
+    """Render one structured evidence appendix, including actual reviewed selections."""
     groups, model_fields = model.get("groups", {}), model.get("fields", {})
-    fields, structures = proposal["fields"], proposal["structures"]
+    fields, structures = proposal["fields"], proposal.get("structures", {})
+    details, group_results = audit["fields"], audit.get("groups", {})
     all_details = {**group_results, **details}
     context = ReportContext(model, cda, proposal, details)
-
-
-
-
-
-
 
     all_coverage = Counter(mapping_coverage(detail) for detail in all_details.values())
     item_coverage = Counter(mapping_coverage(detail) for detail in details.values())
@@ -314,19 +306,9 @@ def render_mapping_analysis(
         for detail in all_details.values()
     )
 
-    report_lines = [
-        (_msg('markdown.cda_mapping')),
-        "",
-        _msg('markdown.this_is_the_working_report_for_completing_cda'),
-        "",
-        _msg('markdown.legend_yes_concrete_cda_evidence_partial_structural_context'),
-        "",
-    ]
     field_order = [path for path in model.get("order", []) if path in model_fields]
     if not field_order:
         field_order = sorted(model_fields)
-    for path in field_order:
-        report_lines.extend(field_section(context, path, detailed=False))
 
     detail_lines = [
         (_msg('markdown.cda_mapping_details')),
@@ -394,15 +376,18 @@ def render_mapping_analysis(
 
     from .reports import render_accepted_cda_mappings_markdown
     detail_lines.extend(
-        render_accepted_cda_mappings_markdown(model, cda, proposal)
+        render_accepted_cda_mappings_markdown(model, cda, mapping if mapping is not None else proposal, output_language=output_language)
         .rstrip()
         .splitlines()
     )
     detail_lines.append("")
 
+    if mapping is not None and mapping != proposal:
+        detail_lines += [_msg("markdown.generated_proposal_evidence_heading"), "",
+                         _msg("markdown.generated_proposal_evidence_note"), ""]
     detail_lines += [(_msg('markdown.datapoint_analysis')), ""]
     for path in field_order:
-        detail_lines.extend(field_section(context, path, detailed=True))
+        detail_lines.extend(field_section(context, path))
 
     if group_results:
         detail_lines += [(_msg('markdown.structural_group_context')), ""]
@@ -434,8 +419,4 @@ def render_mapping_analysis(
             else:
                 detail_lines += ["**NO**", ""]
 
-    return (
-        "\n".join(report_lines) + "\n",
-        "\n".join(detail_lines) + "\n",
-    )
-
+    return "\n".join(detail_lines) + "\n"

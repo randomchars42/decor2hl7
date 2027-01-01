@@ -763,3 +763,7 @@ Mapping reports render completed decisions. Candidate discovery, executable
 admission and audit serialization are separate stages. Coverage and qualification
 classification is shared by the audit and presentations. Report-only changes
 must preserve the executable proposal and complete audit evidence.
+
+The accepted selection section and proposal evidence appendix are rendered from
+structured mapping decisions and `mapping-audit.json` in the requested language.
+The reviewed guide never splices sections from previously generated Markdown.

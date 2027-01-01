@@ -107,7 +107,8 @@ def compile_handoff(
             explicit.update(str(value) for value in interval.values())
     narratives = compile_narratives(model, cda, mapping, explicit, expression)
     defaults = target_default_values(cda, mapping)
-    physical, retained = compile_document(cda, explicit | set(requirements), narratives, defaults)
+    physical, retained = compile_document(cda, explicit | set(requirements), narratives, defaults,
+                                          anchors={row["location"] for row in anchors})
 
     site_values: dict[str, Any] = {}
     slots: dict[str, Any] = {}

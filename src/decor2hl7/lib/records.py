@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from typing import Any, Iterator, Mapping
-from .input_values import _null
 from typing import TypeGuard, TypedDict
 from ..i18n import message
 from .handoff import shape, object_at, reference, occurs, array
@@ -40,17 +39,8 @@ def get_field(data: Mapping[str, Any], path: str) -> Any:
     return value
 
 
-def set_field(data: dict[str, Any], path: str, value: Any) -> None:
-    if value is None:
-        return
-    parts = path.split('.')
-    for part in parts[:-1]:
-        data = data.setdefault(part, {})
-    data[parts[-1]] = value
-
-
 def repeat_chain(field: Mapping[str, Any]) -> tuple[str, ...]:
-    return tuple(field.get('repeat_chain') or ([field['repeat']] if field.get('repeat') else []))
+    return tuple(field.get('repeat_chain', []))
 
 
 def _scopes(data: Mapping[str, Any], chain: tuple[str, ...], prefix: str = '', coords: tuple[int, ...] = ()) -> Iterator[tuple[Mapping[str, Any], tuple[int, ...]]]:
@@ -102,41 +92,6 @@ def field_required_in_scope(path: str, field: Mapping[str, Any], scope: Mapping[
         parent = str(group.get('parent') or '')
     return True
 
-
-def complete_required_values(record: dict[str, Any], model: Mapping[str, Any], null_flavor: str) -> None:
-    """Determine activation before adding required null flavors."""
-    by_chain: dict[tuple[str, ...], list[tuple[str, Mapping[str, Any]]]] = {}
-    for path, field in model.get('fields', {}).items():
-        by_chain.setdefault(repeat_chain(field), []).append((path, field))
-    for chain, fields in by_chain.items():
-        prefix = chain[-1] if chain else ''
-        for scope, _ in occurrence_scopes(record, chain):
-            pending = [relative_path(path, prefix) for path, field in fields
-                       if get_field(scope, relative_path(path, prefix)) is None
-                       and field_required_in_scope(path, field, scope, model)]
-            if not isinstance(scope, dict):
-                raise ValueError('record occurrence must be an object')
-            for path in pending:
-                set_field(scope, path, _null(null_flavor))
-
-
-def ensure_occurrence(data: dict[str, Any], chain: tuple[str, ...], keys: list[str]) -> dict[str, Any]:
-    if not chain or len(keys) != len(chain):
-        raise ValueError('occurrence keys must match the repeat chain')
-    prefix = ''
-    for group, key in zip(chain, keys, strict=True):
-        relative = relative_path(group, prefix)
-        parts = relative.split('.')
-        for part in parts[:-1]:
-            data = data.setdefault(part, {})
-        bucket = data.setdefault(parts[-1], [])
-        row = next((item for item in bucket if item['key'] == key), None)
-        if row is None:
-            row = {'key': key, 'data': {}}
-            bucket.append(row)
-        data = row['data']
-        prefix = group
-    return data
 
 def check_record_shape(value: Any, definition: Mapping[str, Any]) -> None:
     """Check hierarchical record identity/shape without repeating formal validation."""

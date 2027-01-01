@@ -8,7 +8,7 @@ from typing import Any, Iterable, Mapping
 import xml.etree.ElementTree as ET
 
 from ..retrieval.xml import local, parse_file
-from .cda import collect_templates
+from .cda_source import collect_templates
 
 
 _FOLDED_STRUCTURAL_ATTRIBUTES = {

@@ -31,14 +31,7 @@ def load_deployment(directory: Path) -> Deployment:
     model = input_index(definition)
     site = load_json(directory / "site.json")
     check_site_shape(site, definition, model["fields"])
-    if site["input"]["adapter"] != "csv":
-        sql_dir = directory.resolve() / "sql"
-        for source in site["input"]["sources"].values():
-            path = (directory / source["path"]).resolve()
-            if not path.is_relative_to(sql_dir):
-                raise ValueError(_msg("ui.deployment_queries_invalid"))
-            if not path.is_file():
-                raise ValueError(_msg("ui.deployment_query_missing", path=path))
+    check_query_paths(directory, site)
     template_data = load_json(directory / TEMPLATE)
     template = read_template(definition, template_data, model)
     # Used only for document change detection, not for admitting or verifying
@@ -47,3 +40,15 @@ def load_deployment(directory: Path) -> Deployment:
     return Deployment(
         definition["specification"]["release"], definition["specification"]["transaction"], model, site, template, execution_digest,
     )
+
+
+def check_query_paths(directory: Path, site: Mapping[str, Any]) -> None:
+    """Require query paths to remain inside the deployment SQL directory."""
+    if site["input"]["adapter"] != "csv":
+        sql_dir = directory.resolve() / "sql"
+        for source in site["input"]["sources"].values():
+            path = (directory / source["path"]).resolve()
+            if not path.is_relative_to(sql_dir):
+                raise ValueError(_msg("ui.deployment_queries_invalid"))
+            if not path.is_file():
+                raise ValueError(_msg("ui.deployment_query_missing", path=path))
