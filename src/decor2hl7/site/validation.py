@@ -1,8 +1,8 @@
 """Checks of site-owned input mappings and configuration only."""
 from __future__ import annotations
 
-from typing import Any, Mapping, Iterable
-from ..cda.site_values import construction_configuration_errors, construction_site_errors
+from typing import Any, Mapping
+from ..lib.site_values import construction_configuration_errors
 
 from ..i18n import Translator
 from ..lib.domain import accepted_values, admitted_logical_values
@@ -11,8 +11,7 @@ from ..lib.source_config import ODBC_LOGIN_FIELDS, odbc_config_error
 from ..lib.transforms import validate_transform
 
 def check_site(
-    site: Mapping[str, Any], cda: Mapping[str, Any] | None = None,
-    *, requirements: Mapping[str, str] | None = None,
+    site: Mapping[str, Any], definition: Mapping[str, Any] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     if "transport" in site:
@@ -20,7 +19,7 @@ def check_site(
         error = configuration_error(site, require_destination=False)
         if error:
             errors.append(error)
-    errors.extend(construction_configuration_errors(site, cda, requirements=requirements))
+    errors.extend(construction_configuration_errors(site, definition))
     input_cfg = site.get("input", {})
     if isinstance(input_cfg, Mapping):
         unit_aliases = input_cfg.get("unit_aliases", {})
@@ -189,15 +188,14 @@ def input_mapping_errors(
 
 
 def check_site_configuration(
-    model: Mapping[str, Any], cda: Mapping[str, Any],
+    model: Mapping[str, Any], definition: Mapping[str, Any],
     csv_mapping: Mapping[str, Any], codes_mapping: Mapping[str, Any],
-    site: Mapping[str, Any], requirements: Mapping[str, str],
-    *, identifier_roots: Iterable[str] = (),
+    site: Mapping[str, Any],
 ) -> list[str]:
     """Check site settings against the input and prepared placeholder contracts."""
     errors = model_mapping_errors(model, "csv-mapping", csv_mapping)
     errors.extend(input_mapping_errors(model, csv_mapping, codes_mapping))
-    errors.extend(check_site(site, cda, requirements=requirements))
+    errors.extend(check_site(site, definition))
     sources = site.get("input", {}).get("sources", {})
     case_source = site.get("input", {}).get("case_source")
     if any(value is not None for value in csv_mapping.get("fields", {}).values()) and (not case_source or case_source not in sources):
@@ -206,5 +204,4 @@ def check_site_configuration(
         locator = mapping_locator(value)
         if locator is not None and locator["source"] not in sources:
             errors.append(f"csv-mapping: {path} references unknown source {locator['source']!r}")
-    errors.extend(construction_site_errors(cda, site, requirements, identifier_roots))
     return errors

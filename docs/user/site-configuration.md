@@ -5,7 +5,7 @@ Connect your source export to the reviewed dataset model.
 ## Workspace for site configuration
 
 Start with the `portable/` directory published in guide 1 (two files:
-`constraints.json`, `template.json`). Put it at the root of your site
+`input-definition.json`, `template.json`). Put it at the root of your site
 workspace or pass `--portable PATH` to each site command. Neither
 `decor2hl7.json` nor the original mapping/lock or specification is needed.
 The practice workspace includes the original specification only for testing:
@@ -30,7 +30,7 @@ The practice workspace includes the original specification only for testing:
 ```
 
 Read field names and site placeholder requirements from
-`portable/constraints.json`. The site does not read or modify the template. Record local filenames, columns, codes, and
+`portable/input-definition.json`. The site does not read or modify the template. Record local filenames, columns, codes, and
 joins in `site/`. The `cda.values` and `cda.fallback_if_active` objects may
 contain only the targets delegated to their respective channels by the reviewed
 Stage 1 mapping. To change the available placeholders, update the reviewed
@@ -145,7 +145,7 @@ site/2026.1.2/
     └── codes-mapping.json
 ```
 
-1. Refer to the input definitions in `portable/constraints.json` and explicitly record each dataset field and source column in `csv-mapping.json`. Use null for intentionally unmapped fields.
+1. Refer to the input definitions in `portable/input-definition.json` and explicitly record each dataset field and source column in `csv-mapping.json`. Use null for intentionally unmapped fields.
 2. Record approved local aliases in `codes-mapping.json`.
 3. Edit `site.json` to describe the files, joins, repeated rows, timezone,
    identifiers, and deployment values.

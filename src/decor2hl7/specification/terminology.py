@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 from ..lib.domain import accepted_values
-from ..cda.terminology import (
+from ..lib.terminology import (
     NULL_FLAVOR_CODE_SYSTEM,
     NULL_FLAVORS_WITH_ORIGINAL_TEXT,
     required_binding_allows_null_flavor,

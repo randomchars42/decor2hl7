@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ...lib.contracts import JsonObject
-from ...cda.model import ValueRepresentationKind
+from ...lib.template import ValueRepresentationKind
 
 
 class DatatypeKind(str, Enum):

@@ -25,13 +25,12 @@ class ImportTests(unittest.TestCase):
             env=environment,
         )
 
-    def test_data_import_does_not_initialize_cda(self) -> None:
+    def test_data_import_does_not_initialize_template_or_renderer(self) -> None:
         result = self._run_isolated(
             "import sys; "
             "from decor2hl7.runtime import input as data; "
             "assert data.__name__ == 'decor2hl7.runtime.input'; "
-            "assert not any(name == 'decor2hl7.cda' or "
-            "name.startswith('decor2hl7.cda.') for name in sys.modules)"
+            "assert not ({'decor2hl7.lib.template', 'decor2hl7.runtime.render', 'decor2hl7.runtime.template'} & sys.modules.keys())"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -79,8 +78,8 @@ class ImportTests(unittest.TestCase):
                         self.assertEqual(target[1], owner, f"{module} imports {imported}")
                     if target[:2] == ["decor2hl7", "integration"]:
                         self.fail(f"{module} imports integration setup: {imported}")
-                    if owner == "lib" and target[:2] == ["decor2hl7", "cda"]:
-                        self.fail(f"{module} imports target-specific code: {imported}")
+                    if target[:2] == ["decor2hl7", "cda"]:
+                        self.fail(f"{module} imports obsolete CDA package: {imported}")
 
     def test_stage_entry_points_do_not_import_other_workflow_packages(self) -> None:
         stages = ("specification", "site", "runtime")

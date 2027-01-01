@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Mapping
 from unittest.mock import patch
 
-from decor2hl7.cda.site_values import construction_site_errors
+from decor2hl7.lib.site_values import construction_configuration_errors
 from decor2hl7.lib.records import field_value
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.bindings import compile_bindings, target_default_values
@@ -813,7 +813,7 @@ class ConstructionTests(unittest.TestCase):
             },
             "required_binding_constraints": ["1.2.3@2026-01-01"],
         }
-        compiled = {
+        compiled: dict[str, Any] = {
             "targets": {"Act.statusCode": target},
             "terminology_constraints": {"1.2.3@2026-01-01": {
                 "id": "1.2.3", "resolved": True,
@@ -832,15 +832,19 @@ class ConstructionTests(unittest.TestCase):
                 "reason": "The deployment supplies the assertion lifecycle.",
             },
         }}
-        valid = construction_site_errors(compiled, {"cda": {
+        definition = {
+            "site_values": {"Act.statusCode": {**dict(compiled["targets"]["Act.statusCode"]), "channel": "fallback_if_active"}},
+            "domains": compiled.get("terminology_constraints", {}), "identifier_roots": [],
+        }
+        valid = construction_configuration_errors({"cda": {
                 "values": {},
                 "fallback_if_active": {"Act.statusCode": "completed"},
-            }}, {"Act.statusCode": "fallback_if_active"}, [])
+            }}, definition)
         self.assertEqual(valid, [])
-        invalid = construction_site_errors(compiled, {"cda": {
+        invalid = construction_configuration_errors({"cda": {
                 "values": {},
                 "fallback_if_active": {"Act.statusCode": "active"},
-            }}, {"Act.statusCode": "fallback_if_active"}, [])
+            }}, definition)
         self.assertTrue(any(
             "outside required ART-DECOR binding" in error for error in invalid
         ))

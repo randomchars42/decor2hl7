@@ -10,7 +10,7 @@ from typing import Any
 
 from ..specification.bundle import admit_mapping
 from ..specification.compile.artifacts import compiler_inputs
-from ..cda.contracts import cda_model
+from ..specification.cda_contracts import cda_model
 from ..lib.contracts import dataset_model
 from ..specification.contracts import target_mapping
 from ..lib.io import json_digest, sha256_file

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from decor2hl7.cda.contracts import cda_model
+from decor2hl7.specification.cda_contracts import cda_model
 from decor2hl7.lib.contracts import code_mapping, dataset_model, input_mapping, normalized_record, site_config
 from decor2hl7.specification.contracts import target_mapping
 from decor2hl7.lib.io import json_digest

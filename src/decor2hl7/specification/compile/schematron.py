@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...cda.contracts import cda_model
+from ..cda_contracts import cda_model
 from ...lib.contracts import json_object
 
 from collections import Counter

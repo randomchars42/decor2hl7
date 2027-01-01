@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 from .cda_semantics import transformed_compatibility
-from ..cda.model import ValueRepresentationKind
-from ..cda.terminology import NULL_FLAVORS, required_binding_allows_null_flavor
+from ..lib.template import ValueRepresentationKind
+from ..lib.terminology import NULL_FLAVORS, required_binding_allows_null_flavor
 from .contracts import cda_target_name, mapping_rules
 from ..lib.transforms import validate_transform
-from ..cda.plans import FieldRule, FieldBinding, StructureSource, StructureBinding, BindingPlan
-from ..lib.portable import SITE_REQUIREMENT_CHANNELS
+from ..lib.template import FieldRule, FieldBinding, StructureSource, StructureBinding, BindingPlan
+from ..lib.handoff import SITE_REQUIREMENT_CHANNELS
 
 
 def presence_target_complete(

@@ -72,8 +72,8 @@ durable fixes in this repository.
 - Preserve the three ownership boundaries: portable target mappings belong to
   the specification workflow, CSV/code/site configuration belongs to the local
   site workflow, and runtime consumes the compiled deployment with local connections.
-  Stage 1 publishes only portable execution constraints and the prepared
-  template. Stage 2 reads the constraints and packages both files unchanged;
+  Stage 1 publishes only the canonical input definition and execution
+  template. Stage 2 reads the input definition and packages both files unchanged;
   it needs no full dataset/CDA models, reviewed mapping,
   mapping lock or original specification selection. Runtime loads the required
   files directly, without a deployment manifest or checksum verification.
@@ -90,7 +90,8 @@ durable fixes in this repository.
   The specification workflow validates diagnostic output through its CLI. Share
   genuine contract and value-conversion code instead of duplicating it.
 - Keep the normalized dataset and site-input pipeline target-neutral. CDA is the
-  first target, not the common architecture.
+  first target, not the common architecture; shared CDA value primitives can
+  live in lib, not in a separate workflow package.
 - Treat existing implementation as reusable material, not a required structure.
   Rewrite or replace it when this improves stage ownership, simplicity or
   data separation; remove obsolete paths rather than retaining compatibility

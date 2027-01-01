@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from decor2hl7.lib.tree import document_index, parse_location
+from decor2hl7.specification.tree import document_index, parse_location
 
 
 class CdaTreeTests(unittest.TestCase):

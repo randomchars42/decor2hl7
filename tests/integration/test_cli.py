@@ -359,8 +359,8 @@ class CliTests(unittest.TestCase):
             model_dir.mkdir(parents=True)
             model: dict[str, Any] = {
                 "meta": {"transaction_id": TRANSACTIONS[0]["id"]},
-                "groups": {},
-                "fields": {"case.note": {"name": "Note", "type": "text", "repeat_chain": []}},
+                "groups": {"case": {"min": 0, "max": 1}},
+                "fields": {"case.note": {"name": "Note", "type": "text", "parent": "case", "min": 0, "max": 1, "repeat_chain": []}},
             }
             cda = {
                 "document": [{
@@ -591,8 +591,8 @@ class CliTests(unittest.TestCase):
             site_root = root / "independent-site"
             portable = site_root / "portable"
             self.assertEqual(main(["--root", str(root), "compile-template", "--output", str(portable)]), 0)
-            self.assertEqual({path.name for path in portable.iterdir()}, {"constraints.json", "template.json"})
-            self.assertEqual(load_json(portable / "constraints.json")["site_requirements"],
+            self.assertEqual({path.name for path in portable.iterdir()}, {"input-definition.json", "template.json"})
+            self.assertEqual({name: row["channel"] for name, row in load_json(portable / "input-definition.json")["site_values"].items()},
                              {"Header.confidentialityCode": "values"})
             config = site_root / "config"
             for name in ("csv-mapping", "codes-mapping"):

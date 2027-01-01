@@ -8,40 +8,14 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Mapping
 
-from ..cda.plans import PreparedNode
+from ..lib.template import PreparedNode
 from ..lib.tree import has_required_content
-from ..cda.plans import PreparedTemplate
+from ..lib.template import PreparedTemplate
 from ..lib.tree import Location
 
 
 def _select(value: Mapping[str, Any], keys: str) -> dict[str, Any]:
     return {key: value[key] for key in keys.split() if key in value}
-
-
-def _field(field: Mapping[str, Any]) -> dict[str, Any]:
-    result = _select(field, (
-        "name concept type parent required repeat repeat_chain precision "
-        "unit units min_value accepted_values"
-    ))
-    if "logical_domain" in field:
-        result["logical_domain"] = _select(field["logical_domain"], "options")
-    if "formal_terminology" in field:
-        result["formal_terminology"] = _select(field["formal_terminology"], "status complete")
-    if "coded_domain" in field:
-        result["coded_domain"] = _select(field["coded_domain"], "status")
-    return result
-
-
-def input_constraints(model: Mapping[str, Any]) -> dict[str, Any]:
-    """Definitions needed for source mapping, normalization and occurrences."""
-    return {
-        "meta": _select(model.get("meta", {}), "dataset_id transaction_id transaction_effective_date"),
-        "fields": {path: _field(field) for path, field in model.get("fields", {}).items()},
-        "groups": {
-            path: _select(group, "parent min")
-            for path, group in model.get("groups", {}).items()
-        },
-    }
 
 
 def placeholder_constraints(cda: Mapping[str, Any]) -> dict[str, Any]:

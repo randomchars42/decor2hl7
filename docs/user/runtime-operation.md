@@ -19,7 +19,7 @@ WORKSPACE/
 └── state/                                 SQLite history, snapshots, quarantine
 ```
 
-`constraints.json` selects the release and transaction. Neither the specification
+`input-definition.json` selects the release and transaction. Neither the specification
 cache nor the reviewed mapping or original model is needed. Use
 `--deployment PATH` to choose another compiled deployment directory. Use
 `--site-config PATH` for local connection settings if stored elsewhere; the

@@ -6,11 +6,11 @@ from typing import Any, Mapping
 
 from ..lib.io import explicit_path
 from ..cli_support import workspace_root
-from ..lib.contracts import normalized_record, site_config, dataset_model, input_mapping, code_mapping
+from ..lib.contracts import normalized_record, site_config, input_mapping, code_mapping
 from .input import ingest
 from ..lib.records import field_value
 from ..lib.occurrences import present
-from ..lib.portable import portable_directory, read_constraints
+from ..lib.handoff import portable_directory, read_input_definition, input_model, TEMPLATE
 from .input import input_dir
 from ..lib.io import load_json, write_bytes, write_json
 from ..i18n import message as _msg
@@ -20,8 +20,8 @@ from .template import read_template
 from .render import emit
 
 
-def _identity(constraints: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: constraints[key] for key in ("release", "transaction")}
+def _identity(definition: Mapping[str, Any]) -> dict[str, Any]:
+    return {key: definition["specification"][key] for key in ("release", "transaction")}
 
 
 def _row(record: Mapping[str, Any], model: Mapping[str, Any]) -> dict[str, Any]:
@@ -45,8 +45,8 @@ def cmd_check_input(args: argparse.Namespace) -> int:
     """Normalize external input using deployed policy without constructing CDA."""
     root = workspace_root(args)
     directory = deployment_directory(root, args.deployment)
-    constraints = read_constraints(directory)
-    model = dataset_model(constraints["dataset"])
+    definition = read_input_definition(directory)
+    model = input_model(definition)
     source = input_dir(root, args.input, required=True)
     records = ingest(source, model, input_mapping(load_json(directory / "csv-mapping.json")),
                      code_mapping(load_json(directory / "codes-mapping.json")),
@@ -58,7 +58,7 @@ def cmd_check_input(args: argparse.Namespace) -> int:
         outside_deployment(report, directory)
         if report.exists():
             raise ValueError(_msg("ui.transform_report_exists", path=report))
-        write_json(report, {**_identity(constraints),
+        write_json(report, {**_identity(definition),
                             "summary": summary, "records": rows})
     for key in ("records", "errors", "warnings"):
         _out(f"{_msg('ui.' + key)} {summary[key]}")
@@ -70,20 +70,18 @@ def cmd_check_input(args: argparse.Namespace) -> int:
 
 def cmd_construct(args: argparse.Namespace) -> int:
     """Execute the prepared template on declared normalized records only."""
-    from ..cda.site_values import construction_configuration_errors, construction_site_errors
+    from ..lib.site_values import construction_configuration_errors
 
     portable = portable_directory(workspace_root(args), args.portable)
-    constraints = read_constraints(portable)
-    model = dataset_model(constraints["dataset"])
-    template = read_template(load_json(portable / "template.json"), model, constraints["placeholders"])
+    definition = read_input_definition(portable)
+    model = input_model(definition)
+    template = read_template(definition, load_json(portable / TEMPLATE))
     site = site_config(load_json(explicit_path(args.site_config)))
-    errors = construction_configuration_errors(site, constraints["placeholders"], requirements=constraints["site_requirements"])
-    errors.extend(construction_site_errors(constraints["placeholders"], site, constraints["site_requirements"],
-                                           constraints["identifier_roots"]))
+    errors = construction_configuration_errors(site, definition)
     if errors:
         raise ValueError("\n".join(errors))
     source = load_json(explicit_path(args.records))
-    if _identity(constraints) != {key: source.get(key) for key in ("release", "transaction")}:
+    if _identity(definition) != {key: source.get(key) for key in ("release", "transaction")}:
         raise ValueError(_msg("ui.validation_report_identity"))
     raw_records = source.get("records")
     if not isinstance(raw_records, list) or not raw_records:
@@ -117,5 +115,5 @@ def cmd_construct(args: argparse.Namespace) -> int:
     summary = _summary(rows)
     summary["emitted"] = sum(row["status"] == "emitted" for row in rows)
     summary["invalid"] = len(rows) - summary["emitted"]
-    write_json(output / "transformation.json", {**_identity(constraints), "summary": summary, "records": rows})
+    write_json(output / "transformation.json", {**_identity(definition), "summary": summary, "records": rows})
     return 1 if summary["invalid"] else 0

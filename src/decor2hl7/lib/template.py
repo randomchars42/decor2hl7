@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Mapping
-from ..lib.tree import Location
+from .tree import Location
+from enum import Enum
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,7 @@ class BindingPlan:
     """In-memory preparation of an admitted mapping, reused for all records.
 
     Model and mapping references are read-only for the lifetime of the plan.
-    The deployment template serializes this plan by reference to compiled products.
+    The canonical template is read into these ephemeral indexes.
     """
 
     fields: tuple[FieldBinding, ...]
@@ -146,3 +147,14 @@ class PreparedTemplate:
     bindings: BindingPlan
     tree: TreePlan
     narratives: NarrativePlan
+
+
+class ValueRepresentationKind(str, Enum):
+    ELEMENT_TEXT = "element_text"
+    ATTRIBUTE = "attribute"
+    XML_ATTRIBUTE = "xml_attribute"
+    IDENTIFIER = "identifier"
+    TIMESTAMP = "timestamp"
+    QUANTITY = "quantity"
+    CODED = "coded"
+    BOOLEAN = "boolean"

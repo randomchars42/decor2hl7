@@ -17,8 +17,8 @@ from .bindings import (
     fallback_if_active_value,
     is_fallback_if_active,
 )
-from ..cda.plans import BindingPlan, NarrativePlan, PreparedNode, TreePlan
-from ..cda.terminology import (
+from ..lib.template import BindingPlan, NarrativePlan, PreparedNode, TreePlan
+from ..lib.terminology import (
     resolve_required_unmapped_null_flavor,
     NULL_FLAVOR_CODE_SYSTEM,
     NULL_FLAVORS,
@@ -28,11 +28,11 @@ from ..cda.terminology import (
     null_flavor as coded_null_flavor,
     required_binding_value_error,
 )
-from ..cda.semantics import units_equivalent
-from ..cda.model import ValueRepresentationKind
+from ..lib.values import units_equivalent
+from ..lib.template import ValueRepresentationKind
 from .narrative import execute_narratives, complete_linked_narratives, narrative_language
 from ..lib.tree import Location, element_location, local_name, has_required_content
-from ..cda.xmlnames import HL7, XSI
+from ..lib.xmlnames import HL7, XSI
 
 
 ET.register_namespace("", HL7)

@@ -29,8 +29,8 @@ from ..cda_semantics import (
 )
 from ..contracts import cda_target_name, mapping_rules
 from ..compile.datatypes import classify_datatype
-from ...cda.model import ValueRepresentationKind
-from ...cda.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT
+from ...lib.template import ValueRepresentationKind
+from ...lib.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT
 from ..terminology import finite_mapping_binding_errors
 from ..bindings import non_null_requirement_satisfied
 from ..cooccurrence import (

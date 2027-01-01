@@ -87,7 +87,7 @@ class ReferenceClosureTests(unittest.TestCase):
             )
 
     def test_canonical_handoff_preserves_reviewed_execution_rules(self) -> None:
-        from decor2hl7.cda.plans import PreparedTemplate
+        from decor2hl7.lib.template import PreparedTemplate
         from decor2hl7.lib.handoff import dataset_index
         from decor2hl7.specification.bindings import compile_bindings, site_requirement_targets
         from decor2hl7.specification.bundle import admit_mapping
@@ -190,6 +190,35 @@ class ReferenceClosureTests(unittest.TestCase):
             self.assertEqual(structures[name]["options"].get("policy", "equal_or_error"), policy)
             self.assertEqual([expression(key) for key in structures[name]["sources"]],
                              [(source.path, source.transform or {"type": "identity"}) for source in coalesce_sources])
+
+        # Test executable equivalence too, not just representability. Use the
+        # exact authored normalized cases and one deterministic generation time.
+        from datetime import datetime, timezone
+        from decor2hl7.runtime.render import emit
+        from decor2hl7.runtime.template import read_template
+        from decor2hl7.specification.mapping.fixtures import synthetic_site
+        from decor2hl7.specification.scenario import packaged_scenario
+
+        restored = read_template(definition, template)
+        scenario_dir = packaged_scenario(release["key"], transaction["key"], "valid-reference-cases")
+        scenario = self._load(scenario_dir / "scenario.json")
+        records = self._load(scenario_dir / "records.json")["records"]
+        site = synthetic_site(release, cda, mapping)
+        site["cda"].update(scenario.get("site", {}).get("cda", {}))
+
+        def execute(record: dict[str, Any], plan: PreparedTemplate) -> tuple[Any, set[str], dict[str, Any]]:
+            assigned: set[str] = set()
+            evidence: dict[str, Any] = {}
+            with patch("decor2hl7.runtime.render.datetime", wraps=datetime) as clock:
+                clock.now.return_value = datetime(2026, 1, 1, tzinfo=timezone.utc)
+                result = emit(record, site, binding_plan=plan.bindings, tree_plan=plan.tree,
+                              narrative_plan=plan.narratives, assigned_targets=assigned,
+                              validation_evidence=evidence)
+            return result, assigned, evidence
+
+        for record in records:
+            with self.subTest(case=record["key"]):
+                self.assertEqual(execute(record, projected), execute(record, restored))
 
     def test_native_sqlite_runs_reference_cases_and_replacement_lineage(self) -> None:
         from decor2hl7.runtime.cli import main

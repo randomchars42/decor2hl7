@@ -38,7 +38,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
         set_transaction(root, {"key": "example", "id": "1.2.3", "effective_date": "2024-01-01T00:00:00"})
         write_json(transaction_model_dir(root) / "model.json", {
             "groups": {}, "fields": {"note": {
-                "type": "text", "repeat_chain": [], "description": "Review evidence",
+                "type": "text", "min": 0, "max": 1, "repeat_chain": [], "description": "Review evidence",
             }},
         })
         write_json(transaction_model_dir(root) / "cda.json", {
@@ -120,8 +120,8 @@ class RuntimeRecoveryTests(unittest.TestCase):
                         omitted |= excluded
                     if stage != "runtime" and Path(directory) == source / "lib":
                         omitted.add("csv.py")  # Neither setup stage reads source CSV.
-                    if stage == "site" and Path(directory) == source / "cda":
-                        omitted.add("plans.py")  # Stage 2 does not read the renderer plan.
+                    if stage == "site" and Path(directory) == source / "lib":
+                        omitted.add("template.py")  # Stage 2 does not read the renderer plan.
                     return omitted & set(names)
 
                 if not code.exists():
@@ -144,7 +144,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             shutil.copytree(specification / "site", site / "site")
             run_stage("site", site, "compile-deployment", "--output", str(site / "deployment"))
             self.assertFalse((site / "model").exists())
-            for name in ("constraints.json", "template.json"):
+            for name in ("input-definition.json", "template.json"):
                 self.assertEqual((site / "deployment" / name).read_bytes(),
                                  (specification / "portable" / name).read_bytes())
 
@@ -168,9 +168,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertFalse((runtime / "mapping").exists())
             self.assertFalse((runtime / "site").exists())
             record_file = runtime / "records.json"
-            constraints = load_json(runtime / "deployment" / "constraints.json")
+            constraints = load_json(runtime / "deployment" / "input-definition.json")
             write_json(record_file, {
-                "release": constraints["release"], "transaction": constraints["transaction"],
+                "release": constraints["specification"]["release"], "transaction": constraints["specification"]["transaction"],
                 "records": [{"key": "case", "values": {"note": "Construction only"},
                              "instances": {}, "problems": []}],
             })
@@ -245,15 +245,16 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 load_json(transaction_mapping_dir(root) / "cda-mapping.json"),
             ))
             compile_template(root, root / "portable")
-            constraints = load_json(root / "portable/constraints.json")
+            constraints = load_json(root / "portable/input-definition.json")
             template = load_json(root / "portable/template.json")
-            self.assertEqual(set(constraints["placeholders"]["targets"]), {"Document.note"})
+            self.assertEqual(set(template["slots"]), {"Document.note"})
+            self.assertEqual(constraints["site_values"], {})
             self.assertNotIn("Unused.text", json.dumps(template))
-            self.assertNotIn("0.1.0", template["tree"]["nodes"])
-            self.assertNotIn("target_locations", template["tree"])
-            self.assertTrue(all("subtree_targets" not in node for node in template["tree"]["nodes"].values()))
+            self.assertNotIn("0.1.0", json.dumps(template))
+            self.assertNotIn("target_locations", json.dumps(template))
+            self.assertNotIn("subtree_targets", json.dumps(template))
             # The next sibling retains its original source index for diagnostics.
-            self.assertIn("0.2", template["tree"]["nodes"])
+            self.assertIn("0.2", json.dumps(template))
             site = load_json(site_path)
             site["cda"] = {"values": {"Document.note": "not delegated"}}
             write_json(site_path, site)
@@ -271,9 +272,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
         from decor2hl7.specification.narrative import compile_narratives
         from decor2hl7.specification.tree import compile_tree
         from decor2hl7.runtime.render import emit
-        from decor2hl7.cda.plans import PreparedTemplate
+        from decor2hl7.lib.template import PreparedTemplate
         from decor2hl7.runtime.template import read_template
-        from decor2hl7.specification.template import template_json
+        from decor2hl7.specification.handoff import compile_handoff
         from decor2hl7.specification.execution_projection import project_template, placeholder_constraints
 
         model: dict[str, object] = {"fields": {}}
@@ -310,7 +311,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
         self.assertEqual(set(constraints["targets"]), {"Fixed.code"})
         self.assertEqual(set(constraints["terminology_constraints"]), {"required"})
         self.assertEqual(projected.tree.cda["document"][0]["children"][0]["children"][0]["children"][0]["targets"], [])
-        restored = read_template(json.loads(json.dumps(template_json(projected))), model, constraints)
+        definition, canonical = compile_handoff(
+            {"key": "test", "date": "2026-01-01"},
+            {"key": "test", "id": "1.2.3", "effective_date": "2026-01-01"}, model, cda, mapping,
+        )
+        restored = read_template(definition, canonical)
         record = {"key": "case"}
         site = {"identifiers": {"document_root": "1.2.3"}}
         def render(plan: PreparedTemplate) -> tuple[bytes, list[str]]:
@@ -366,7 +371,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             ):
                 self.assertEqual(site_main([*options, "compile-deployment", "--output", str(output)]), 0)
                 self.assertEqual(main([*options, "compile-deployment", "--output", str(output)]), 2)
-            for name in ("constraints.json", "template.json"):
+            for name in ("input-definition.json", "template.json"):
                 self.assertEqual((output / name).read_bytes(), (root / "portable" / name).read_bytes())
             # The bundle is independent of the original compiled models,
             # reviewed mappings, site policy and SQL files.
@@ -381,14 +386,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 template = deployment.template
                 self.assertEqual(
                     {path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()},
-                    {"constraints.json", "template.json", "csv-mapping.json", "codes-mapping.json", "site.json", "sql/0000.sql"},
+                    {"input-definition.json", "template.json", "csv-mapping.json", "codes-mapping.json", "site.json", "sql/0000.sql"},
                 )
-                constraints = load_json(output / "constraints.json")
+                constraints = load_json(output / "input-definition.json")
                 self.assertNotIn("mapping_sha256", constraints)
-                self.assertEqual(deployment.release, constraints["release"])
-                self.assertEqual(deployment.transaction, constraints["transaction"])
-                self.assertEqual(deployment.model, constraints["dataset"])
-                self.assertEqual(template.bindings.targets, constraints["placeholders"]["targets"])
+                self.assertEqual(deployment.release, constraints["specification"]["release"])
+                self.assertEqual(deployment.transaction, constraints["specification"]["transaction"])
+                self.assertEqual(set(deployment.model["fields"]), set(constraints["dataset"]))
+                self.assertEqual(set(template.bindings.targets), set(load_json(output / "template.json")["slots"]))
                 self.assertNotIn("validation_rules", template.tree.cda)
                 self.assertNotIn("unresolved_templates", template.tree.cda)
                 self.assertNotIn("description", deployment.model["fields"]["note"])
@@ -476,11 +481,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
             template_path = output / "template.json"
             template_path.write_bytes(template_path.read_bytes() + b"\n")
             self.assertEqual(load_deployment(output).execution_digest, deployment.execution_digest)
-            constraints_path = output / "constraints.json"
+            constraints_path = output / "input-definition.json"
             constraints = load_json(constraints_path)
             altered = {**constraints, "dataset": {**constraints["dataset"], "meta": {"transaction_id": "wrong"}}}
             write_json(constraints_path, altered)
-            with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            with self.assertRaisesRegex(ValueError, "meta"):
                 load_deployment(output)
             write_json(constraints_path, constraints)
             site_path = output / "site.json"
@@ -496,7 +501,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 load_deployment(output)
             target.write_bytes(sql)
             template = load_json(template_path)
-            del template["tree"]["nodes"]["0"]
+            del template["document"]["id"]
             write_json(template_path, template)
             with self.assertRaisesRegex(ValueError, "invalid prepared CDA template"):
                 load_deployment(output)
@@ -588,7 +593,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             with redirect_stdout(output):
                 self.assertEqual(spec_main([*args, "validate-dataset", str(report)]), 1)
             self.assertIn("longer than maximum length", output.getvalue())
-            self.assertNotIn("max_length", load_json(root / "portable/constraints.json")["dataset"]["fields"]["note"])
+            self.assertNotIn("max_length", load_json(root / "portable/input-definition.json")["dataset"]["note"])
             self.assertEqual(load_json(report)["records"][0]["status"], "emitted")
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 self.assertEqual(spec_main([*args, "validate-transformation", str(report)]), 1)
@@ -622,7 +627,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 "release": {key: release.get(key) for key in ("key", "date")},
                 "transaction": {key: transaction.get(key) for key in ("id", "effective_date")},
                 "execution": json_digest({
-                    "constraints": load_json(root / "deployment/constraints.json"),
+                    "input_definition": load_json(root / "deployment/input-definition.json"),
                     "template": load_json(root / "deployment/template.json"),
                 }),
                 "site": json_digest({key: bundle.site.get(key, {}) for key in ("identifiers", "null_flavor", "cda")}),
@@ -646,7 +651,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             # new document revision for the same unchanged source record.
             template_path = root / "deployment/template.json"
             template = load_json(template_path)
-            template["bindings"]["fields"][0]["rules"][0]["transform"] = {
+            template["expressions"][template["assignments"][0]["expression"]]["transform"] = {
                 "type": "enum", "map": {"First note": "Revised binding"},
             }
             write_json(template_path, template)
@@ -862,7 +867,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 with patch("decor2hl7.runtime.source.extract") as extract:
                     status, output = self.run_source(root)
                 self.assertEqual(status, 2, output)
-                self.assertIn("constraints.json" if missing else "query file does not exist", output)
+                self.assertIn("input-definition.json" if missing else "query file does not exist", output)
                 extract.assert_not_called()
                 with patch("decor2hl7.runtime.transport.send") as send, redirect_stderr(StringIO()):
                     self.assertEqual(runtime_main(["--root", str(root), "send"]), 2)

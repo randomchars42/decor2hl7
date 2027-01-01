@@ -1,4 +1,4 @@
-"""CDA compilation and prepared constraint data shapes."""
+"""Checked specification-owned compiled CDA model shapes."""
 from __future__ import annotations
 
 from typing import TypeGuard, TypedDict
