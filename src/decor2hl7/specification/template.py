@@ -30,6 +30,7 @@ def portable_mapping_errors(
 
 def compile_template(
     root: Path, destination: Path, *, cda_mapping_override: str | Path | None = None,
+    catalogue: bool = False, output_language: str = "en",
 ) -> None:
     """Validate the portable mapping, then publish the canonical input definition and execution template."""
     if destination.exists() or destination.is_symlink():
@@ -50,6 +51,11 @@ def compile_template(
         staging = Path(temp)
         for name, value in ((INPUT_DEFINITION, definition), (TEMPLATE, template)):
             write_json(staging / name, value)
+        if catalogue:
+            from .catalogue import CATALOGUE, render_input_catalogue
+            (staging / CATALOGUE).write_text(
+                render_input_catalogue(definition, output_language=output_language), encoding="utf-8",
+            )
         if destination.exists() or destination.is_symlink():
             raise ValueError(_msg("ui.deployment_output_exists", path=destination))
         staging.rename(destination)
@@ -57,6 +63,7 @@ def compile_template(
 
 def cmd_compile_template(args: argparse.Namespace) -> int:
     destination = Path(args.output).expanduser().resolve()
-    compile_template(workspace_root(args), destination, cda_mapping_override=args.cda_mapping)
+    compile_template(workspace_root(args), destination, cda_mapping_override=args.cda_mapping,
+                     catalogue=args.catalogue, output_language=args.output_language)
     _out(_msg("cli.template_compiled", path=destination))
     return 0

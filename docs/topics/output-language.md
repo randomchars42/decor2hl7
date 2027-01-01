@@ -41,6 +41,18 @@ decor2hl7-spec --output-language de build
 
 The global option appears before the command name. Rerun the artifact-producing
 command after changing the setting so its generated Markdown is refreshed.
+The optional input catalogue uses the same language selection:
+
+```bash
+decor2hl7-spec --output-language de compile-template --output compiled --catalogue
+```
+
+It renders `input-definition.md` from the exact published input definition.
+Owner labels, domain values, paths and technical datatype identifiers remain
+unchanged; headings, datatype descriptions and explanatory text are localized.
+Use a new output directory when compiling in another language. The two JSON
+products are identical in either language.
+
 Guides copied into initialized bundles retain their source report language;
 regenerate them with `build` before refreshing the bundle.
 

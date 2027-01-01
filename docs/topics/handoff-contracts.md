@@ -10,6 +10,7 @@ normalized record below are the only supported formats.
 | --- | --- | --- |
 | Stage 1 (specification) | `input-definition.json` | Stage 2 and runtime |
 | Stage 1 (specification) | `template.json` | Runtime only |
+| Stage 1 (optional report) | `input-definition.md` | Site administrator (human reference only) |
 | Stage 2 (site) | `site.json`, any user-authored SQL queries | Runtime |
 | Runtime operator | `connections.json` | Runtime only |
 | Runtime input adapter | Normalized record (in memory) | CDA construction |
@@ -35,6 +36,20 @@ formal code. Site-supplied CDA values have their input-facing requirements and c
 The `identifier_roots` list names mapped identifier slots that require a
 configured root. CDA-only target domains stay in the template. The specification models and review evidence
 remain in Stage 1.
+
+With `compile-template --output DIRECTORY --catalogue`, Stage 1 additionally
+writes `input-definition.md` in the same newly published directory. It is
+rendered only from the canonical input definition and uses the existing
+output-language setting or CLI override. It lists group and field paths,
+labels, relative cardinalities, explicitly declared required-value flags,
+datatypes, precision, units, minimum values, repeating group keys, site
+requirements and identifier roots. Each referenced terminology domain is
+listed once, retaining exact codes, systems, owner synonyms, logical-only
+choices, and incomplete or unresolved status. Site-value binding domains are
+also included. The report does not propose source locators, local aliases,
+default site values or empty fields to fill. Neither Stage 2 nor runtime reads
+it, and enabling it or changing its language leaves both JSON products
+byte-identical. The definition remains authoritative.
 
 ## Stage 1: the execution template
 

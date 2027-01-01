@@ -157,7 +157,9 @@ decor2hl7-runtime transform \
 
 Use the actual directory produced by `compile-template --output` (the examples
 above assume `/data/compiled`). It contains `input-definition.json` and
-`template.json`, which must be kept together. Stage 2 needs only the definition
+`template.json`, which must be kept together. Add `--catalogue` to
+`compile-template` to also write a localized, human-readable
+`input-definition.md` (no proposed source mapping). Stage 2 needs only the definition
 and authored configuration; it reads no source records and produces no files.
 SQL paths are relative to the authored site file. Runtime consumes the original
 reviewed files, without packaging, recompilation, or access to the full models.

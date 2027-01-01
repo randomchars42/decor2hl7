@@ -172,7 +172,12 @@ Publish the site-independent execution files after mapping review:
 decor2hl7-spec compile-template --output compiled
 ```
 
-Share `compiled/` containing `input-definition.json` and `template.json`. Retain
+Add `--catalogue` to also publish a human-readable `input-definition.md` for
+the site administrator. It follows `--output-language` or the workspace setting
+and does not change the compiled JSON files.
+
+Share `compiled/` containing `input-definition.json` and `template.json` (and
+the optional catalogue). Retain
 the full compiled dataset and CDA models in the specification workspace.
 Record remaining decisions and the site requirements listed by the mapping
 check; review guides may be shared for context. The original workspace

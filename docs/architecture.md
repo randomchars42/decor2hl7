@@ -55,6 +55,7 @@ src/decor2hl7/
 │   ├── bindings.py           reviewed binding rules and compilation
 │   ├── tree.py, narrative.py physical tree and section-narrative preparation
 │   ├── template.py           portable template compilation and serialization
+│   ├── catalogue.py          optional localized input definition report
 │   ├── contracts.py, bundle.py reviewed mapping and lock admission
 │   ├── cda_contracts.py, dataset_contract.py specification model contracts
 │   ├── handoff.py            canonical execution and input-definition compiler
@@ -118,7 +119,7 @@ Artifact-producing commands own their output paths:
 | `fetch` | release cache, manifest, artifact-owner index, transaction closure |
 | `build` | `model.json`, `cda.json`, diagnostics, mapping audit, proposal, and `cda-mapping.proposed.md` |
 | `init-cda-mapping` | reviewed mapping bundle and lock |
-| `compile-template` | portable execution constraints and prepared template |
+| `compile-template` | portable execution constraints and prepared template; optional human-readable input catalogue |
 | `check-site` | static diagnostics only; no generated artifacts |
 | `setup-test` | isolate authored normalized records and construction policy |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
@@ -296,7 +297,9 @@ placeholder channels). Stage 1 projects the reviewed mapping and its executable
 dependencies, rather than deploying every possible CDA target. Unreachable
 optional expansions are discarded while surviving diagnostic locations remain
 stable. Only explicitly delegated site targets are accepted in their declared
-channel. The site workflow reads only the constraints; no
+channel. The optional `--catalogue` report renders the input definition in the
+selected output language; neither deployment workflow reads it. The site
+workflow reads only the constraints; no
 selection, full model, mapping, mapping lock or acquisition artifacts are
 needed. Stage 2 validates the input definition against the authored site file and active
 SQL; it produces no files. The reviewed site directory and paired compiled
