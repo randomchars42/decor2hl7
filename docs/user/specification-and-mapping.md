@@ -73,6 +73,30 @@ decor2hl7-spec init-cda-mapping
 `fetch --offline` uses the local cache. When changing the selected specification,
 fetch and build again and review the differences as a new mapping revision.
 
+### Rebuild the reviewed reference from a new workspace
+
+If testing the previously reviewed mapping rather than starting a new clinical
+review, use its exact recovery file from the source checkout. It contains the
+reviewed model additions, CDA attachment configuration (where applicable),
+selection and mapping rules. For the reference release:
+
+```bash
+decor2hl7-spec --output-language de init --recovery /path/to/decor2hl7/docs/recovery/2026.1.2-notaufnahmeregister--60-reviewed-cda-overrides.json
+decor2hl7-spec fetch
+decor2hl7-spec build
+decor2hl7-spec init-cda-mapping --recovery /path/to/decor2hl7/docs/recovery/2026.1.2-notaufnahmeregister--60-reviewed-cda-overrides.json
+decor2hl7-spec check-cda-mapping
+```
+
+Run the commands in a new directory instead of the ordinary initialization and
+selection sequence. If using the exact copied release cache, place it in
+`spec/` after initialization and use `fetch --offline`. Both recovery
+operations refuse to overwrite existing reviewed files. The mapping restore
+requires one exact admitted build base; a mismatch means review is needed, not
+that the pin should be changed to get a pass. The separate
+[2026.1.3 recovery file](../reference-2026.1.3.md) has its own identity.
+Continue with the mapping review and tests below.
+
 ## 2. Review one datapoint at a time
 
 Open the files below in `mapping/2026.1.2/notaufnahmeregister--60/`:

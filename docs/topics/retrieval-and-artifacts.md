@@ -110,9 +110,17 @@ local attachment fails rather than duplicating it.
 Checksums cover cached artifacts and pinned validation packages. A missing
 manifest can be reconstructed from valid deterministic files; a checksum or
 identity contradiction cannot. Reviewed mapping overrides that cannot be
-generated from owner rules live in the identity-pinned file under
-[`../recovery/`](../recovery/) and are applied only after its model and CDA
-hashes match.
+generated from owner rules live in the identity-pinned file under [`../recovery/`](../recovery/). Use
+`init --recovery PATH` in a new workspace to set its exact selection and
+reviewed model/CDA acquisition additions before fetch/build. Then use
+`init-cda-mapping --recovery PATH` to restore the complete rule objects,
+explicit removals and declared rule order. It requires the exact release and
+transaction and one matching model/CDA hash pair (plus the proposal hash when
+recorded). Pins are matched as a whole; no revision substitution or partial
+match is allowed. Existing settings, mappings and locks are never overwritten
+by recovery. The reference overlay covers both the published companion and the
+fresh verified compiler output for the same selected source: they produce
+identical execution artifacts. This is not a legacy format reader.
 
 Current unavailable publications and closure limitations are listed in
 [`../open-boundaries.md`](../open-boundaries.md).

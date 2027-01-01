@@ -37,7 +37,7 @@ class AuthoredScenarioTests(unittest.TestCase):
             Path(__file__).parents[2] / "docs/recovery"
             / "2026.1.3-notaufnahmeregister--60-reviewed-cda-overrides.json"
         )
-        fields = json.loads(overlay_path.read_text(encoding="utf-8"))["field_overrides"]
+        fields = json.loads(overlay_path.read_text(encoding="utf-8"))["overrides"]["fields"]
         self.assertEqual(
             fields["administrative_aufnahmeinformationen.episodennummer"],
             "CDAEncompassingEncounter.id_1",

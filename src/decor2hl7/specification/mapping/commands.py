@@ -104,9 +104,28 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
     destination = cda_mapping_path(
         root, release, transaction, getattr(args, "cda_mapping", None)
     )
+    recovery_path = getattr(args, "recovery", None)
+    if recovery_path:
+        from ..recovery import read_recovery, restore_mapping
+        from ..template import portable_mapping_errors
+
+        lock = destination.parent / "mapping-lock.json"
+        for path in (destination, lock):
+            if path.exists() or path.is_symlink():
+                raise ValueError(_msg("ui.recovery_output_exists", path=path))
+        mapping = restore_mapping(read_recovery(explicit_path(recovery_path)), release, transaction,
+                                  model, cda, load_json(source))
+        errors = portable_mapping_errors(model, cda, target_mapping(mapping))
+        if errors:
+            raise ValueError("\n".join(errors))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        write_json(destination, mapping, bom=True)
+        _say(_msg("ui.recovery_restored", path=destination))
     destination.parent.mkdir(parents=True, exist_ok=True)
     reset = bool(getattr(args, "reset", False))
-    if reset:
+    if recovery_path:
+        created = False
+    elif reset:
         write_json(destination, load_json(source), bom=True)
         created = False
         _say((_msg('ui.reset')) + str(destination))
@@ -116,7 +135,7 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
             write_json(destination, load_json(source), bom=True)
     if created:
         _say((_msg('ui.created')) + str(destination))
-    elif not reset:
+    elif not reset and not recovery_path:
         from .analysis import _mapping_configuration_notes
         audit = load_json(require_path(model_dir / "mapping-audit.json"))
         notes = _merge_mapping_configuration_notes(

@@ -196,10 +196,3 @@ envelope, acknowledgement parsing, or idempotency contract. In particular, the
 crash window between a successful remote POST and local SQLite commit remains
 unresolved. Closing the remote boundary requires the concrete receiver protocol
 and its durable acknowledgement/state semantics.
-
-### Recovery overlay application is manual
-
-The reference recovery overlay is deterministic and hash-pinned, but applying
-it is currently a documented shallow-merge procedure rather than a general CLI
-command. A future command must preserve exact identity checks and must not turn
-arbitrary overlays into owner-derived evidence.

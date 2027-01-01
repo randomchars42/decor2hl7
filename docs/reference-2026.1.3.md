@@ -6,11 +6,12 @@ This profile remains separate from the `2026.1.2` reference used by
 `1.2.276.0.76.3.1.195.10.93@2026-03-25T11:04:07`.
 
 The [identity-pinned recovery overlay](recovery/2026.1.3-notaufnahmeregister--60-reviewed-cda-overrides.json)
-records the reviewed mapping and model additions. Apply its model additions
-only for this selection, build from that workspace's own fetched closure, then
-require both recorded model hashes, remove only the explicitly listed generated
-rules, then apply mapping overrides. Create a
-fresh mapping lock and regenerate guides. Do not reuse the older overlay or lock.
+records the reviewed mapping and model additions. Use the same
+[explicit recovery sequence](user/specification-and-mapping.md#rebuild-the-reviewed-reference-from-a-new-workspace)
+with this file, not the older overlay or lock. The data migration preserves
+the existing reviewed rules and explicit removal. Its recorded model and CDA
+identities remain mandatory; the proposal hash and complete restored execution
+equivalence have not yet been verified against a fresh exact 2026.1.3 build.
 
 The [previous reference decisions](reference-transaction.md) provide the review
 inventory, including medication narrative, diagnosis certainty, insurance

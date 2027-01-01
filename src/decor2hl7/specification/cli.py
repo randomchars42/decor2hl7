@@ -31,6 +31,7 @@ def _add_network_override(
 def _init_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     help_text = translator.text
     parser.add_argument("--prefix", default="aktin-", help=help_text("cli.prefix_help"))
+    parser.add_argument("--recovery", help=help_text("cli.recovery_init_help"))
     parser.add_argument(
         "--language", default="de-DE", help=help_text("cli.init_source_language_help")
     )
@@ -84,10 +85,9 @@ def _build_options(parser: argparse.ArgumentParser, translator: Translator) -> N
 def _init_cda_mapping_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     help_text = translator.text
     add_mapping_override(parser, translator)
-    parser.add_argument(
-        "--reset", action="store_true",
-        help=help_text("cli.reset_help"),
-    )
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--reset", action="store_true", help=help_text("cli.reset_help"))
+    selection.add_argument("--recovery", help=help_text("cli.recovery_mapping_help"))
 
 
 def _compile_template_options(parser: argparse.ArgumentParser, translator: Translator) -> None:

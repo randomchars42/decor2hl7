@@ -82,7 +82,8 @@ WORKSPACE/
 └── test/<release>/<transaction>/    mapping verification and formal validation
 ```
 
-Preserve reviewed mappings and configuration before deleting a workspace.
+Preserve reviewed mappings and configuration before deleting a workspace. To
+rebuild a known reviewed reference, follow the [explicit recovery sequence](docs/user/specification-and-mapping.md#rebuild-the-reviewed-reference-from-a-new-workspace).
 Stage 2 requires no workspace. Stage 3 uses an explicitly selected persistent
 runtime directory for output and lineage, with no initialization step.
 
