@@ -84,7 +84,10 @@ normalizes, checks value conversion and construction, maps, renders, delivers, a
 lineage state. Runtime does not perform specification discovery or compilation.
 It restores static binding relationships, physical tree construction and
 narrative rules from the deployment without recompilation. It must never
-import the specification or site workflow packages. Setup-only integration
+import the specification or site workflow packages. Each workflow owns its
+implementation: Stage 1 prepares and serializes plans, Stage 2 packages them,
+and Stage 3 restores and executes them. The stages share data contracts and
+actual common conversion/navigation helpers, not setup or execution code. Setup-only integration
 verification uses the runtime CLI in isolated workspaces. Formal dataset record,
 compiled CDA assertion/companion, XSD and Schematron validation belongs to the
 specification workflow, not runtime. A successful transform is not a conformance

@@ -19,7 +19,7 @@ from typing import Any, Mapping, Sequence
 from ..hashing import sha256_file
 from ..i18n import localized, message as _msg
 from ..workspace import write_json
-from ..cda.core import CORE_REVISION
+from .compile.core import CORE_REVISION
 
 
 SVRL = "{http://purl.oclc.org/dsdl/svrl}"
@@ -276,7 +276,7 @@ def validate_xsd(schema: Path, documents: Sequence[Path], *, phase: str) -> list
     java = shutil.which("java")
     if java is None:
         raise ValueError("Java is required for XML Schema validation")
-    source = resources.files("decor2hl7").joinpath("validation/XsdValidator.java")
+    source = resources.files("decor2hl7.specification").joinpath("XsdValidator.java")
     with resources.as_file(source) as source_path:
         command = [java, str(source_path), str(schema), *map(str, documents)]
         result = subprocess.run(

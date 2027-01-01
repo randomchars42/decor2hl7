@@ -1,7 +1,7 @@
 """Serialize the final mapping decision state independently of its reports."""
 from __future__ import annotations
 from collections import Counter
-from ...contracts import MappingAudit, mapping_audit
+from ..contracts import MappingAudit, mapping_audit
 from typing import Any, Mapping
 from .decisions import mapping_coverage
 

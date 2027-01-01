@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from decor2hl7.bundle import mapping_lock
+from decor2hl7.specification.bundle import mapping_lock
 from decor2hl7.integration_testing import setup_integration_test
 from decor2hl7.specification.scenario import packaged_scenario
 from decor2hl7.workspace import load_json, write_json

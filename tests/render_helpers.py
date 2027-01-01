@@ -3,9 +3,15 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from decor2hl7.bindings import BindingPlan, compile_bindings, execute_bindings
-from decor2hl7.cda.narrative import NarrativePlan, compile_narratives, execute_narratives, narrative_language
-from decor2hl7.cda.render import TreePlan, compile_tree, emit as emit_prepared
+from decor2hl7.cda.plans import BindingPlan
+from decor2hl7.specification.bindings import compile_bindings
+from decor2hl7.runtime.bindings import execute_bindings
+from decor2hl7.cda.plans import NarrativePlan
+from decor2hl7.specification.narrative import compile_narratives
+from decor2hl7.runtime.narrative import execute_narratives, narrative_language
+from decor2hl7.cda.plans import TreePlan
+from decor2hl7.specification.tree import compile_tree
+from decor2hl7.runtime.render import emit as emit_prepared
 
 
 def emit(

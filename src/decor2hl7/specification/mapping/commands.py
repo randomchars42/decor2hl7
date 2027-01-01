@@ -7,10 +7,12 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...artifact_config import cda_mapping_path, explicit_path, require_path
-from ...bundle import admit_mapping, mapping_lock as _mapping_lock
+from ...artifact_config import explicit_path, require_path
+from ..bundle import cda_mapping_path
+from ..bundle import admit_mapping, mapping_lock as _mapping_lock
 from ...cli_support import workspace_root
-from ...contracts import cda_model, dataset_model, target_mapping
+from ...contracts import cda_model, dataset_model
+from ..contracts import target_mapping
 from ...i18n import localized, message as _msg
 from ...ui import copy_generated_guide, out as _out, say as _say
 from ...workspace import (
@@ -205,8 +207,8 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
 def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     """Validate the shareable dataset-to-CDA bundle without site CSV input."""
     from ..template import portable_mapping_errors
-    from ...bindings import required_unmapped_null_flavor
-    from ...cda.narrative import narrative_blocks
+    from ..bindings import required_unmapped_null_flavor
+    from ..narrative import narrative_blocks
 
     root = workspace_root(args)
     release = selected_release(root)

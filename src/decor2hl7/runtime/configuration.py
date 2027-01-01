@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 from ..artifact_config import explicit_path, site_paths
 from ..contracts import SiteConfig, site_config
-from ..deployment import Deployment, load_deployment
+from .deployment import Deployment, load_deployment
 from ..i18n import message as _msg
 from ..source_config import ODBC_LOGIN_FIELDS
 from ..transport_config import configuration_error

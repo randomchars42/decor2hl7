@@ -6,16 +6,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from .cda.template import PreparedTemplate, read_template
-from .contracts import (
-    CodeMapping, DatasetModel, InputMapping, SiteConfig,
-    code_mapping, dataset_model, input_mapping, site_config,
+from ..cda.plans import PreparedTemplate
+from .template import read_template
+from ..contracts import (
+    CodeMapping,
+    DatasetModel,
+    InputMapping,
+    SiteConfig,
+    code_mapping,
+    dataset_model,
+    input_mapping,
+    site_config,
 )
-from .hashing import json_digest
-from .i18n import message as _msg
-from .portable import read_constraints
-from .source_config import query_path
-from .workspace import load_json
+from ..hashing import json_digest
+from ..i18n import message as _msg
+from ..portable import read_constraints
+from ..source_config import query_path
+from ..workspace import load_json
 
 
 @dataclass(frozen=True)

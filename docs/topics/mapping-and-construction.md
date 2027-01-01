@@ -126,14 +126,16 @@ The following are field-assignment modes under `fields`, not entries in
 
 ## Binding preparation and execution
 
-`bindings.compile_bindings()` resolves the reviewed scalar targets, presence
+`specification.bindings.compile_bindings()` resolves the reviewed scalar targets, presence
 eligibility, explicit repeat alignment, structural sources, discriminator
 targets and depths, target defaults and required-value policy in memory. An
-admitted configuration is prepared at deployment compilation. The prepared
+admitted configuration is prepared at Stage 1 portable template compilation. The prepared
 plan holds read-only configuration references and no clinical record data.
 `execute_bindings()` applies the existing transforms, sparse occurrence
 alignment, structural composition, conditional/fallback rules and quantity
-expansion independently to each record. The runtime restores and executes the serialized plan.
+expansion independently to each record. The runtime restores and executes the serialized plan using
+`runtime.bindings.execute_bindings()`. The compilation and validation code
+remains in the specification package.
 
 Preparation does not infer a new mapping, select a clinical alternative, change
 the approved transforms, or alter `cda.json` or `cda-mapping.json`. Static
@@ -144,16 +146,18 @@ and narrative preparation resolves presentation rules during compilation.
 
 ## Narrative presentation
 
-`cda.narrative.compile_narratives()` prepares section ownership, titles,
+`specification.narrative.compile_narratives()` prepares section ownership, titles,
 source labels, source-to-section occurrence projections, structure-source
-metadata and the document language at deployment compilation. It also indexes
+metadata at Stage 1 portable template compilation. Document language is
+selected from site policy at runtime. It also indexes
 the compiled entry-reference relationships by their exact physical owner
 locations. The plan holds read-only configuration references and no patient
 values. The existing presentation functions select and format contributions,
 choose coalesce winners, preserve sparse occurrence identity, and generate
 record/version-local fragment IDs for each actual record. This introduces no
-new narrative syntax. Site deployment compilation persists the prepared plan
-with references to the dataset field definitions and CDA model; unit tests can prepare and execute plans directly.
+new narrative syntax. Stage 1 persists the prepared plan with references to
+retained dataset field and CDA placeholder definitions; `runtime.narrative`
+executes it. Unit tests can prepare and execute plans directly.
 
 Every present executable field mapping is also presented in the narrative of
 its owning CDA section. Direct mappings to the section text remain paragraphs;

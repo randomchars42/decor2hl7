@@ -1,1 +1,1 @@
-"""Compiled CDA types, validation and rendering."""
+"""Shared CDA execution-plan types, tree navigation and value contracts."""

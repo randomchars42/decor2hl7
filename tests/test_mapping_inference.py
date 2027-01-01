@@ -9,7 +9,7 @@ from typing import Any, Mapping, Sequence, Iterable, Mapping
 
 from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
-from decor2hl7.bindings import validate_structures
+from decor2hl7.specification.bindings import validate_structures
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.mapping.structural import (
     boolean_example_discriminator_rules,
@@ -20,10 +20,10 @@ from decor2hl7.specification.mapping.structural import (
 )
 from decor2hl7.specification.compile.cda import compile_cda
 from tests.render_helpers import emit
-from decor2hl7.cda.datatypes import value_representation
+from decor2hl7.specification.compile.datatypes import value_representation
 from decor2hl7.specification.compile.parity import declared_endpoint_parity, endpoint_parity_errors
 from decor2hl7.specification.mapping.reports import render_accepted_cda_mappings_markdown
-from decor2hl7.cda.semantics import direct_compatibility
+from decor2hl7.specification.cda_semantics import direct_compatibility
 from decor2hl7.workspace import load_json
 
 

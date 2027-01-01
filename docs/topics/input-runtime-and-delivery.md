@@ -107,11 +107,16 @@ Physical particle order and the diagnostic assertion-context markers of
 retained particles survive projection so Stage 1 can validate diagnostic output against its full models;
 the assertions themselves are not deployed. The two portable files are copied
 unchanged. There is no deployment manifest, inventory or checksum verification.
-The reader loads the required named products and reconstructs the existing plan
+The runtime-owned reader loads the required named products and reconstructs the existing plan
 types without compiling the mapping or physical/narrative rules again. Target
 locations and subtree membership are simple indexes derived from the retained
 constraints and particles at load time, not duplicated in the JSON.
 Distribute only trusted compiled deployments and keep the files together.
+The Stage 3 code has no specification or site workflow dependency. The site
+compiler uses only the constraints contract, not the runtime plan reader or
+renderer. Stage-specific CLIs can operate with only their own stage package
+and required shared modules; verification across stages invokes the other
+CLIs explicitly.
 
 Private connection fields (ODBC DSN/server/driver/database/login and
 environment-variable selector, SQLite database filename, HTTP URL/headers,

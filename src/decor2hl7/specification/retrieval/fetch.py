@@ -54,7 +54,7 @@ from .resolution import (
     write_artifact_owners as _write_artifact_owners,
 )
 from ...workspace import load_json, write_json
-from ...cda.core import CORE_FILES, CORE_RAW_BASE, CORE_REVISION
+from ..compile.core import CORE_FILES, CORE_RAW_BASE, CORE_REVISION
 from ..compile.extensions import CdaExtension, normalize_extensions
 from ..cda_validation import VALIDATION_ARCHIVES, package_archive_path, validation_package_problems
 from ..conformance import extract_validation_packages

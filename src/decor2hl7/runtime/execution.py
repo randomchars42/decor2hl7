@@ -195,7 +195,7 @@ def _transform(
     prune_absent: bool = True,
     details: list[dict[str, Any]] | None = None,
 ) -> tuple[list[Path], dict[str, int]]:
-    from ..cda.render import emit
+    from .render import emit
     from .. import data
     from ..occurrences import present
     from . import state

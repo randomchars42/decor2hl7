@@ -8,13 +8,15 @@ import shutil
 import tempfile
 from typing import Any
 
-from .bundle import admit_mapping
+from .specification.bundle import admit_mapping
 from .specification.compile.artifacts import compiler_inputs
-from .contracts import cda_model, dataset_model, target_mapping
+from .contracts import cda_model, dataset_model
+from .specification.contracts import target_mapping
 from .hashing import json_digest, sha256_file
 from .i18n import message as _msg
 from .specification.retrieval.fetch import verify_manifest
-from .artifact_config import cda_mapping_path, require_path
+from .artifact_config import require_path
+from .specification.bundle import cda_mapping_path
 from .specification.scenario import packaged_scenario
 from .sqlite_fixture import create_source
 from .specification.mapping.fixtures import setup_fixture, _stage_cli

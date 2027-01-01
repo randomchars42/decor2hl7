@@ -1,13 +1,14 @@
 """Admission of the exact reviewed compilation and mapping bundle."""
 from __future__ import annotations
 
-from .i18n import message as _msg
+from ..i18n import message as _msg
 
 from pathlib import Path
 from typing import Any, Mapping
 
-from .hashing import json_digest
-from .workspace import load_json
+from ..hashing import json_digest
+from ..artifact_config import explicit_path
+from ..workspace import load_json, transaction_mapping_dir
 
 
 def mapping_lock(release: Mapping[str, Any], transaction: Mapping[str, Any], model: Mapping[str, Any], cda: Mapping[str, Any], mapping: Mapping[str, Any]) -> dict[str, Any]:
@@ -35,3 +36,15 @@ def admit_mapping(path: Path, release: Mapping[str, Any], transaction: Mapping[s
     for key, selected in (("transaction_id", transaction.get("id")), ("transaction_effective_date", transaction.get("effective_date"))):
         if key in meta and meta[key] != selected:
             raise ValueError(_msg('ui.model_transaction_mismatch', key=key))
+
+
+def cda_mapping_path(
+    root: Path,
+    release: Mapping[str, Any],
+    transaction: Mapping[str, Any],
+    override: str | Path | None = None,
+) -> Path:
+    if override is None:
+        return transaction_mapping_dir(root, release, transaction) / "cda-mapping.json"
+    path = explicit_path(override)
+    return path / "cda-mapping.json" if path.is_dir() or not path.suffix else path

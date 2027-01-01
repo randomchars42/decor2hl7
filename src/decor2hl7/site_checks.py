@@ -9,8 +9,9 @@ from .domain import accepted_values, admitted_logical_values
 from .data import mapping_locator
 from .source_config import ODBC_LOGIN_FIELDS, odbc_config_error
 from .cda.semantics import valid_oid
-from .bindings import site_requirement_value_errors
 from .transforms import validate_transform
+from .cda.terminology import required_binding_value_error
+from .portable import SITE_REQUIREMENT_CHANNELS
 
 def check_site(
     site: Mapping[str, Any], cda: Mapping[str, Any] | None = None,
@@ -275,4 +276,48 @@ def check_site_configuration(
         errors.extend(site_requirement_value_errors(
             target, target, channel, spec, cda.get("terminology_constraints", {}), site_cda,
         ))
+    return errors
+
+
+def site_requirement_value_errors(
+    name: str, physical: str, channel: str, target: Mapping[str, Any],
+    terminology: Mapping[str, Any], site_cda: Mapping[str, Any],
+) -> list[str]:
+    """Check that the site provides an executable value for a prepared placeholder."""
+    errors: list[str] = []
+    configured_values = site_cda.get(channel, {})
+    configured_values = (
+        configured_values if isinstance(configured_values, Mapping) else {}
+    )
+    configured_key = next(
+        (key for key in (name, physical) if key in configured_values), None
+    )
+    if configured_key is None or configured_values.get(configured_key) in (None, ""):
+        other_channel = next(
+            (
+                candidate for candidate in SITE_REQUIREMENT_CHANNELS
+                if candidate != channel
+                and isinstance(site_cda.get(candidate), Mapping)
+                and any(
+                    key in site_cda[candidate] for key in (name, physical)
+                )
+            ),
+            None,
+        )
+        if other_channel:
+            errors.append(
+                f"site: cda.{channel}[{name!r}] is required; the value is "
+                f"configured under cda.{other_channel}"
+            )
+        else:
+            errors.append(f"site: cda.{channel}[{name!r}] is required")
+        return errors
+    value = configured_values[configured_key]
+    binding_error = required_binding_value_error(
+        value, target, terminology,
+    )
+    if binding_error:
+        errors.append(
+            f"site: cda.{channel}[{name!r}]: {binding_error}"
+        )
     return errors

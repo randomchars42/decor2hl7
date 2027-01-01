@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ast
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -45,12 +47,36 @@ class ImportTests(unittest.TestCase):
     def test_render_and_deployment_compiler_do_not_import_formal_validation(self) -> None:
         result = self._run_isolated(
             "import sys; "
-            "from decor2hl7.cda import render; "
+            "from decor2hl7.runtime import render; "
             "from decor2hl7.site import deployment; "
             "assert not any(name.startswith('decor2hl7.specification') "
             "for name in sys.modules)"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_workflow_imports_do_not_cross_stage_boundaries(self) -> None:
+        source = Path(__file__).resolve().parents[1] / "src"
+        stages = {"specification", "site", "runtime"}
+        composed = {"decor2hl7.cli", "decor2hl7.__main__", "decor2hl7.integration_testing"}
+        for path in (source / "decor2hl7").rglob("*.py"):
+            module = ".".join(path.relative_to(source).with_suffix("").parts)
+            if module in composed:
+                continue
+            owner = module.split(".")[1]
+            package = module.rsplit(".", 1)[0]
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                imports = []
+                if isinstance(node, ast.Import):
+                    imports = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    prefix = importlib.util.resolve_name(
+                        "." * node.level + (node.module or ""), package,
+                    ) if node.level else node.module
+                    imports = [f"{prefix}.{alias.name}" for alias in node.names]
+                for imported in imports:
+                    target = imported.split(".")
+                    if len(target) >= 2 and target[0] == "decor2hl7" and target[1] in stages:
+                        self.assertEqual(target[1], owner, f"{module} imports {imported}")
 
     def test_stage_entry_points_do_not_import_other_workflow_packages(self) -> None:
         stages = ("specification", "site", "runtime")

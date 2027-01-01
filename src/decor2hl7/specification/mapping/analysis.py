@@ -13,22 +13,26 @@ from ..retrieval.xml import child_text, local, parse_file
 from .audit import build_mapping_audit
 from .review_report import render_mapping_analysis
 from .decisions import association_request
-from ...contracts import MappingAudit
+from ..contracts import MappingAudit
 from ...text import normalize_match_text as _norm
 from ...i18n import localized
 from ...workspace import write_json
 from ...domain import accepted_values, logical_values
-from ...cda.semantics import (
-    base_datatype, direct_compatibility, payload_match, required_value_set_ids,
-    target_type_match, transformed_compatibility, type_match,
+from ..cda_semantics import (
+    base_datatype,
+    direct_compatibility,
+    payload_match,
+    required_value_set_ids,
+    target_type_match,
+    transformed_compatibility,
+    type_match,
 )
-from ...transforms import cda_target_name, mapping_rules
-from ...cda.datatypes import classify_datatype
+from ..contracts import cda_target_name, mapping_rules
+from ..compile.datatypes import classify_datatype
 from ...cda.model import ValueRepresentationKind
-from ...cda.terminology import (
-    NULL_FLAVORS_WITH_ORIGINAL_TEXT, finite_mapping_binding_errors,
-)
-from ...bindings import non_null_requirement_satisfied
+from ...cda.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT
+from ..terminology import finite_mapping_binding_errors
+from ..bindings import non_null_requirement_satisfied
 from ..cooccurrence import (
     constrained_datatype_components, cooccurrence_problem_message,
     unavoidable_targets_problems,
@@ -377,7 +381,7 @@ def _direct(
         # Candidate selection must use the same occurrence contract as runtime
         # validation.  A for_each rule may bind one source repeat below a
         # shared target container, so raw repeat-depth equality is too strict.
-        from ...bindings import for_each_target_positions
+        from ..bindings import for_each_target_positions
 
         if for_each_target_positions(
             field, target, cda, occurrence_mapping
@@ -1565,7 +1569,7 @@ def _semantic_transform_candidates(
     # located coded act.  The target template supplies the clinical code; CDA
     # negationInd supplies the boolean representation.
     if str(field.get("type") or "") == "boolean":
-        from ...bindings import presence_target_complete
+        from ..bindings import presence_target_complete
 
         found_negation = False
         for tid, confidence in template_ids:

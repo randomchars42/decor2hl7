@@ -44,12 +44,15 @@ src/decor2hl7/
 │   ├── selection.py          release and transaction commands and fetch orchestration
 │   ├── retrieval/            acquisition, cache and exact dependency closure
 │   ├── build.py              build orchestration and compiled-to-source parity
-│   ├── compile/              dataset, CDA and mapping-evidence inputs
+│   ├── compile/              dataset, CDA, datatype policy and schema compilation
 │   ├── conformance.py        extract pinned packages and generate validators
 │   ├── validation.py         model, mapping, record and compiled CDA validation
 │   ├── cda_validation.py     execute pinned XSD and compiled Schematron
 │   ├── validation_commands.py independent validation of runtime output
-│   ├── template.py           portable template compilation
+│   ├── bindings.py           reviewed binding rules and compilation
+│   ├── tree.py, narrative.py physical tree and section-narrative preparation
+│   ├── template.py           portable template compilation and serialization
+│   ├── contracts.py, bundle.py reviewed mapping and lock admission
 │   ├── mapping/              proposal, audit, portable mapping and fixture commands
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
@@ -61,18 +64,19 @@ src/decor2hl7/
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
 │   ├── configuration.py      checked deployment and local connections
+│   ├── deployment.py, template.py load execution products and restore plans
+│   ├── bindings.py           execute prepared assignments
+│   ├── render.py, narrative.py execute XML construction and presentation
 │   ├── preflight.py          execution product and configured source checks
 │   ├── source.py             bounded ODBC/SQLite extraction and snapshot publication
 │   ├── execution.py          run orchestration and delivery recovery
 │   ├── pending.py            checked pending document metadata
 │   ├── state.py              SQLite lineage, runs and locking
 │   └── transport.py          bounded delivery adapters
-├── cda/                     compiled target types, binding rules and rendering
+├── cda/                     shared CDA plan types, navigation and value contracts
 ├── contracts.py              checked artifact and normalized record shapes
 ├── artifact_config.py        shared mapping and site path resolution
-├── deployment.py             checked compiled deployment contract
 ├── portable.py               portable execution-file contract
-├── bundle.py                 specification mapping-lock admission
 ├── code_mapping.py           model-derived input aliases and guide rendering
 ├── source_config.py          ODBC configuration contract
 ├── transport_config.py       delivery configuration contract
@@ -172,7 +176,7 @@ INPUT/
   -> target-neutral normalized records
   -> state fingerprints relevant semantics and selects the next version
   -> bindings execute the restored binding plan
-  -> cda.render executes the restored tree and narrative plans
+  -> runtime.render executes the restored tree and narrative plans
   -> transport optionally publishes or sends the document
   -> SQLite commits delivery state and CDA lineage
 ```
@@ -194,8 +198,9 @@ dates and execution options. One admitted deployment is reused by rendering,
 recovery and delivery within the run.
 
 `contracts.py` defines the shared serialized shapes for dataset fields/groups,
-CDA nodes/targets, input and target mappings, site configuration and normalized
-occurrences, plus mapping-audit decisions and summaries. Dataset and CDA
+CDA nodes/targets, input mappings, site configuration and normalized
+occurrences. Reviewed target mapping and mapping-audit decisions and summaries
+are owned by `specification/contracts.py`. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
@@ -235,7 +240,13 @@ Output localization is a presentation boundary. The selected output language
 is threaded into Markdown renderers and CLI presentation; semantic JSON,
 mapping locks, runtime fingerprints, and CDA narrative language do not depend
 on it. Source verification and endpoint parity live under `specification/`.
-Site and runtime use checked artifact contracts and shared conversion code.
+All three workflow packages are independent at the Python import boundary.
+Stage 1 alone owns binding, tree and narrative preparation, reviewed mapping
+contracts, the datatype catalogue and formal conformance assets. Stage 3 alone
+owns plan restoration and execution, and Stage 2 needs neither the compiler nor
+the renderer or its plan types. Only serialized-artifact contracts, data-only
+execution plan types, common navigation/value conversion and setup input
+checks where needed remain shared.
 Formal model, record and CDA validation belongs to the specification workflow.
 Mapping verification invokes the site and runtime CLIs rather than imports
 of their implementation.
@@ -245,6 +256,9 @@ command needs more than one.
 ## Deployment compilation boundary
 
 The runtime must be independent of the specification and site packages. The
+source packages can be physically separated with the required shared modules;
+standalone operation is tested with the other stage packages absent. No
+setup-only code is imported to execute a deployment. The
 existing distribution is sufficient; separate distributions, a new XML
 template language, a pluggable renderer, or a duplicate constraint schema are
 not goals. ElementTree remains the single XML construction mechanism. The
@@ -254,14 +268,14 @@ The specification-owned `compile-template --output PATH` command admits the
 exact reviewed mapping and lock, checks the portable specification and mapping,
 and prepares three execution plans:
 
-- `bindings.compile_bindings()` resolves static assignment targets, repeat
+- `specification.bindings.compile_bindings()` resolves static assignment targets, repeat
   alignment and defaults. `execute_bindings()` applies the actual record
   transforms and structured assignments.
-- `cda.render.compile_tree()` prepares physical target locations, repeat
+- `specification.tree.compile_tree()` prepares physical target locations, repeat
   dependencies, subtree membership, child order, XML names, fixed attributes,
   system roles, datatype companions, namespace prefixes and the replacement
   slot. Record execution still selects actual occurrences and alternatives.
-- `cda.narrative.compile_narratives()` prepares section ownership, titles,
+- `specification.narrative.compile_narratives()` prepares section ownership, titles,
   source labels and occurrence projections, coalesce rules
   and exact physical entry-to-section relationships. Record execution selects
   actual contributions, winners, occurrences and fragment IDs.
@@ -283,7 +297,7 @@ No duplicate constraint schema or renderer is introduced. The directory
 contains active SQL files and non-connection site policy. Generated conformance
 validators and pinned packages stay in the specification workspace.
 
-`deployment.load_deployment()` reads the named execution products and restores plans without
+`runtime.deployment.load_deployment()` reads the named execution products and restores plans without
 running their compilers. It derives simple target-location and subtree indexes
 from the retained data instead of persisting duplicate indexes. The renderer
 requires all three prepared plans; it
@@ -309,8 +323,11 @@ runtime CLI against an independent synthetic source.
 
 See the [deployment contract](topics/input-runtime-and-delivery.md#compile-a-deployment)
 and [mapping scenarios](topics/input-runtime-and-delivery.md#mapping-scenarios).
-The stage import boundary is tested, and shared contract and semantic checks
-remain common rather than duplicated.
+The import boundary is checked both statically and by exercising the CLI
+handoffs in physically isolated code and operational workspaces. Mapping
+verification still requires the other CLIs to be available for its subprocess
+tests; they are not imported by the specification workflow. Shared contract
+and semantic checks remain common rather than duplicated.
 
 ## Intentional boundaries
 

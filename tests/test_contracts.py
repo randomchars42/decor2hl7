@@ -2,9 +2,14 @@ from __future__ import annotations
 
 import unittest
 from decor2hl7.contracts import (
-    cda_model, code_mapping, dataset_model, input_mapping,
-    normalized_record, site_config, target_mapping,
+    cda_model,
+    code_mapping,
+    dataset_model,
+    input_mapping,
+    normalized_record,
+    site_config,
 )
+from decor2hl7.specification.contracts import target_mapping
 from decor2hl7.hashing import json_digest
 
 

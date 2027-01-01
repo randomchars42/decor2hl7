@@ -7,12 +7,13 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
-from ..contracts import NormalizedRecord, ReviewedBundle
+from ..contracts import NormalizedRecord
+from .contracts import ReviewedBundle
 from ..domain import accepted_values, admitted_logical_values
 from ..i18n import Translator, message as _msg
 
 from .assertions import evaluate as evaluate_assertion
-from ..bindings import (
+from .bindings import (
     required_construction_gaps,
     for_each_target_positions,
     covered_shared_claims,
@@ -31,14 +32,13 @@ from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
 )
-from ..cda.semantics import (
-    identifier_root_for_target,
-    transformed_compatibility, valid_oid,
-)
-from ..transforms import mapping_rules, validate_transform
+from ..cda.semantics import identifier_root_for_target, valid_oid
+from .cda_semantics import transformed_compatibility
+from .contracts import mapping_rules
+from ..transforms import validate_transform
 from ..cda.model import ValueRepresentationKind
-from ..cda.narrative import validate_narratives
-from ..cda.terminology import (
+from .narrative import validate_narratives
+from .terminology import (
     finite_mapping_binding_errors,
     coded_fallback_rule_errors,
     reviewed_coded_map_rule_errors,

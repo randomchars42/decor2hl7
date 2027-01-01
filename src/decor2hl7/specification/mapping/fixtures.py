@@ -26,7 +26,7 @@ from ...code_mapping import code_mapping_defaults
 from ...domain import accepted_values
 from ...i18n import message as _msg, localized
 from ...cda.model import ValueRepresentationKind
-from ...cda.narrative import narrative_blocks, narrative_source_rules
+from ..narrative import narrative_blocks, narrative_source_rules
 from ...workspace import load_json, write_json
 
 
@@ -143,8 +143,8 @@ def _replace_managed_fixture(
 
 
 def _selected_target_names(cda_mapping: Mapping[str, Any]) -> set[str]:
-    from ...bindings import structure_rules
-    from ...transforms import cda_target_name, mapping_rules
+    from ..bindings import structure_rules
+    from ..contracts import cda_target_name, mapping_rules
 
     names = {
         cda_target_name(rule)
@@ -459,7 +459,7 @@ def run_fixture(
     output_language: str = "en",
 ) -> tuple[dict[str, Any], int]:
     """Compile the fixture, run the runtime CLI, and check its actual evidence."""
-    from ...bindings import target_default_values
+    from ..bindings import target_default_values
 
     expected = load_json(test_dir / "expected.json")
     mapping_digest = json_digest(cda_mapping)

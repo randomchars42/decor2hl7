@@ -13,7 +13,8 @@ from decor2hl7.specification import assertions
 from decor2hl7.specification import validation as validate
 from decor2hl7.hashing import sha256_file
 from decor2hl7.specification.retrieval.artifacts import artifact_integrity_problems
-from decor2hl7.transforms import mapping_rules, validate_transform
+from decor2hl7.specification.contracts import mapping_rules
+from decor2hl7.transforms import validate_transform
 
 
 class StrictBoundaryTests(unittest.TestCase):

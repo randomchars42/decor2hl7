@@ -264,7 +264,7 @@ in [`reference-transaction.md`](reference-transaction.md).
 | recursive fetch and cache | `fetch.py` and `artifacts.py` in `specification/retrieval/` |
 | compiler input validation | `specification/compile/artifacts.py` |
 | dataset and terminology | `specification/compile/transaction.py`, `domain.py` |
-| CDA structure and values | `specification/compile/cda.py`, `cda/core.py`, `cda/datatypes.py` |
+| CDA structure and values | `specification/compile/cda.py`, `specification/compile/core.py`, `specification/compile/datatypes.py` |
 | conformance evidence | `specification/conformance.py`, `specification/compile/schematron.py` |
 | mapping and reports | `analysis.py`, `structural.py` and `reports.py` in `specification/mapping/` |
 | site input proposals | `site/proposals.py` |
