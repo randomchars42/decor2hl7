@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.validation import non_null_requirement_problems
-from decor2hl7.contracts import JsonObject
+from decor2hl7.lib.contracts import JsonObject
 from tests.render_helpers import emit
 from decor2hl7.specification import tree as cda
 from decor2hl7.specification.compile.datatypes import (

@@ -9,10 +9,14 @@ from typing import Sequence
 from ..cli_support import workspace_root
 from ..i18n import Translator, message as _msg
 from ..ui import out as _out, say as _say
-from ..workspace import (
-    init_workspace, load_settings, release_spec_dir, selected_release,
-    selected_transaction, set_release, set_transaction, transaction_spec_dir,
+from .workspace import (
+    init_workspace,
+    release_spec_dir,
+    set_release,
+    set_transaction,
+    transaction_spec_dir,
 )
+from ..lib.paths import load_settings, selected_release, selected_transaction
 
 
 def _network(root: Path, ipv6_override: bool = False) -> tuple[str, str, bool, str]:

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from ..cli_support import workspace_root
-from ..contracts import SiteConfig
+from ..lib.contracts import SiteConfig
 from ..i18n import Translator, message as _msg
 from ..ui import out as _out
 from .configuration import admit_deployment

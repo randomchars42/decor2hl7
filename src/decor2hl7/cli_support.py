@@ -11,7 +11,7 @@ from typing import Any, Callable, Iterable, Sequence
 from . import __version__
 from .i18n import OUTPUT_LANGUAGE as _OUTPUT_LANGUAGE, Translator, configured_output_language
 from .ui import say as _say
-from .workspace import load_json
+from .lib.io import load_json
 
 
 class _LocalizedHelpFormatter(argparse.HelpFormatter):

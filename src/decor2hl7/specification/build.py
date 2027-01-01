@@ -6,15 +6,14 @@ import argparse
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..artifact_config import require_path
+from ..lib.io import require_path
 from .bundle import cda_mapping_path
 from ..cli_support import workspace_root
 from ..i18n import message as _msg
 from ..ui import out as _out, say as _say
-from ..workspace import (
-    load_json, load_settings, release_spec_dir, selected_release, selected_transaction,
-    transaction_model_dir, transaction_spec_dir, write_json,
-)
+from ..lib.io import load_json, write_json
+from ..lib.paths import load_settings, selected_release, selected_transaction
+from .workspace import release_spec_dir, transaction_model_dir, transaction_spec_dir
 
 
 def _compiler_inputs(root: Path) -> dict[str, Any]:

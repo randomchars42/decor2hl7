@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from ...xmlnames import KNOWN_PREFIXES
+from ...cda.xmlnames import KNOWN_PREFIXES
 
 
 def local(tag: str) -> str:

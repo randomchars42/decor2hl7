@@ -7,9 +7,8 @@ from pathlib import Path
 from typing import Any, Mapping
 from unittest.mock import patch
 
-from decor2hl7.site_checks import construction_site_errors
+from decor2hl7.cda.site_values import construction_site_errors
 from decor2hl7.lib.records import field_value
-from decor2hl7 import data
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.bindings import compile_bindings, target_default_values
 from decor2hl7.runtime.bindings import execute_bindings
@@ -23,7 +22,7 @@ from decor2hl7.specification.mapping.reports import (
     render_accepted_cda_mappings_markdown,
     render_cda_mapping_markdown,
 )
-from decor2hl7.transforms import OMIT, apply_transform
+from decor2hl7.lib.transforms import OMIT, apply_transform
 
 
 def find_required(parent: ET.Element[str], path: str) -> ET.Element[str]:
@@ -979,112 +978,6 @@ class ConstructionTests(unittest.TestCase):
                     mapping, {},
                 )
 
-    def test_repeating_instances_preserve_row_alignment(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            raw = Path(tmp)
-            (raw / "cases.csv").write_text("patient_id\nP1\n", encoding="utf-8")
-            (raw / "medications.csv").write_text(
-                "patient_id,drug,route\nP1,A,\nP1,B,oral\n", encoding="utf-8"
-            )
-            model = {
-                "fields": {
-                    "med.drug": {"type": "text", "repeat": "med", "required": True},
-                    "med.route": {"type": "text", "repeat": "med", "required": False},
-                }
-            }
-            csv_mapping = {
-                "join": {"column": "patient_id"},
-                "fields": {
-                    "med.drug": "medications:drug",
-                    "med.route": "medications:route",
-                },
-            }
-            site = {
-                "input": {
-                    "case_source": "cases",
-                    "sources": {
-                        "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                        "medications": {"file": "medications.csv", "cardinality": "1:n"},
-                    },
-                    "empty_is_null": True,
-                },
-                "null_flavor": {"missing_required": "NI"},
-            }
-            records = data.ingest(raw, model, csv_mapping, {"fields": {}}, site)
-            rows = records[0]["instances"]["med"]
-            self.assertEqual(rows[0]["values"]["med.drug"], "A")
-            self.assertIsNone(rows[0]["values"]["med.route"])
-            self.assertEqual(rows[1]["values"]["med.drug"], "B")
-            self.assertEqual(rows[1]["values"]["med.route"], "oral")
-            self.assertNotIn("med.drug", records[0]["values"])
-
-    def test_required_fields_are_inactive_inside_absent_optional_group(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            raw = Path(tmp)
-            (raw / "cases.csv").write_text("patient_id\nP1\n", encoding="utf-8")
-            (raw / "events.csv").write_text(
-                "patient_id,event_id,code,time,duration\nP1,e1,X,,\n",
-                encoding="utf-8",
-            )
-            model = {
-                "groups": {
-                    "events": {"min": 0, "parent": None},
-                    "events.timing": {"min": 0, "parent": "events"},
-                },
-                "fields": {
-                    "events.code": {
-                        "type": "text", "parent": "events",
-                        "repeat_chain": ["events"], "required": True,
-                    },
-                    "events.timing.time": {
-                        "type": "datetime", "parent": "events.timing",
-                        "repeat_chain": ["events"], "required": True,
-                    },
-                    "events.timing.duration": {
-                        "type": "duration", "parent": "events.timing",
-                        "repeat_chain": ["events"], "required": True,
-                    },
-                },
-            }
-            csv_mapping = {
-                "join": {"column": "patient_id"},
-                "fields": {
-                    "events.code": "events:code",
-                    "events.timing.time": "events:time",
-                    "events.timing.duration": "events:duration",
-                },
-            }
-            site = {"input": {
-                "case_source": "cases", "empty_is_null": True,
-                "sources": {
-                    "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                    "events": {
-                        "file": "events.csv", "cardinality": "1:n",
-                        "occurrence_keys": {"events": "event_id"},
-                    },
-                },
-            }}
-            record = data.ingest(
-                raw, model, csv_mapping, {"fields": {}}, site,
-            )[0]
-            row = record["instances"]["events"][0]
-            self.assertEqual(row["values"]["events.code"], "X")
-            self.assertIsNone(row["values"]["events.timing.time"])
-            self.assertIsNone(row["values"]["events.timing.duration"])
-            self.assertEqual(validate.validate_record(record, model), [])
-
-            (raw / "events.csv").write_text(
-                "patient_id,event_id,code,time,duration\n"
-                "P1,e1,X,2026-01-01T12:00:00Z,\n",
-                encoding="utf-8",
-            )
-            active = data.ingest(
-                raw, model, csv_mapping, {"fields": {}}, site,
-            )[0]["instances"]["events"][0]["values"]
-            self.assertEqual(
-                active["events.timing.duration"], {"nullFlavor": "NI"},
-            )
-
     def test_renderer_keeps_optional_repeat_value_with_its_occurrence(self) -> None:
         compiled = {
             "targets": {
@@ -1451,30 +1344,6 @@ class ConstructionTests(unittest.TestCase):
         value = list(list(xml)[1])[0]
         self.assertEqual(value.get("value"), "2")
         self.assertEqual(value.get("unit"), "{score}")
-
-    def test_nested_occurrence_keys_preserve_independent_repetition(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            raw = Path(tmp)
-            (raw / "cases.csv").write_text("patient_id\nP1\n", encoding="utf-8")
-            (raw / "details.csv").write_text(
-                "patient_id,med_id,dose_id,drug,dose\n"
-                "P1,m1,d1,A,1\nP1,m1,d2,A,2\nP1,m2,d3,B,3\n",
-                encoding="utf-8",
-            )
-            model = {"fields": {
-                "med.drug": {"type": "text", "repeat": "med", "repeat_chain": ["med"]},
-                "med.dose.amount": {"type": "integer", "repeat": "med.dose", "repeat_chain": ["med", "med.dose"]},
-            }}
-            csv_map = {"join": {"column": "patient_id"}, "fields": {
-                "med.drug": "details:drug", "med.dose.amount": "details:dose",
-            }}
-            site = {"input": {"case_source": "cases", "sources": {
-                "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                "details": {"file": "details.csv", "cardinality": "1:n", "occurrence_keys": {"med": "med_id", "med.dose": "dose_id"}},
-            }}}
-            records = data.ingest(raw, model, csv_map, {"fields": {}}, site)
-            self.assertEqual(field_value(records[0], "med.drug", model["fields"]["med.drug"]), ["A", "B"])
-            self.assertEqual(field_value(records[0], "med.dose.amount", model["fields"]["med.dose.amount"]), [[1, 2], [3]])
 
     def test_nested_repetition_renders_matching_cda_occurrences(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

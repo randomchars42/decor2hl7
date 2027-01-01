@@ -46,6 +46,7 @@ src/decor2hl7/
 ├── specification/           selection, acquisition, compilation and mapping review
 │   ├── cli.py                decor2hl7-spec
 │   ├── selection.py          release and transaction commands and fetch orchestration
+│   ├── workspace.py          selection changes and specification artifact paths
 │   ├── retrieval/            acquisition, cache and exact dependency closure
 │   ├── build.py              build orchestration and compiled-to-source parity
 │   ├── compile/              dataset, CDA, datatype policy and schema compilation
@@ -63,6 +64,7 @@ src/decor2hl7/
 │   ├── cli.py                decor2hl7-site
 │   ├── configuration.py      admission of portable files and reviewed site inputs
 │   ├── commands.py           site initialization and input checks
+│   ├── validation.py         authored input, source and deployment-policy checks
 │   └── deployment.py         package portable files and site policy
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
@@ -72,24 +74,33 @@ src/decor2hl7/
 │   ├── render.py, narrative.py execute XML construction and presentation
 │   ├── preflight.py          execution product and configured source checks
 │   ├── source.py             bounded ODBC/SQLite extraction and snapshot publication
+│   ├── input.py, normalize.py CSV ingestion and mapped source normalization
 │   ├── execution.py          run orchestration and delivery recovery
 │   ├── pending.py            checked pending document metadata
 │   ├── state.py              SQLite lineage, runs and locking
 │   └── transport.py          bounded delivery adapters
-├── lib/                     canonical handoff shape and reference checks
-├── cda/                     shared CDA plan types, navigation and value contracts
-├── contracts.py              checked artifact and normalized record shapes
-├── artifact_config.py        shared mapping and site path resolution
-├── portable.py               portable execution-file contract
-├── source_config.py          ODBC configuration contract
-├── transport_config.py       delivery configuration contract
-├── data.py, csv_input.py     target-neutral ingestion and CSV parsing
-├── site_checks.py            shared site/input configuration checks
-├── workspace.py              selection and workspace paths
-├── i18n.py, locales/         packaged English and German message catalogs
-└── integration_testing.py    cross-stage synthetic workspace assembly
-    integration_fixtures.py, integration_scenario.py  authored CSV test fixtures
+├── lib/                     target-neutral, data-only shared primitives
+│   ├── contracts.py          dataset, input and normalized-record shapes
+│   ├── handoff.py, portable.py stage handoff contracts and admission
+│   ├── records.py, occurrences.py normalized record and occurrence access
+│   ├── domain.py, input_values.py, transforms.py, value_format.py value operations
+│   ├── mapping.py, tree.py   mapping locators and physical tree navigation
+│   ├── io.py, paths.py, csv.py artifact and file primitives
+│   └── source_config.py, transport_config.py static adapter contracts
+├── cda/                     CDA-specific shared data and construction constraints
+│   ├── contracts.py, plans.py typed CDA and prepared plan data
+│   └── model.py, semantics.py, terminology.py, site_values.py, xmlnames.py
+├── integration/             standalone synthetic integration workspace setup
+└── i18n.py, locales/         packaged English and German message catalogs
 ```
+
+Shared modules never import any workflow package. The library has no CDA-specific
+dependencies. Site validation does not load source CSV or the prepared runtime
+plan. Runtime owns normalization, construction, connections and delivery;
+construction-only diagnostics check declared construction values, not unrelated
+source or transport configuration. Full formal dataset and CDA verification
+remains in specification. The integration setup orchestrator is intentionally
+outside the three stages; it is packaged because it is an installed CLI command.
 
 Each stage defines its commands once. The combined CLI composes the three
 registries and adds `setup-integration-test`. All entry points ship
@@ -196,9 +207,9 @@ CLI argument objects stop at the command handlers; runtime entry points take exp
 dates and execution options. One admitted deployment is reused by rendering,
 recovery and delivery within the run.
 
-`contracts.py` defines the shared serialized shapes for dataset fields/groups,
-CDA nodes/targets, input mappings, site configuration and normalized
-occurrences. Reviewed target mapping and mapping-audit decisions and summaries
+`lib/contracts.py` defines shared serialized dataset fields/groups, input
+mappings, site configuration and normalized occurrences. CDA nodes/targets
+are checked by `cda/contracts.py`. Reviewed target mapping and mapping-audit decisions and summaries
 are owned by `specification/contracts.py`. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic

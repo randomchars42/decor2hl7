@@ -8,23 +8,33 @@ import shutil
 import tempfile
 from typing import Any
 
-from .specification.bundle import admit_mapping
-from .specification.compile.artifacts import compiler_inputs
-from .contracts import cda_model, dataset_model
-from .specification.contracts import target_mapping
-from .hashing import json_digest, sha256_file
-from .i18n import message as _msg
-from .specification.retrieval.fetch import verify_manifest
-from .artifact_config import require_path
-from .specification.bundle import cda_mapping_path
-from .specification.scenario import packaged_scenario
-from .sqlite_fixture import create_source
-from .specification.mapping.fixtures import _stage_cli
-from .integration_fixtures import setup_input_fixture
-from .workspace import (
-    load_json, load_settings, release_site_dir, release_spec_dir,
-    selected_release, selected_transaction, transaction_mapping_dir,
-    transaction_model_dir, transaction_site_dir, transaction_spec_dir, write_json,
+from ..specification.bundle import admit_mapping
+from ..specification.compile.artifacts import compiler_inputs
+from ..cda.contracts import cda_model
+from ..lib.contracts import dataset_model
+from ..specification.contracts import target_mapping
+from ..lib.io import json_digest, sha256_file
+from ..i18n import message as _msg
+from ..specification.retrieval.fetch import verify_manifest
+from ..lib.io import require_path
+from ..specification.bundle import cda_mapping_path
+from ..specification.scenario import packaged_scenario
+from .sqlite import create_source
+from ..specification.mapping.fixtures import _stage_cli
+from .fixtures import setup_input_fixture
+from ..lib.io import load_json, write_json
+from ..lib.paths import (
+    load_settings,
+    release_site_dir,
+    selected_release,
+    selected_transaction,
+    transaction_site_dir,
+)
+from ..specification.workspace import (
+    release_spec_dir,
+    transaction_mapping_dir,
+    transaction_model_dir,
+    transaction_spec_dir,
 )
 
 
@@ -91,7 +101,7 @@ def setup_integration_test(
                 "adapter": "http-post", "url": receiver_url, "timeout": 120,
                 "headers": {"Content-Type": "text/xml; charset=utf-8", "Accept": "text/xml"},
             }
-        from .transport_config import configuration_error
+        from ..lib.transport_config import configuration_error
         if error := configuration_error(site):
             raise ValueError(error)
         (bundle / "site.json").unlink()
@@ -132,7 +142,7 @@ def setup_integration_test(
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
         compiler_inputs(copied_spec, transaction_spec_dir(workspace, release, transaction))
 
-        from .specification.template import compile_template
+        from ..specification.template import compile_template
         compile_template(workspace, workspace / "portable")
         compiled = _stage_cli("site", workspace, "en", "compile-deployment", "--output", str(workspace / "deployment"))
         if compiled.returncode:

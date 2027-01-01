@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Iterable, Mapping
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from ...workspace import load_json, write_json
+from ...lib.io import load_json, write_json
 from .xml import local, parse_text
 
 

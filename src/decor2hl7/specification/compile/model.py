@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from ...contracts import JsonObject
+from ...lib.contracts import JsonObject
 from ...cda.model import ValueRepresentationKind
 
 

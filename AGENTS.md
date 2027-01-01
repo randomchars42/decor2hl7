@@ -91,6 +91,11 @@ durable fixes in this repository.
   genuine contract and value-conversion code instead of duplicating it.
 - Keep the normalized dataset and site-input pipeline target-neutral. CDA is the
   first target, not the common architecture.
+- Treat existing implementation as reusable material, not a required structure.
+  Rewrite or replace it when this improves stage ownership, simplicity or
+  data separation; remove obsolete paths rather than retaining compatibility
+  wrappers or alternate readers. Preserve mapping semantics and exact-reference
+  verification when changing implementation.
 - Prefer procedural, typed, small, unit-testable functions and one coherent CLI.
   The combined and stage-specific entry points use the same command definitions.
   Do not introduce a class hierarchy without a recorded reason.

@@ -18,13 +18,17 @@ from decor2hl7.runtime import state
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
 from decor2hl7.specification.bundle import mapping_lock
-from decor2hl7.workspace import selected_release, selected_transaction
+from decor2hl7.lib.paths import selected_release, selected_transaction
 from decor2hl7.cli import main
-from decor2hl7.workspace import (
-    init_workspace, load_json, set_release, set_transaction,
-    transaction_model_dir, transaction_mapping_dir, transaction_out_dir,
-    transaction_site_dir, release_site_dir, write_json,
+from decor2hl7.specification.workspace import (
+    init_workspace,
+    set_release,
+    set_transaction,
+    transaction_model_dir,
+    transaction_mapping_dir,
 )
+from decor2hl7.lib.io import load_json, write_json
+from decor2hl7.lib.paths import transaction_out_dir, transaction_site_dir, release_site_dir
 
 
 class RuntimeRecoveryTests(unittest.TestCase):
@@ -108,14 +112,14 @@ class RuntimeRecoveryTests(unittest.TestCase):
 
             def run_stage(stage: str, root: Path, *args: str) -> None:
                 code = base / "code" / stage
-                excluded = (stages - {stage}) | {"cli.py", "__main__.py", "integration_testing.py", "sqlite_fixture.py"}
-                if stage == "runtime":
-                    excluded |= {"site_checks.py", "code_mapping.py"}
+                excluded = (stages - {stage}) | {"cli.py", "__main__.py", "integration"}
 
                 def ignore(directory: str, names: list[str]) -> set[str]:
                     omitted = {"__pycache__"}
                     if Path(directory) == source:
                         omitted |= excluded
+                    if stage != "runtime" and Path(directory) == source / "lib":
+                        omitted.add("csv.py")  # Neither setup stage reads source CSV.
                     if stage == "site" and Path(directory) == source / "cda":
                         omitted.add("plans.py")  # Stage 2 does not read the renderer plan.
                     return omitted & set(names)
@@ -163,6 +167,22 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertFalse((runtime / "model").exists())
             self.assertFalse((runtime / "mapping").exists())
             self.assertFalse((runtime / "site").exists())
+            record_file = runtime / "records.json"
+            constraints = load_json(runtime / "deployment" / "constraints.json")
+            write_json(record_file, {
+                "release": constraints["release"], "transaction": constraints["transaction"],
+                "records": [{"key": "case", "values": {"note": "Construction only"},
+                             "instances": {}, "problems": []}],
+            })
+            diagnostic_site = runtime / "diagnostic-site.json"
+            write_json(diagnostic_site, {
+                "timezone": "UTC", "identifiers": {"document_root": "1.2.3.4"},
+                "source": {"adapter": "invalid"}, "transport": {"adapter": "invalid"},
+            })
+            run_stage("runtime", runtime, "construct", "--portable", str(runtime / "deployment"),
+                      "--records", str(record_file), "--site-config", str(diagnostic_site),
+                      "--output", str(runtime / "constructed"))
+            self.assertIn(b"Construction only", (runtime / "constructed" / "0001.xml").read_bytes())
 
     def test_deployment_and_site_checks_use_compiled_artifacts_without_source_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -300,7 +320,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
         self.assertIn(b'<code code="A"', render(restored)[0])
 
     def test_compile_deployment_freezes_reviewed_inputs_and_restores_the_plans(self) -> None:
-        from decor2hl7 import data
+        from decor2hl7.runtime import input as data
         from decor2hl7.specification import validation as validate
         from decor2hl7.site.configuration import load_site_bundle
         from decor2hl7.runtime.render import emit
@@ -577,9 +597,10 @@ class RuntimeRecoveryTests(unittest.TestCase):
 
     def test_execution_products_determine_fingerprint_and_pending_identity(self) -> None:
         from datetime import date
-        from decor2hl7 import __version__, data
+        from decor2hl7 import __version__
+        from decor2hl7.runtime import input as data
         from decor2hl7.site.configuration import load_site_bundle
-        from decor2hl7.hashing import json_digest
+        from decor2hl7.lib.io import json_digest
         from decor2hl7.runtime import source
 
         with tempfile.TemporaryDirectory() as tmp:

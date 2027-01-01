@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
-from ..contracts import NormalizedRecord
-from ..domain import accepted_values, admitted_logical_values
+from ..lib.contracts import NormalizedRecord
+from ..lib.domain import accepted_values, admitted_logical_values
 from ..i18n import Translator, message as _msg
 
 from .assertions import evaluate as evaluate_assertion
@@ -25,7 +25,7 @@ from .bindings import (
     validate_target_defaults,
 )
 from ..lib.records import field_required_in_scope
-from ..occurrences import present, value_at
+from ..lib.occurrences import present, value_at
 from ..lib.mapping import model_mapping_errors
 from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
@@ -34,7 +34,7 @@ from .cooccurrence import (
 from ..cda.semantics import valid_oid
 from .cda_semantics import transformed_compatibility
 from .contracts import mapping_rules
-from ..transforms import validate_transform
+from ..lib.transforms import validate_transform
 from ..cda.model import ValueRepresentationKind
 from .narrative import validate_narratives
 from .terminology import (
@@ -745,7 +745,7 @@ def validate_render_evidence(
 ) -> tuple[list[str], list[str]]:
     """Apply compiled CDA checks to actual assignments and XML from a test run."""
     from .assertions import validate_contexts
-    from ..cda.tree import document_index
+    from ..lib.tree import document_index
 
     assignments = evidence.get("assignments")
     defaults = evidence.get("defaults")

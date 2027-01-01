@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping
 
-from .i18n import Translator
+from ..i18n import Translator
 
 
 ODBC_SERVER_FIELDS = ("server", "driver")

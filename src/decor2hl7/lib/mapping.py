@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from ..contracts import InputLocator, locator as checked_locator
+from .contracts import InputLocator, locator as checked_locator
 from ..i18n import message as _msg
 
 def mapping_locator(value: object) -> InputLocator | None:

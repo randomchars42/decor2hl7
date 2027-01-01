@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 
 from decor2hl7.i18n import Translator
-from decor2hl7.sqlite_fixture import create_source
+from decor2hl7.integration.sqlite import create_source
 
 
 def main() -> int:

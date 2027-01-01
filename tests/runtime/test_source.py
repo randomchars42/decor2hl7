@@ -13,7 +13,7 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 from decor2hl7.runtime import source
-from decor2hl7.site_checks import check_site
+from decor2hl7.site.validation import check_site
 
 
 class _Cursor:

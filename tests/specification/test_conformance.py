@@ -22,7 +22,7 @@ from decor2hl7.specification.cda_validation import (
     validate_cda_documents, validate_xsd, validation_package_problems,
     write_conformance_report,
 )
-from decor2hl7.hashing import sha256_file
+from decor2hl7.lib.io import sha256_file
 from decor2hl7.specification.conformance import (
     _complete_schematron_namespaces, _extract_cda, _extract_decor,
     _generation_message_scope, _normalize_generated_see_uris,

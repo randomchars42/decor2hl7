@@ -3,9 +3,18 @@ from __future__ import annotations
 
 from typing import Any, Mapping, TypeAlias, TypeGuard, TypedDict
 
-from ..contracts import (
-    JsonObject, JsonValue,
-    _array, _boolean, _dictionary, _integer, _json_object, _nullable, _object, _shape, _string,
+from ..lib.contracts import (
+    JsonObject,
+    JsonValue,
+    _array,
+    _boolean,
+    _dictionary,
+    _integer,
+    _json_object,
+    _nullable,
+    _object,
+    _shape,
+    _string,
 )
 from ..i18n import message
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Mapping
-from ..domain import accepted_values
+from ..lib.domain import accepted_values
 from .compile.datatypes import base_datatype as _catalogue_base_datatype, value_representation
 from ..cda.model import ValueRepresentationKind
 from ..cda.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT, required_binding_allows_null_flavor

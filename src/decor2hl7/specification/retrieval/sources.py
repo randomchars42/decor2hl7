@@ -8,7 +8,7 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from typing import Any, Mapping
 
-from ...workspace import load_json
+from ...lib.io import load_json
 
 
 SOURCE_MODES = {"alias", "builtin", "waiver"}

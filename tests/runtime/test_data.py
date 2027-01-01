@@ -6,14 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from decor2hl7.lib.records import _ensure_occurrence
-from decor2hl7.lib.input_values import normalize_input_value
-from decor2hl7.site_checks import input_mapping_errors
+from decor2hl7.runtime.normalize import normalize_input_value
+from decor2hl7.site.validation import input_mapping_errors
 from decor2hl7.lib.records import field_value
 from decor2hl7.lib.input_values import normalize_value
-from decor2hl7 import data
+from decor2hl7.runtime import input as data
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.cda_semantics import direct_compatibility
-from decor2hl7.transforms import OMIT, apply_transform
+from decor2hl7.lib.transforms import OMIT, apply_transform
 
 
 class DataPipelineTests(unittest.TestCase):
@@ -339,6 +339,71 @@ class DataPipelineTests(unittest.TestCase):
                 ("dose.high", "12 is above maximum 10"),
             ],
         )
+
+
+    def test_repeating_instances_preserve_row_alignment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / "cases.csv").write_text("patient_id\nP1\n", encoding="utf-8")
+            (raw / "medications.csv").write_text(
+                "patient_id,drug,route\nP1,A,\nP1,B,oral\n", encoding="utf-8"
+            )
+            model = {
+                "fields": {
+                    "med.drug": {"type": "text", "repeat": "med", "required": True},
+                    "med.route": {"type": "text", "repeat": "med", "required": False},
+                }
+            }
+            csv_mapping = {
+                "join": {"column": "patient_id"},
+                "fields": {
+                    "med.drug": "medications:drug",
+                    "med.route": "medications:route",
+                },
+            }
+            site = {
+                "input": {
+                    "case_source": "cases",
+                    "sources": {
+                        "cases": {"file": "cases.csv", "cardinality": "1:1"},
+                        "medications": {"file": "medications.csv", "cardinality": "1:n"},
+                    },
+                    "empty_is_null": True,
+                },
+                "null_flavor": {"missing_required": "NI"},
+            }
+            records = data.ingest(raw, model, csv_mapping, {"fields": {}}, site)
+            rows = records[0]["instances"]["med"]
+            self.assertEqual(rows[0]["values"]["med.drug"], "A")
+            self.assertIsNone(rows[0]["values"]["med.route"])
+            self.assertEqual(rows[1]["values"]["med.drug"], "B")
+            self.assertEqual(rows[1]["values"]["med.route"], "oral")
+            self.assertNotIn("med.drug", records[0]["values"])
+
+
+    def test_nested_occurrence_keys_preserve_independent_repetition(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / "cases.csv").write_text("patient_id\nP1\n", encoding="utf-8")
+            (raw / "details.csv").write_text(
+                "patient_id,med_id,dose_id,drug,dose\n"
+                "P1,m1,d1,A,1\nP1,m1,d2,A,2\nP1,m2,d3,B,3\n",
+                encoding="utf-8",
+            )
+            model = {"fields": {
+                "med.drug": {"type": "text", "repeat": "med", "repeat_chain": ["med"]},
+                "med.dose.amount": {"type": "integer", "repeat": "med.dose", "repeat_chain": ["med", "med.dose"]},
+            }}
+            csv_map = {"join": {"column": "patient_id"}, "fields": {
+                "med.drug": "details:drug", "med.dose.amount": "details:dose",
+            }}
+            site = {"input": {"case_source": "cases", "sources": {
+                "cases": {"file": "cases.csv", "cardinality": "1:1"},
+                "details": {"file": "details.csv", "cardinality": "1:n", "occurrence_keys": {"med": "med_id", "med.dose": "dose_id"}},
+            }}}
+            records = data.ingest(raw, model, csv_map, {"fields": {}}, site)
+            self.assertEqual(field_value(records[0], "med.drug", model["fields"]["med.drug"]), ["A", "B"])
+            self.assertEqual(field_value(records[0], "med.dose.amount", model["fields"]["med.dose.amount"]), [[1, 2], [3]])
 
 
 if __name__ == "__main__":

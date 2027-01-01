@@ -28,8 +28,8 @@ class ImportTests(unittest.TestCase):
     def test_data_import_does_not_initialize_cda(self) -> None:
         result = self._run_isolated(
             "import sys; "
-            "from decor2hl7 import data; "
-            "assert data.__name__ == 'decor2hl7.data'; "
+            "from decor2hl7.runtime import input as data; "
+            "assert data.__name__ == 'decor2hl7.runtime.input'; "
             "assert not any(name == 'decor2hl7.cda' or "
             "name.startswith('decor2hl7.cda.') for name in sys.modules)"
         )
@@ -57,10 +57,10 @@ class ImportTests(unittest.TestCase):
     def test_workflow_imports_do_not_cross_stage_boundaries(self) -> None:
         source = Path(__file__).resolve().parents[2] / "src"
         stages = {"specification", "site", "runtime"}
-        composed = {"decor2hl7.cli", "decor2hl7.__main__", "decor2hl7.integration_testing", "decor2hl7.integration_fixtures", "decor2hl7.integration_scenario"}
+        composed = {"decor2hl7.cli", "decor2hl7.__main__"}
         for path in (source / "decor2hl7").rglob("*.py"):
             module = ".".join(path.relative_to(source).with_suffix("").parts)
-            if module in composed:
+            if module in composed or module.startswith("decor2hl7.integration."):
                 continue
             owner = module.split(".")[1]
             package = module.rsplit(".", 1)[0]
@@ -77,6 +77,10 @@ class ImportTests(unittest.TestCase):
                     target = imported.split(".")
                     if len(target) >= 2 and target[0] == "decor2hl7" and target[1] in stages:
                         self.assertEqual(target[1], owner, f"{module} imports {imported}")
+                    if target[:2] == ["decor2hl7", "integration"]:
+                        self.fail(f"{module} imports integration setup: {imported}")
+                    if owner == "lib" and target[:2] == ["decor2hl7", "cda"]:
+                        self.fail(f"{module} imports target-specific code: {imported}")
 
     def test_stage_entry_points_do_not_import_other_workflow_packages(self) -> None:
         stages = ("specification", "site", "runtime")
@@ -84,7 +88,7 @@ class ImportTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 forbidden = {f"decor2hl7.{other}" for other in stages if other != stage}
                 if stage != "runtime":
-                    forbidden.update({"decor2hl7.data", "decor2hl7.csv_input"})
+                    forbidden.update({"decor2hl7.runtime.input", "decor2hl7.lib.csv"})
                 result = self._run_isolated(
                     "import sys; "
                     f"import decor2hl7.{stage}.cli; "

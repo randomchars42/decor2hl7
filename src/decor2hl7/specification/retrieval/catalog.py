@@ -13,7 +13,7 @@ from typing import Iterable
 from .api import publications_url, transactions_url
 from .client import DEFAULT_API_BASE, get
 from .xml import child_text, local, parse_text
-from ...workspace import release_key, transaction_key
+from ..workspace import release_key, transaction_key
 
 
 def parse_releases(xml_text: str) -> list[dict[str, str]]:

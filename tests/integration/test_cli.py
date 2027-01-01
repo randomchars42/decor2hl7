@@ -9,13 +9,19 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from decor2hl7.runtime.input import ingest
+from decor2hl7.specification.validation import validate_record
 from decor2hl7.runtime.execution import _prune_absent_pending, _prune_stale_pending
 from decor2hl7.cli import main
 from decor2hl7.specification.mapping.commands import _merge_mapping_configuration_notes
-from decor2hl7.workspace import (
-    load_json, release_site_dir, set_release, set_transaction,
-    transaction_mapping_dir, transaction_model_dir, transaction_out_dir,
-    transaction_site_dir, transaction_test_dir, write_json,
+from decor2hl7.lib.io import load_json, write_json
+from decor2hl7.lib.paths import release_site_dir, transaction_out_dir, transaction_site_dir
+from decor2hl7.specification.workspace import (
+    set_release,
+    set_transaction,
+    transaction_mapping_dir,
+    transaction_model_dir,
+    transaction_test_dir,
 )
 
 RELEASES = [{"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}]
@@ -617,7 +623,7 @@ class CliTests(unittest.TestCase):
 
 
     def test_authored_scenario_identity_is_pinned_to_the_selected_spec(self) -> None:
-        from decor2hl7.integration_fixtures import setup_input_fixture
+        from decor2hl7.integration.fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -662,7 +668,7 @@ class CliTests(unittest.TestCase):
             )
 
     def test_authored_scenario_copies_explicit_repeat_sources(self) -> None:
-        from decor2hl7.integration_fixtures import setup_input_fixture
+        from decor2hl7.integration.fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -730,7 +736,7 @@ class CliTests(unittest.TestCase):
             }])
 
     def test_force_refuses_to_delete_unmarked_input_directories(self) -> None:
-        from decor2hl7.integration_fixtures import setup_input_fixture
+        from decor2hl7.integration.fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "not-a-fixture"
@@ -744,7 +750,7 @@ class CliTests(unittest.TestCase):
             self.assertTrue((fixture / "input").is_dir())
 
     def test_synthetic_repeat_fixture_exercises_small_code_domain(self) -> None:
-        from decor2hl7.integration_fixtures import setup_input_fixture
+        from decor2hl7.integration.fixtures import setup_input_fixture
 
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp) / "fixture"
@@ -813,6 +819,76 @@ class CliTests(unittest.TestCase):
             self.assertFalse((out / "pending.xml").exists())
             self.assertTrue((out / "sent.xml").exists())
 
+
+
+
+class RecordHandoffTests(unittest.TestCase):
+    def test_required_fields_are_inactive_inside_absent_optional_group(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            (raw / "cases.csv").write_text("patient_id\nP1\n", encoding="utf-8")
+            (raw / "events.csv").write_text(
+                "patient_id,event_id,code,time,duration\nP1,e1,X,,\n",
+                encoding="utf-8",
+            )
+            model = {
+                "groups": {
+                    "events": {"min": 0, "parent": None},
+                    "events.timing": {"min": 0, "parent": "events"},
+                },
+                "fields": {
+                    "events.code": {
+                        "type": "text", "parent": "events",
+                        "repeat_chain": ["events"], "required": True,
+                    },
+                    "events.timing.time": {
+                        "type": "datetime", "parent": "events.timing",
+                        "repeat_chain": ["events"], "required": True,
+                    },
+                    "events.timing.duration": {
+                        "type": "duration", "parent": "events.timing",
+                        "repeat_chain": ["events"], "required": True,
+                    },
+                },
+            }
+            csv_mapping = {
+                "join": {"column": "patient_id"},
+                "fields": {
+                    "events.code": "events:code",
+                    "events.timing.time": "events:time",
+                    "events.timing.duration": "events:duration",
+                },
+            }
+            site = {"input": {
+                "case_source": "cases", "empty_is_null": True,
+                "sources": {
+                    "cases": {"file": "cases.csv", "cardinality": "1:1"},
+                    "events": {
+                        "file": "events.csv", "cardinality": "1:n",
+                        "occurrence_keys": {"events": "event_id"},
+                    },
+                },
+            }}
+            record = ingest(
+                raw, model, csv_mapping, {"fields": {}}, site,
+            )[0]
+            row = record["instances"]["events"][0]
+            self.assertEqual(row["values"]["events.code"], "X")
+            self.assertIsNone(row["values"]["events.timing.time"])
+            self.assertIsNone(row["values"]["events.timing.duration"])
+            self.assertEqual(validate_record(record, model), [])
+
+            (raw / "events.csv").write_text(
+                "patient_id,event_id,code,time,duration\n"
+                "P1,e1,X,2026-01-01T12:00:00Z,\n",
+                encoding="utf-8",
+            )
+            active = ingest(
+                raw, model, csv_mapping, {"fields": {}}, site,
+            )[0]["instances"]["events"][0]["values"]
+            self.assertEqual(
+                active["events.timing.duration"], {"nullFlavor": "NI"},
+            )
 
 
 if __name__ == "__main__":

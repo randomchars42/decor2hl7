@@ -17,7 +17,7 @@ import sqlite3
 import sys
 from typing import Any, Iterator, Mapping
 
-from ..hashing import json_digest
+from ..lib.io import json_digest
 
 
 _SCHEMA = """
@@ -398,3 +398,7 @@ def workspace_lock(state_dir: Path) -> Iterator[None]:
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def state_dir(root: Path) -> Path:
+    return root / "state"

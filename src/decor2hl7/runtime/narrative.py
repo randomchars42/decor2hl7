@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import hashlib
-from ..occurrences import present as _present, pack as _pack_occurrences, value_at as _nested_at
+from ..lib.occurrences import present as _present, pack as _pack_occurrences, value_at as _nested_at
 from typing import Any, Mapping
 from .bindings import is_fallback_if_active
 from ..cda.plans import StructureSource, NarrativeSource, NarrativePlan
 from ..lib.records import field_value
-from ..transforms import apply_transform
-from ..value_format import preferred_mapping_value, range_quantities, scalar_quantity
+from ..lib.transforms import apply_transform
+from ..lib.value_format import preferred_mapping_value, range_quantities, scalar_quantity
 
 
 def _leaves(value: Any, prefix: tuple[int, ...] = ()) -> list[tuple[tuple[int, ...], Any]]:

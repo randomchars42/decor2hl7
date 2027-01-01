@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Mapping
-from .i18n import message as _msg
-from .csv_input import read_csv_table
-from .contracts import NormalizedRecord, normalized_record
-from .lib.mapping import mapping_locator
-from .lib.input_values import is_null, normalize_input_value
-from .lib.records import _complete_missing_required_values, _ensure_occurrence
+from typing import Any, Mapping, Literal, overload
+from ..lib.paths import load_settings, settings_path
+from ..i18n import message as _msg
+from ..lib.csv import read_csv_table
+from ..lib.contracts import NormalizedRecord, normalized_record
+from ..lib.mapping import mapping_locator
+from ..lib.input_values import is_null
+from .normalize import normalize_input_value
+from ..lib.records import _complete_missing_required_values, _ensure_occurrence
 
 _MISSING = object()
 
@@ -306,3 +308,58 @@ def ingest(
 
         records.append(normalized_record({"key": key, "values": values, "instances": instances, "problems": problems}))
     return records
+
+
+@overload
+def input_dir(
+    root: Path,
+    override: str | Path | None = None,
+    *,
+    required: Literal[True] = True,
+) -> Path: ...
+
+
+@overload
+def input_dir(
+    root: Path,
+    override: str | Path | None = None,
+    *,
+    required: Literal[False],
+) -> Path | None: ...
+
+
+def input_dir(
+    root: Path,
+    override: str | Path | None = None,
+    *,
+    required: bool = True,
+) -> Path | None:
+    """Resolve the external CSV input root.
+
+    Command-line input wins over the optional deployment default in
+    ``decor2hl7.json``.
+    The path is external to the decor2hl7 workspace and is never created here.
+    """
+    explicit = override is not None
+    value: str | Path | None = override
+    if value is None:
+        configured = load_settings(root).get("input", {}) if settings_path(root).is_file() else {}
+        if isinstance(configured, Mapping):
+            value = configured.get("directory")
+    if value in (None, ""):
+        if required:
+            raise ValueError(
+                "no input directory configured; pass `--input PATH` or set "
+                "`input.directory` in decor2hl7.json"
+            )
+        return None
+    path = Path(str(value)).expanduser()
+    if not path.is_absolute():
+        # Explicit CLI paths follow ordinary shell semantics; a stored relative
+        # The stored deployment default is anchored at its owning workspace.
+        path = path.resolve() if explicit else (root / path).resolve()
+    else:
+        path = path.resolve()
+    if required and not path.is_dir():
+        raise ValueError(f"input directory does not exist or is not a directory: {path}")
+    return path

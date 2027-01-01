@@ -13,7 +13,7 @@ from ..retrieval.artifacts import (
 )
 from .extensions import CdaExtension, normalize_extensions
 from ...i18n import message as _msg, localized
-from ...workspace import load_json, write_json
+from ...lib.io import load_json, write_json
 from ..retrieval.xml import local
 
 

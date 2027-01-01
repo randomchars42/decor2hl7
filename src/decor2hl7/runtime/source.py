@@ -19,9 +19,9 @@ import sqlite3
 import tempfile
 from typing import Any, Mapping
 
-from ..workspace import load_json, write_json
+from ..lib.io import load_json, write_json
 from ..i18n import Translator
-from ..source_config import _uses_odbc_login, _uses_odbc_server, odbc_config_error, query_path
+from ..lib.source_config import _uses_odbc_login, _uses_odbc_server, odbc_config_error, query_path
 
 
 MANIFEST = ".decor2hl7-snapshot.json"

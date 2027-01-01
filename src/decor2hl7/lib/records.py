@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 from .input_values import _null
-from ..occurrences import present
+from .occurrences import present
 
 def field_value(record: Mapping[str, Any], path: str, field: Mapping[str, Any]) -> Any:
     """Return a normalized field value, preserving nested occurrence shape."""

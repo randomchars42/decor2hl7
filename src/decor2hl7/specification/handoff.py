@@ -9,10 +9,10 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from ..cda.plans import PreparedTemplate
-from ..cda.tree import Location, parse_location
-from ..domain import admitted_logical_values
+from ..lib.tree import Location, parse_location
+from ..lib.domain import admitted_logical_values
 from ..lib.handoff import check_input_definition, check_template, dataset_index, occurrence_alignments
-from ..hashing import json_digest
+from ..lib.io import json_digest
 from .bindings import compile_bindings, site_requirement_targets, structure_rules
 from .execution_projection import placeholder_constraints, project_template
 from .narrative import compile_narratives

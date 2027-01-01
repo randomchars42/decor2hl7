@@ -7,9 +7,9 @@ from .cda_semantics import transformed_compatibility
 from ..cda.model import ValueRepresentationKind
 from ..cda.terminology import NULL_FLAVORS, required_binding_allows_null_flavor
 from .contracts import cda_target_name, mapping_rules
-from ..transforms import validate_transform
+from ..lib.transforms import validate_transform
 from ..cda.plans import FieldRule, FieldBinding, StructureSource, StructureBinding, BindingPlan
-from ..portable import SITE_REQUIREMENT_CHANNELS
+from ..lib.portable import SITE_REQUIREMENT_CHANNELS
 
 
 def presence_target_complete(

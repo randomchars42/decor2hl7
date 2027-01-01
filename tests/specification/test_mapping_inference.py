@@ -24,7 +24,7 @@ from decor2hl7.specification.compile.datatypes import value_representation
 from decor2hl7.specification.compile.parity import declared_endpoint_parity, endpoint_parity_errors
 from decor2hl7.specification.mapping.reports import render_accepted_cda_mappings_markdown
 from decor2hl7.specification.cda_semantics import direct_compatibility
-from decor2hl7.workspace import load_json
+from decor2hl7.lib.io import load_json
 
 
 def find_required(parent: ET.Element[str], path: str) -> ET.Element[str]:

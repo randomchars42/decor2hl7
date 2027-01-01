@@ -7,18 +7,18 @@ from typing import Any
 import unittest
 import xml.etree.ElementTree as ET
 
-from decor2hl7.lib.input_values import normalize_input_value
-from decor2hl7.site_checks import input_mapping_errors
+from decor2hl7.runtime.normalize import normalize_input_value
+from decor2hl7.site.validation import input_mapping_errors
 from decor2hl7.lib.mapping import mapping_locator
 from decor2hl7.lib.input_values import normalize_value
-from decor2hl7.csv_input import read_csv_table
-from decor2hl7 import data
+from decor2hl7.lib.csv import read_csv_table
+from decor2hl7.runtime import input as data
 from decor2hl7.specification import assertions
 from decor2hl7.specification import validation as validate
-from decor2hl7.hashing import sha256_file
+from decor2hl7.lib.io import sha256_file
 from decor2hl7.specification.retrieval.artifacts import artifact_integrity_problems
 from decor2hl7.specification.contracts import mapping_rules
-from decor2hl7.transforms import validate_transform
+from decor2hl7.lib.transforms import validate_transform
 
 
 class StrictBoundaryTests(unittest.TestCase):

@@ -8,17 +8,19 @@ import uuid
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 from .. import __version__
-from ..hashing import json_digest as _json_digest
+from ..lib.io import json_digest as _json_digest
 from .pending import DocumentIdentity, read_pending
-from ..contracts import SiteConfig
+from ..lib.contracts import SiteConfig
 from ..i18n import message as _msg, Translator, OUTPUT_LANGUAGE as _OUTPUT_LANGUAGE
-from ..transport_config import configuration_error, configured_name
+from ..lib.transport_config import configuration_error, configured_name
 from ..ui import say as _say
-from ..artifact_config import explicit_path
-from ..portable import read_constraints
+from ..lib.io import explicit_path
+from ..lib.portable import read_constraints
 from .configuration import RuntimeDeployment, admit_deployment, deployment_directory, outside_deployment
-from ..workspace import (state_dir, transaction_out_dir,
-                        input_dir, load_json, write_json, write_bytes)
+from .state import state_dir
+from ..lib.paths import transaction_out_dir
+from .input import input_dir
+from ..lib.io import load_json, write_json, write_bytes
 
 def _safe_document_key(value: str) -> str:
     base = re.sub(r"[^A-Za-z0-9_.-]+", "_", value).strip("_") or "record"
@@ -196,8 +198,8 @@ def _transform(
     details: list[dict[str, Any]] | None = None,
 ) -> tuple[list[Path], dict[str, int]]:
     from .render import emit
-    from .. import data
-    from ..occurrences import present
+    from .input import ingest
+    from ..lib.occurrences import present
     from ..lib.records import field_value
     from . import state
 
@@ -208,7 +210,7 @@ def _transform(
     site = runtime_bundle.site
     template = bundle.template
     source_root = input_dir(root, input_override, required=True)
-    records = data.ingest(source_root, model, csv_mapping, codes_mapping, site)
+    records = ingest(source_root, model, csv_mapping, codes_mapping, site)
     if limit is not None:
         if limit < 0:
             raise ValueError("limit must be non-negative")

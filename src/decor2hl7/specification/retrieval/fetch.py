@@ -53,7 +53,7 @@ from .resolution import (
     remember_artifact_owner as _remember_artifact_owner,
     write_artifact_owners as _write_artifact_owners,
 )
-from ...workspace import load_json, write_json
+from ...lib.io import load_json, write_json
 from ..compile.core import CORE_FILES, CORE_RAW_BASE, CORE_REVISION
 from ..compile.extensions import CdaExtension, normalize_extensions
 from ..cda_validation import VALIDATION_ARCHIVES, package_archive_path, validation_package_problems

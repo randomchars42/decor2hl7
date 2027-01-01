@@ -4,14 +4,15 @@ from __future__ import annotations
 import argparse
 from typing import Any, Mapping
 
-from ..artifact_config import explicit_path
+from ..lib.io import explicit_path
 from ..cli_support import workspace_root
-from ..contracts import normalized_record, site_config, dataset_model, input_mapping, code_mapping
-from ..data import ingest
+from ..lib.contracts import normalized_record, site_config, dataset_model, input_mapping, code_mapping
+from .input import ingest
 from ..lib.records import field_value
-from ..occurrences import present
-from ..portable import portable_directory, read_constraints
-from ..workspace import input_dir, load_json, write_bytes, write_json
+from ..lib.occurrences import present
+from ..lib.portable import portable_directory, read_constraints
+from .input import input_dir
+from ..lib.io import load_json, write_bytes, write_json
 from ..i18n import message as _msg
 from ..ui import out as _out
 from .configuration import deployment_directory, outside_deployment
@@ -69,14 +70,14 @@ def cmd_check_input(args: argparse.Namespace) -> int:
 
 def cmd_construct(args: argparse.Namespace) -> int:
     """Execute the prepared template on declared normalized records only."""
-    from ..site_checks import check_site, construction_site_errors
+    from ..cda.site_values import construction_configuration_errors, construction_site_errors
 
     portable = portable_directory(workspace_root(args), args.portable)
     constraints = read_constraints(portable)
     model = dataset_model(constraints["dataset"])
     template = read_template(load_json(portable / "template.json"), model, constraints["placeholders"])
     site = site_config(load_json(explicit_path(args.site_config)))
-    errors = check_site(site, constraints["placeholders"], requirements=constraints["site_requirements"])
+    errors = construction_configuration_errors(site, constraints["placeholders"], requirements=constraints["site_requirements"])
     errors.extend(construction_site_errors(constraints["placeholders"], site, constraints["site_requirements"],
                                            constraints["identifier_roots"]))
     if errors:

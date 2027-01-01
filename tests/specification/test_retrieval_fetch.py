@@ -34,7 +34,7 @@ from decor2hl7.specification.retrieval.fetch import (
     fetch_spec,
 )
 from decor2hl7.specification.retrieval.api import REQUIRED_PATHS
-from decor2hl7.workspace import load_json
+from decor2hl7.lib.io import load_json
 
 
 RELEASE = {"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}
@@ -659,7 +659,7 @@ class RetrievalFetchTests(unittest.TestCase):
                     "requested_effective_date": "2020",
                 },
             }
-            from decor2hl7.hashing import sha256_file
+            from decor2hl7.lib.io import sha256_file
             for entry in resources.values():
                 if entry.get("file"):
                     entry["sha256"] = sha256_file(release / str(entry["file"]))

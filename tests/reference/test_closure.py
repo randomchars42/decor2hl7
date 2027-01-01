@@ -21,7 +21,7 @@ from decor2hl7.specification.compile.artifacts import compiler_inputs, selected_
 from decor2hl7.specification.mapping.analysis import mapping_field_delta
 from decor2hl7.specification.compile.schematron import read_datatype_cooccurrences
 from decor2hl7.specification.cooccurrence import unavoidable_targets_problems
-from decor2hl7.hashing import json_digest
+from decor2hl7.lib.io import json_digest
 from decor2hl7.specification.contracts import cda_target_name, mapping_rules
 
 
@@ -194,8 +194,9 @@ class ReferenceClosureTests(unittest.TestCase):
     def test_native_sqlite_runs_reference_cases_and_replacement_lineage(self) -> None:
         from decor2hl7.runtime.cli import main
         from decor2hl7.runtime import state
-        from decor2hl7.integration_testing import setup_integration_test
-        from decor2hl7.workspace import load_json, release_site_dir, transaction_out_dir
+        from decor2hl7.integration.setup import setup_integration_test
+        from decor2hl7.lib.io import load_json
+        from decor2hl7.lib.paths import release_site_dir, transaction_out_dir
 
         with tempfile.TemporaryDirectory() as tmp:
             output_dir = Path(tmp) / "integration"
@@ -242,7 +243,7 @@ class ReferenceClosureTests(unittest.TestCase):
             import shutil
             connection_path = release_site_dir(root, release) / "site.json"
             local = load_json(connection_path)
-            from decor2hl7.workspace import write_json
+            from decor2hl7.lib.io import write_json
             local["source"]["database"] = str(relocated / "input/source.sqlite")
             write_json(root / "connections.json", local)
             for name in ("model", "mapping", "spec", "site", "config"):

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from decor2hl7.specification.scenario import packaged_scenario
-from decor2hl7.integration_scenario import prepare_scenario_input
+from decor2hl7.integration.scenario import prepare_scenario_input
 
 
 TRIAGE_ROOT = "ersteinschatzung.parameter_der_ersteinschatzung"

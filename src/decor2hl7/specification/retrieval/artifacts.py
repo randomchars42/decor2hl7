@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from ...i18n import message as _msg
 
-from ...hashing import sha256_file
+from ...lib.io import sha256_file
 
 from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping, TypedDict
 
-from ...workspace import load_json
+from ...lib.io import load_json
 
 ArtifactKind = Literal[
     "transaction", "dataset", "concept", "template", "valueset", "codesystem",

@@ -14,10 +14,10 @@ from .audit import build_mapping_audit
 from .review_report import render_mapping_analysis
 from .decisions import association_request
 from ..contracts import MappingAudit
-from ...text import normalize_match_text as _norm
+from .text import normalize_match_text as _norm
 from ...i18n import localized
-from ...workspace import write_json
-from ...domain import accepted_values, logical_values
+from ...lib.io import write_json
+from ...lib.domain import accepted_values, logical_values
 from ..cda_semantics import (
     base_datatype,
     direct_compatibility,

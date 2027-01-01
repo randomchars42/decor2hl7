@@ -16,9 +16,9 @@ from importlib import resources
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
-from ..hashing import sha256_file
+from ..lib.io import sha256_file
 from ..i18n import localized, message as _msg
-from ..workspace import write_json
+from ..lib.io import write_json
 from .compile.core import CORE_REVISION
 
 

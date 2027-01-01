@@ -8,12 +8,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .configuration import load_site_bundle, validate_site_bundle
-from ..portable import PORTABLE_FILES, portable_directory
+from ..lib.portable import PORTABLE_FILES, portable_directory
 from ..i18n import message as _msg
-from ..source_config import query_path
-from ..workspace import (
-    write_json,
-)
+from ..lib.source_config import query_path
+from ..lib.io import write_json
 
 
 def _site_policy(
