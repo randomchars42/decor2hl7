@@ -9,9 +9,9 @@ from dataclasses import replace
 from typing import Any, Mapping
 
 from ..cda.plans import PreparedNode
-from ..cda.tree import has_required_content
+from ..lib.tree import has_required_content
 from ..cda.plans import PreparedTemplate
-from ..cda.tree import Location
+from ..lib.tree import Location
 
 
 def _select(value: Mapping[str, Any], keys: str) -> dict[str, Any]:

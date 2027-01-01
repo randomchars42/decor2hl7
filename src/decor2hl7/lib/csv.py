@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
-from .i18n import message as _msg
+from ..i18n import message as _msg
 
 
 @dataclass(frozen=True)

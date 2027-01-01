@@ -7,11 +7,14 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 from typing import Any, Mapping
 
-from ..artifact_config import explicit_path, require_path
+from ..lib.io import explicit_path, require_path
 from ..cli_support import workspace_root
-from ..contracts import cda_model, dataset_model, normalized_record
+from ..cda.contracts import cda_model
+from ..lib.contracts import dataset_model, normalized_record
 from ..i18n import message as _msg
-from ..workspace import load_json, release_spec_dir, selected_release, selected_transaction, transaction_model_dir, transaction_out_dir
+from ..lib.io import load_json
+from .workspace import release_spec_dir, transaction_model_dir
+from ..lib.paths import selected_release, selected_transaction, transaction_out_dir
 from .validation import validate_records, validate_render_evidence
 
 

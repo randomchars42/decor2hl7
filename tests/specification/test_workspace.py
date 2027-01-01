@@ -6,20 +6,22 @@ from codecs import BOM_UTF8
 from pathlib import Path
 
 from decor2hl7.lib.mapping import model_mapping_errors
-from decor2hl7 import workspace
+from decor2hl7.lib import io, paths
+from decor2hl7.specification import workspace
+from decor2hl7.runtime.state import state_dir
 from decor2hl7.specification import validation as validate
-from decor2hl7.workspace import (
+from decor2hl7.specification.workspace import (
     init_workspace,
-    input_dir,
-    load_json,
     release_spec_dir,
     set_release,
     set_transaction,
     transaction_mapping_dir,
     transaction_model_dir,
-    transaction_site_dir,
     transaction_test_dir,
 )
+from decor2hl7.runtime.input import input_dir
+from decor2hl7.lib.io import load_json
+from decor2hl7.lib.paths import transaction_site_dir
 
 
 RELEASE = {"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}
@@ -46,7 +48,7 @@ class WorkspaceTests(unittest.TestCase):
             settings["custom"] = {"kept": True}
             settings.pop("network")
             settings["output"] = {}
-            workspace.write_json(path, settings)
+            io.write_json(path, settings)
             self.assertFalse(path.read_bytes().startswith(BOM_UTF8))
 
             self.assertEqual(init_workspace(root, prefix="ignored-"), path)
@@ -61,14 +63,14 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with self.assertRaisesRegex(ValueError, "workspace is not initialized"):
-                workspace.load_settings(root)
+                paths.load_settings(root)
             init_workspace(root)
             with self.assertRaisesRegex(ValueError, "no release selected"):
-                workspace.selected_release(root)
+                paths.selected_release(root)
             with self.assertRaisesRegex(ValueError, "no release selected"):
                 set_transaction(root, TRANSACTION)
             with self.assertRaisesRegex(ValueError, "no transaction selected"):
-                workspace.selected_transaction(root)
+                paths.selected_transaction(root)
 
             invalid = root / "invalid.json"
             invalid.write_text("[]", encoding="utf-8")
@@ -84,8 +86,8 @@ class WorkspaceTests(unittest.TestCase):
 
             release = RELEASE["key"]
             transaction = TRANSACTION["key"]
-            self.assertEqual(workspace.settings_path(root), root / "decor2hl7.json")
-            self.assertEqual(workspace.state_dir(root), root / "state")
+            self.assertEqual(paths.settings_path(root), root / "decor2hl7.json")
+            self.assertEqual(state_dir(root), root / "state")
             self.assertEqual(
                 workspace.transaction_spec_dir(root),
                 root / "spec" / release / "transactions" / transaction,
@@ -93,9 +95,9 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(
                 workspace.release_mapping_dir(root), root / "mapping" / release
             )
-            self.assertEqual(workspace.release_site_dir(root), root / "site" / release)
+            self.assertEqual(paths.release_site_dir(root), root / "site" / release)
             self.assertEqual(
-                workspace.transaction_out_dir(root),
+                paths.transaction_out_dir(root),
                 root / "out" / release / transaction,
             )
 
@@ -104,11 +106,11 @@ class WorkspaceTests(unittest.TestCase):
             root = Path(tmp)
             source = root / "source.txt"
             destination = root / "nested" / "destination.txt"
-            self.assertFalse(workspace.copy_if_missing(source, destination))
+            self.assertFalse(io.copy_if_missing(source, destination))
             source.write_text("first", encoding="utf-8")
-            self.assertTrue(workspace.copy_if_missing(source, destination))
+            self.assertTrue(io.copy_if_missing(source, destination))
             source.write_text("second", encoding="utf-8")
-            self.assertFalse(workspace.copy_if_missing(source, destination))
+            self.assertFalse(io.copy_if_missing(source, destination))
             self.assertEqual(destination.read_text(encoding="utf-8"), "first")
 
     def test_human_keys_handle_unicode_and_missing_identifiers(self) -> None:
@@ -138,13 +140,13 @@ class WorkspaceTests(unittest.TestCase):
             init_workspace(root)
             settings = load_json(root / "decor2hl7.json")
             settings["input"]["directory"] = configured
-            from decor2hl7.workspace import write_json
+            from decor2hl7.lib.io import write_json
             write_json(root / "decor2hl7.json", settings)
             self.assertEqual(input_dir(root), Path(configured).resolve())
             self.assertEqual(input_dir(root, override), Path(override).resolve())
             settings = load_json(root / "decor2hl7.json")
             settings["input"]["directory"] = "relative-input"
-            from decor2hl7.workspace import write_json
+            from decor2hl7.lib.io import write_json
             write_json(root / "decor2hl7.json", settings)
             self.assertEqual(input_dir(root, required=False), (root / "relative-input").resolve())
             self.assertFalse((root / "raw").exists())

@@ -1,6 +1,6 @@
 """Site validation does not read actual source data."""
 import unittest
-from decor2hl7.site_checks import check_site_configuration
+from decor2hl7.site.validation import check_site_configuration
 
 class SiteTests(unittest.TestCase):
     def test_locators_require_explicitly_configured_source(self) -> None:

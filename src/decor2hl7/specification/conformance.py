@@ -19,9 +19,9 @@ from .cda_validation import (
     package_archive_path, validate_schematron, validate_xsd,
     validation_packages_available, write_conformance_report,
 )
-from ..hashing import sha256_file
+from ..lib.io import sha256_file
 from ..i18n import localized
-from ..workspace import write_json
+from ..lib.io import write_json
 
 
 _DECOR_ROOT_SUFFIXES = {".xsd", ".xsl", ".sch", ".xml"}

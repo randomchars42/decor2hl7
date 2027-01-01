@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from decor2hl7.lib.transport_config import adapter_names
 from decor2hl7.runtime import transport
 
 
@@ -21,7 +22,7 @@ class _Response:
 
 class TransportTests(unittest.TestCase):
     def test_adapter_names_expose_the_closed_built_in_set(self) -> None:
-        self.assertEqual(transport.adapter_names(), ("http-post", "spool"))
+        self.assertEqual(adapter_names(), ("http-post", "spool"))
 
     def test_spool_atomically_publishes_xml_and_sidecar_without_overwrite(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -8,7 +8,7 @@ from typing import Any, Mapping
 
 from ..cda.plans import PreparedTemplate
 from .template import read_template
-from ..contracts import (
+from ..lib.contracts import (
     CodeMapping,
     DatasetModel,
     InputMapping,
@@ -18,11 +18,11 @@ from ..contracts import (
     input_mapping,
     site_config,
 )
-from ..hashing import json_digest
+from ..lib.io import json_digest
 from ..i18n import message as _msg
-from ..portable import read_constraints
-from ..source_config import query_path
-from ..workspace import load_json
+from ..lib.portable import read_constraints
+from ..lib.source_config import query_path
+from ..lib.io import load_json
 
 
 @dataclass(frozen=True)

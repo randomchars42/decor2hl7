@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Mapping
-from .tree import Location
+from ..lib.tree import Location
 
 
 @dataclass(frozen=True)

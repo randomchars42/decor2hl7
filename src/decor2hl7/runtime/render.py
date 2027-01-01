@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import re
 import xml.etree.ElementTree as ET
-from ..occurrences import value_at as _nested_at
+from ..lib.occurrences import value_at as _nested_at
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
@@ -31,8 +31,8 @@ from ..cda.terminology import (
 from ..cda.semantics import units_equivalent
 from ..cda.model import ValueRepresentationKind
 from .narrative import execute_narratives, complete_linked_narratives, narrative_language
-from ..cda.tree import Location, element_location, local_name, has_required_content
-from ..xmlnames import HL7, XSI
+from ..lib.tree import Location, element_location, local_name, has_required_content
+from ..cda.xmlnames import HL7, XSI
 
 
 ET.register_namespace("", HL7)

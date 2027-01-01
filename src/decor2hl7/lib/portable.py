@@ -4,8 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Mapping
 
-from .i18n import message as _msg
-from .workspace import load_json
+from ..i18n import message as _msg
+from .io import load_json
 
 PORTABLE_FILES = ("constraints.json", "template.json")
 SITE_REQUIREMENT_CHANNELS = frozenset({"values", "fallback_if_active"})

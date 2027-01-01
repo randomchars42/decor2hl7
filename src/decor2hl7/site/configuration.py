@@ -5,12 +5,23 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ..artifact_config import require_path, site_paths
-from ..contracts import CdaModel, DatasetModel, InputMapping, CodeMapping, SiteConfig, cda_model, dataset_model, input_mapping, code_mapping, site_config
-from ..portable import read_constraints
-from ..workspace import load_json
-from ..site_checks import check_site_configuration
-from ..source_config import query_path
+from ..lib.io import require_path
+from ..lib.paths import site_paths
+from ..cda.contracts import CdaModel, cda_model
+from ..lib.contracts import (
+    DatasetModel,
+    InputMapping,
+    CodeMapping,
+    SiteConfig,
+    dataset_model,
+    input_mapping,
+    code_mapping,
+    site_config,
+)
+from ..lib.portable import read_constraints
+from ..lib.io import load_json
+from .validation import check_site_configuration
+from ..lib.source_config import query_path
 from ..i18n import message as _msg
 
 

@@ -17,9 +17,9 @@ from ..cda.plans import (
     TreePlan,
     PreparedTemplate,
 )
-from ..contracts import cda_model
+from ..cda.contracts import cda_model
 from ..i18n import message as _msg
-from ..cda.tree import Location, document_index, parse_location
+from ..lib.tree import Location, document_index, parse_location
 
 
 def read_template(

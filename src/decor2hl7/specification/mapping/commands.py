@@ -7,18 +7,18 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...artifact_config import explicit_path, require_path
+from ...lib.io import explicit_path, require_path
 from ..bundle import cda_mapping_path
 from ..bundle import admit_mapping, mapping_lock as _mapping_lock
 from ...cli_support import workspace_root
-from ...contracts import cda_model, dataset_model
+from ...cda.contracts import cda_model
+from ...lib.contracts import dataset_model
 from ..contracts import target_mapping
 from ...i18n import localized, message as _msg
 from ...ui import copy_generated_guide, out as _out, say as _say
-from ...workspace import (
-    copy_if_missing, load_json, selected_release, selected_transaction,
-    transaction_model_dir, transaction_test_dir, write_json,
-)
+from ...lib.io import copy_if_missing, load_json, write_json
+from ...lib.paths import selected_release, selected_transaction
+from ..workspace import transaction_model_dir, transaction_test_dir
 from ..build import _print_source_parity, _report_coverage, _verify_compiled_sources
 
 
@@ -219,7 +219,7 @@ def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
     cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
     from ..retrieval.fetch import verify_manifest
-    from ...workspace import release_spec_dir
+    from ..workspace import release_spec_dir
 
     errors = portable_mapping_errors(model, cda, cda_mapping)
     errors.extend(verify_manifest(release_spec_dir(root, release)))

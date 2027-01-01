@@ -14,7 +14,7 @@ from decor2hl7.specification.retrieval.references import display_references, har
 from decor2hl7.specification.retrieval import api as retrieval_api
 from decor2hl7.specification.retrieval.api import REQUIRED_PATHS, artifact_representations
 from decor2hl7.specification.retrieval.sources import apply_source_hint, load_source_hints
-from decor2hl7.workspace import transaction_key
+from decor2hl7.specification.workspace import transaction_key
 
 
 RELEASE = {"key": "release-v1", "label": "release-v1", "date": "2024-01-02T03:04:05", "status": "final"}

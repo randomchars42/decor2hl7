@@ -2,11 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from decor2hl7.value_format import (
-    preferred_mapping_value,
-    range_quantities,
-    scalar_quantity,
-)
+from decor2hl7.lib.value_format import preferred_mapping_value, range_quantities, scalar_quantity
 
 
 class ValueFormatTests(unittest.TestCase):

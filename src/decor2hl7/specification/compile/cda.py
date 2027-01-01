@@ -13,7 +13,7 @@ element.
 
 from __future__ import annotations
 
-from ...contracts import CdaModel, cda_model
+from ...cda.contracts import CdaModel, cda_model
 
 from collections import Counter, defaultdict, deque
 from copy import deepcopy
@@ -33,8 +33,8 @@ from ..retrieval.xml import (
     template_namespace_maps,
 )
 from ..assertions import schematron
-from ...workspace import write_json
-from ...xmlnames import KNOWN_PREFIXES
+from ...lib.io import write_json
+from ...cda.xmlnames import KNOWN_PREFIXES
 from .art_decor import inspect_template_constructs, require_supported_constructs
 from .datatypes import (
     POLYMORPHIC_COMPLEX_ROOTS,

@@ -6,7 +6,7 @@ import argparse
 import json
 from typing import Sequence
 
-from .artifact_config import explicit_path
+from .lib.io import explicit_path
 from .cli_support import (
     Command, add_configuration_overrides, command_parser, run_cli, workspace_root,
 )
@@ -18,7 +18,7 @@ from .ui import say as _say
 
 
 def cmd_setup_integration_test(args: argparse.Namespace) -> int:
-    from .integration_testing import setup_integration_test
+    from .integration.setup import setup_integration_test
 
     output = explicit_path(args.output)
     result = setup_integration_test(

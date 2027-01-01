@@ -6,13 +6,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..artifact_config import explicit_path, site_paths
-from ..contracts import SiteConfig, site_config
+from ..lib.io import explicit_path
+from ..lib.paths import site_paths
+from ..lib.contracts import SiteConfig, site_config
 from .deployment import Deployment, load_deployment
 from ..i18n import message as _msg
-from ..source_config import ODBC_LOGIN_FIELDS
-from ..transport_config import configuration_error
-from ..workspace import load_json, state_dir, transaction_out_dir
+from ..lib.source_config import ODBC_LOGIN_FIELDS
+from ..lib.transport_config import configuration_error
+from ..lib.io import load_json
+from .state import state_dir
+from ..lib.paths import transaction_out_dir
 
 
 def deployment_directory(root: Path, override: str | Path | None = None) -> Path:

@@ -11,9 +11,12 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from .. import __version__
-from ..workspace import load_json
+from ..lib.io import load_json
 from ..i18n import Translator
-from ..transport_config import adapter_names as adapter_names, configured_name, transport_configuration
+from ..lib.transport_config import (
+    configured_name,
+    transport_configuration,
+)
 
 
 SendResult = tuple[bool, str]

@@ -9,8 +9,8 @@ import unittest
 
 from decor2hl7.runtime import source
 from decor2hl7.specification.mapping.fixtures import synthetic_site
-from decor2hl7.workspace import write_json
-from decor2hl7.sqlite_fixture import create_source
+from decor2hl7.lib.io import write_json
+from decor2hl7.integration.sqlite import create_source
 
 
 class SQLiteFixtureTests(unittest.TestCase):

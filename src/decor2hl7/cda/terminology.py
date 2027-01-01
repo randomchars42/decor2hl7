@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any, Mapping
-from ..transforms import reviewed_coded_map_binding
+from ..lib.transforms import reviewed_coded_map_binding
 
 
 NULL_FLAVOR_CODE_SYSTEM = "2.16.840.1.113883.5.1008"

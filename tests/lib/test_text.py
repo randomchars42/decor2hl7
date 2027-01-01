@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from decor2hl7.text import normalize_match_text
+from decor2hl7.specification.mapping.text import normalize_match_text
 
 
 class TextTests(unittest.TestCase):

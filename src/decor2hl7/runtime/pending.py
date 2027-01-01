@@ -6,10 +6,10 @@ from pathlib import Path
 import re
 from typing import NoReturn, TypedDict, TypeGuard
 
-from ..contracts import JsonObject, is_json
+from ..lib.contracts import JsonObject, is_json
 from ..i18n import message as _msg
-from ..hashing import sha256_file
-from ..workspace import load_json
+from ..lib.io import sha256_file
+from ..lib.io import load_json
 
 
 class DocumentId(TypedDict):

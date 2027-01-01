@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...contracts import DatasetModel, dataset_model
+from ...lib.contracts import DatasetModel, dataset_model
 
 from collections import Counter
 import hashlib
@@ -14,7 +14,7 @@ import re
 
 from ..retrieval.xml import child_text, clean, local, parse_file
 from ..retrieval.expansion import normalized_value_sets
-from ...workspace import write_json
+from ...lib.io import write_json
 
 NULLFLAVOR_CS = "2.16.840.1.113883.5.1008"
 OBJECT_RELATIONSHIP_MEANINGS = {

@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from .artifact_config import require_path
+from .lib.io import require_path
 from .i18n import message
 
 

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from decor2hl7.lib.input_values import normalize_value
-from decor2hl7 import data
 from decor2hl7.specification import validation as validate
 from tests.render_helpers import build_assignments
 from decor2hl7.specification.mapping import analysis as mapping_compiler
@@ -20,8 +19,8 @@ from decor2hl7.specification.mapping.reports import (
     render_accepted_cda_mappings_markdown,
     render_cda_mapping_markdown,
 )
-from decor2hl7.domain import accepted_values
-from decor2hl7.transforms import apply_transform
+from decor2hl7.lib.domain import accepted_values
+from decor2hl7.lib.transforms import apply_transform
 
 
 def find_required(parent: ET.Element[str], path: str) -> ET.Element[str]:

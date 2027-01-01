@@ -6,9 +6,10 @@ from ..i18n import message as _msg
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..hashing import json_digest
-from ..artifact_config import explicit_path
-from ..workspace import load_json, transaction_mapping_dir
+from ..lib.io import json_digest
+from ..lib.io import explicit_path
+from ..lib.io import load_json
+from .workspace import transaction_mapping_dir
 
 
 def mapping_lock(release: Mapping[str, Any], transaction: Mapping[str, Any], model: Mapping[str, Any], cda: Mapping[str, Any], mapping: Mapping[str, Any]) -> dict[str, Any]:

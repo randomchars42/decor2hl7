@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable, Mapping, TypedDict
 
-from ...workspace import load_json
+from ...lib.io import load_json
 
 
 class CdaExtension(TypedDict, total=False):

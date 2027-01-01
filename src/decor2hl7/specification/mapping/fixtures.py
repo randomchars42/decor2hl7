@@ -7,7 +7,7 @@ the runtime construction CLI in a disposable directory with no operational state
 from __future__ import annotations
 
 from ..scenario import case_filename_key
-from ...hashing import json_digest
+from ...lib.io import json_digest
 
 import hashlib
 import json
@@ -20,11 +20,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from ...domain import accepted_values
+from ...lib.domain import accepted_values
 from ...i18n import message as _msg, localized
 from ...cda.model import ValueRepresentationKind
 from ..narrative import narrative_blocks, narrative_source_rules
-from ...workspace import load_json, write_json
+from ...lib.io import load_json, write_json
 
 
 def _bounded_text(field: Mapping[str, Any], value: str) -> str:
@@ -208,10 +208,10 @@ def setup_fixture(
     *, force: bool = False, scenario_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Prepare a mapping-only fixture: normalized records, construction policy and expectations."""
-    from ...contracts import normalized_record
+    from ...lib.contracts import normalized_record
     from ...lib.input_values import normalize_value
     from ...lib.records import _complete_missing_required_values, _ensure_occurrence, field_value
-    from ...occurrences import present
+    from ...lib.occurrences import present
 
     identity = {"release": {key: release[key] for key in ("key", "date")},
                 "transaction": {key: transaction[key] for key in ("key", "id", "effective_date")}}

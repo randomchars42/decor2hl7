@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from typing import Any, Mapping
-from ..cda.tree import Location, parse_location, element_location, local_name
+from ..lib.tree import Location, parse_location, element_location, local_name
 from ..cda.plans import PreparedNode, TreePlan
-from ..xmlnames import HL7, XSI
+from ..cda.xmlnames import HL7, XSI
 
 
 def _qname(name: str, namespace_uri: str | None = None) -> str:

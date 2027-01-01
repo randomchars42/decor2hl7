@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from ..transforms import validate_transform
+from .transforms import validate_transform
 
 INPUT_DEFINITION = "input-definition.json"
 TEMPLATE = "template.json"

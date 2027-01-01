@@ -52,7 +52,7 @@ mapping/<release>/<transaction>/
 Static references must resolve to their requested revision. A dynamic reference
 may be resolved once and is then frozen.
 
-Primary code: `specification/retrieval/catalog.py`, `workspace.py`, `specification/selection.py`.
+Primary code: `specification/retrieval/catalog.py`, `specification/workspace.py`, `specification/selection.py`.
 
 ## 2. Fetch the closure
 
@@ -266,7 +266,7 @@ in [`reference-transaction.md`](reference-transaction.md).
 | CDA structure and values | `specification/compile/cda.py`, `specification/compile/core.py`, `specification/compile/datatypes.py` |
 | conformance evidence | `specification/conformance.py`, `specification/compile/schematron.py` |
 | mapping and reports | `analysis.py`, `structural.py` and `reports.py` in `specification/mapping/` |
-| site configuration checks | `site/configuration.py`, `site_checks.py` |
+| site configuration checks | `site/configuration.py`, `site/validation.py` |
 
 Site input, runtime construction, state, and delivery are documented in
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md).

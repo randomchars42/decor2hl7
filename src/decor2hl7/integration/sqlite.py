@@ -11,7 +11,7 @@ import sqlite3
 import tempfile
 from typing import Any
 
-from .i18n import message as _msg
+from ..i18n import message as _msg
 
 
 def _quote(value: str) -> str:

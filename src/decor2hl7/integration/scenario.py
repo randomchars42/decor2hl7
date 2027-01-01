@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .workspace import load_json
-from .csv_input import read_csv_table
-from .i18n import message as _msg
-from .specification.scenario import case_filename_key
+from ..lib.io import load_json
+from ..lib.csv import read_csv_table
+from ..i18n import message as _msg
+from ..specification.scenario import case_filename_key
 
 
 @dataclass(frozen=True)

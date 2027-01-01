@@ -21,7 +21,7 @@ from decor2hl7.specification.mapping.reports import (
 )
 from decor2hl7.specification.cda_validation import write_conformance_report
 from decor2hl7.specification.mapping.fixtures import run_fixture
-from decor2hl7.workspace import load_json, write_json
+from decor2hl7.lib.io import load_json, write_json
 
 
 class OutputLanguageTests(unittest.TestCase):

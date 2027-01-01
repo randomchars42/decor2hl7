@@ -6,22 +6,25 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
-from ..artifact_config import require_path
+from ..lib.io import require_path
 from .bundle import cda_mapping_path
-from ..portable import SITE_REQUIREMENT_CHANNELS, read_identity
+from ..lib.portable import SITE_REQUIREMENT_CHANNELS, read_identity
 from .bindings import compile_bindings, site_requirement_targets
 from .bundle import admit_mapping
 from .narrative import compile_narratives
 from .tree import compile_tree
 from ..cda.plans import PreparedTemplate, StructureSource
 from ..cli_support import workspace_root
-from ..contracts import cda_model, dataset_model
+from ..cda.contracts import cda_model
+from ..lib.contracts import dataset_model
 from .contracts import target_mapping
 from ..i18n import message as _msg
-from ..workspace import load_json, selected_release, selected_transaction, transaction_model_dir, write_json
+from ..lib.io import load_json, write_json
+from ..lib.paths import selected_release, selected_transaction
+from .workspace import transaction_model_dir
 from ..ui import out as _out
 from .execution_projection import input_constraints, placeholder_constraints, project_template
-from ..cda.tree import Location
+from ..lib.tree import Location
 from ..cda.model import ValueRepresentationKind
 
 

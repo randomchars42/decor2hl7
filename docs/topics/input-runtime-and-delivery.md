@@ -37,7 +37,11 @@ unknown executable keys and invalid transforms fail configuration admission.
 CSV headers must be non-empty and unique, and every row must have exactly the
 header width. Integer parsing preserves exact values and rejects fractions;
 all numeric input must be finite. An invalid scalar quarantines its record.
-Runtime and authored integration scenarios share the same strict CSV parser.
+Runtime and authored integration scenarios share the same strict CSV parser. The parser and value primitives are shared
+under `lib/`; ingesting rows and applying local source transforms is runtime
+code. Stage 2 validates the authored configuration in `site/validation.py`
+without importing runtime. CDA construction-only checks in `cda/site_values.py`
+are shared by Stage 2 and the runtime construction diagnostic.
 
 A scalar field read from multiple rows requires exactly one explicitly marked
 primary row. Source order alone never selects a scalar clinical fact. Repeated

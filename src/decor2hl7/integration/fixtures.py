@@ -8,15 +8,13 @@ import tempfile
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .domain import accepted_values
-from .hashing import json_digest
-from .workspace import write_json
-from .specification.scenario import case_filename_key
-from .integration_scenario import prepare_scenario_input
-from .specification.mapping.fixtures import (
-    synthetic_value, synthetic_site, _replace_managed_fixture,
-)
-from .specification.narrative import narrative_source_rules
+from ..lib.domain import accepted_values
+from ..lib.io import json_digest
+from ..lib.io import write_json
+from ..specification.scenario import case_filename_key
+from .scenario import prepare_scenario_input
+from ..specification.mapping.fixtures import synthetic_value, synthetic_site, _replace_managed_fixture
+from ..specification.narrative import narrative_source_rules
 
 def _source_name(chain: tuple[str, ...]) -> str:
     label = case_filename_key(chain[-1].rsplit(".", 1)[-1])
