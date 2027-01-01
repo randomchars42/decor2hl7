@@ -1,5 +1,9 @@
 # Site input, runtime, testing, and delivery
 
+For the canonical handoff contract and the common, explicitly authored CSV/SQL
+mapping interface, see [Canonical stage handoffs](handoff-contracts.md). The
+following describes the currently operational pipeline until the cutover.
+
 Site input configuration, portable target mapping, and runtime operation have
 different owners. Runtime consumes a checked compiled deployment and local connection settings;
 it never accesses ART-DECOR XML or services.
