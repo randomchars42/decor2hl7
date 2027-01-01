@@ -105,9 +105,9 @@ class StateTests(unittest.TestCase):
                 state.last_snapshot_max_ts(directory, "source-a"), "2026-09-23T01:02:03"
             )
             self.assertEqual(state.recent_runs(directory)[0]["status"], "completed")
-            with state.workspace_lock(directory):
+            with state.runtime_lock(directory):
                 with self.assertRaisesRegex(RuntimeError, "already active"):
-                    with state.workspace_lock(directory):
+                    with state.runtime_lock(directory):
                         pass
 
     def test_windows_lock_uses_the_same_byte_for_acquisition_and_release(self) -> None:
@@ -135,13 +135,13 @@ class StateTests(unittest.TestCase):
         ), patch.dict(sys.modules, {"msvcrt": windows_api}):
             directory = Path(tmp)
             with self.assertRaisesRegex(ValueError, "work failed"):
-                with state.workspace_lock(directory):
+                with state.runtime_lock(directory):
                     with self.assertRaisesRegex(RuntimeError, "already active"):
-                        with state.workspace_lock(directory):
+                        with state.runtime_lock(directory):
                             self.fail("overlapping command acquired the lock")
                     raise ValueError("work failed")
             self.assertIsNone(held_by)
-            with state.workspace_lock(directory):
+            with state.runtime_lock(directory):
                 self.assertIsNotNone(held_by)
             self.assertIsNone(held_by)
 

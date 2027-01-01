@@ -16,7 +16,7 @@ from ..i18n import message as _msg
 from ..lib.io import load_json
 from .workspace import release_spec_dir, transaction_model_dir
 from .workspace import selected_release, selected_transaction
-from ..lib.paths import transaction_out_dir
+from .workspace import transaction_test_dir
 from .validation import validate_records, validate_render_evidence
 
 
@@ -94,7 +94,7 @@ def cmd_validate_cda(args: argparse.Namespace) -> int:
     if manifest.get("transaction") != {key: transaction.get(key) for key in ("id", "effective_date")}:
         raise ValueError(_msg("ui.deployment_validator_mismatch"))
     documents = [require_path(explicit_path(value), "CDA document does not exist") for value in args.files]
-    report = explicit_path(args.report) if args.report else transaction_out_dir(root, release, transaction) / "validation" / "cda-validation"
+    report = explicit_path(args.report) if args.report else transaction_test_dir(root, release, transaction) / "validation" / "cda-validation"
     result = validate_cda_documents(
         release_spec_dir(root, release), model_dir, documents, report,
         output_language=args.output_language,

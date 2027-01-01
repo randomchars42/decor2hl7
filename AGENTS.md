@@ -58,7 +58,6 @@ complete workspace contains:
 - `spec/<release>/` from `fetch`;
 - `model/<release>/<transaction>/` from `build`;
 - `mapping/<release>/<transaction>/` from `init-cda-mapping`;
-- `site/` and input configuration;
 - `test/` generated from the authored scenario;
 - acquisition configuration under `config/` when required.
 
@@ -69,21 +68,21 @@ durable fixes in this repository.
 
 ## Working rules
 
-- Preserve the three ownership boundaries: portable target mappings belong to
-  the specification workflow, one authored site.json and any SQL belongs to the local site workflow, and
-  runtime consumes the compiled deployment with private connections.json.
-  Stage 1 publishes only the canonical input definition and execution
-  template. Stage 2 reads the input definition and packages both files unchanged;
-  it needs no full dataset/CDA models, reviewed mapping,
-  mapping lock or original specification selection. Runtime loads the required
-  files directly, without a deployment manifest or checksum verification.
+- Preserve the three ownership boundaries: Stage 1 owns the specification
+  workspace and publishes the canonical input definition and execution template.
+  Stage 2 statically checks one authored site.json and optional SQL against the
+  input definition; it has no workspace, source access, or packaging command.
+  Runtime reads the original execution and site files directly with private
+  connections.json and an independent runtime directory for state and output.
+  Stage 2 and 3 consume explicit paths or path-only config.json; explicit flags
+  take precedence. No deployment manifest or checksum verification is required.
 - Workflow packages must not import one another, including through shared
   modules. Keep plan compilation, mapping contracts, datatype catalogues and
   conformance assets under specification; keep restoration and execution under
   runtime. Stage 2 must not import the renderer or plan reader. Keep
   setup and execution connected by named execution artifacts, not by
   setup-only code in runtime. New cross-stage integration tests initiated by
-  setup should invoke the runtime CLI in an isolated workspace; unit tests may
+  setup should invoke the runtime CLI with isolated paths; unit tests may
   still call their subject directly. Formal dataset and CDA validation belongs
   to the specification workflow, including assertions, datatype co-occurrence,
   XSD and Schematron. Runtime checks conversion and executable construction only.

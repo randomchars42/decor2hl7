@@ -12,7 +12,7 @@ generated CDA document.
 | `decor2hl7.json:output.language` | CLI text and generated Markdown reports | Retrieved owner content, mapping semantics, CDA narrative |
 | The configured CDA `languageCode` | Human wording generated inside the CDA narrative | CLI text and review reports |
 
-New workspaces use English output by default. English and German are supported;
+New specification workspaces use English output by default. Site and runtime commands use English unless explicitly overridden; they do not read workspace settings. English and German are supported;
 BCP-47 variants such as `en-US` and `de-DE` normalize to `en` and `de`.
 Unsupported output languages fail explicitly instead of producing a partly
 translated report.

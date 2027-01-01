@@ -103,31 +103,22 @@ def _configured_adapter(
 
 
 def send(
-    path: Path, site: Mapping[str, Any], *, workspace: Path | None = None,
+    path: Path, site: Mapping[str, Any],
 ) -> SendResult:
     """Send one document through the configured, built-in adapter."""
     adapter, config, error = _configured_adapter(site)
     if adapter is None or config is None:
         return False, error
-    if configured_name(site) == "spool" and workspace is not None:
-        configured = Path(str(config["directory"])).expanduser()
-        if not configured.is_absolute():
-            configured = workspace / configured
-        config = {**config, "directory": str(configured.resolve())}
     return adapter(path, config)
 
 
-def is_published(path: Path, site: Mapping[str, Any], *, workspace: Path) -> bool:
+def is_published(path: Path, site: Mapping[str, Any]) -> bool:
     """Inspect an existing local handover without publishing anything new."""
     if configured_name(site) != "spool":
         return False
     _, config, error = _configured_adapter(site)
     if config is None:
         raise ValueError(error)
-    directory = Path(str(config["directory"])).expanduser()
-    if not directory.is_absolute():
-        directory = workspace / directory
-    config = {**config, "directory": str(directory.resolve())}
     final = _spool_destination(path, config)
     sidecar = path.with_suffix(".json")
     return _identical_publication(final, [path, *([sidecar] if sidecar.is_file() else [])])

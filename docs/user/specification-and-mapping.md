@@ -18,8 +18,7 @@ WORKSPACE/
 ```
 
 Edit reviewed decisions in `mapping/`. The generated models and reports explain
-those decisions. `site/`, runtime `out/`, and `state/` are used in the later
-guides.
+those decisions. The site and runtime have independent file paths and no specification workspace.
 
 ## Set up the practice workspace
 

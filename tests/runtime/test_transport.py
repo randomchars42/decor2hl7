@@ -34,13 +34,13 @@ class TransportTests(unittest.TestCase):
             document.with_suffix(".json").write_text(
                 '{"key":"case","prepared_at":"2026-01-01T00:00:00+00:00"}\n', encoding="utf-8"
             )
-            site = {"transport": {"adapter": "spool", "directory": "spool"}}
+            site = {"transport": {"adapter": "spool", "directory": str(workspace / "spool")}}
 
-            self.assertFalse(transport.is_published(document, site, workspace=workspace))
+            self.assertFalse(transport.is_published(document, site))
             self.assertFalse((workspace / "spool").exists())
-            ok, message = transport.send(document, site, workspace=workspace)
+            ok, message = transport.send(document, site)
             self.assertTrue(ok, message)
-            self.assertTrue(transport.is_published(document, site, workspace=workspace))
+            self.assertTrue(transport.is_published(document, site))
             published = list((workspace / "spool").glob("*/case-v1"))
             self.assertEqual(len(published), 1)
             self.assertEqual(
@@ -48,9 +48,9 @@ class TransportTests(unittest.TestCase):
             )
             self.assertTrue((published[0] / "case-v1.json").is_file())
 
-            self.assertTrue(transport.send(document, site, workspace=workspace)[0])
+            self.assertTrue(transport.send(document, site)[0])
             document.write_bytes(b"<different/>")
-            ok, message = transport.send(document, site, workspace=workspace)
+            ok, message = transport.send(document, site)
             self.assertFalse(ok)
             self.assertIn("different content", message)
 
@@ -85,9 +85,9 @@ class TransportTests(unittest.TestCase):
             path = root / "case-v1.xml"
             path.write_bytes(b"<ClinicalDocument/>")
             path.with_suffix(".json").write_text('{"prepared_at":"2024-12-31T23:59:59+00:00"}')
-            site = {"transport": {"adapter": "spool", "directory": "spool"}}
-            self.assertTrue(transport.send(path, site, workspace=root)[0])
-            self.assertTrue(transport.send(path, site, workspace=root)[0])
+            site = {"transport": {"adapter": "spool", "directory": str(root / "spool")}}
+            self.assertTrue(transport.send(path, site)[0])
+            self.assertTrue(transport.send(path, site)[0])
             self.assertTrue((root / "spool/2024-12/case-v1/case-v1.xml").is_file())
             self.assertEqual(len(list((root / "spool").glob("*/*"))), 1)
 

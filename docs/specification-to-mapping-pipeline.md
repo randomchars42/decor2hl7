@@ -270,7 +270,7 @@ in [`reference-transaction.md`](reference-transaction.md).
 | CDA structure and values | `specification/compile/cda.py`, `specification/compile/core.py`, `specification/compile/datatypes.py` |
 | conformance evidence | `specification/conformance.py`, `specification/compile/schematron.py` |
 | mapping and reports | `analysis.py`, `structural.py` and `reports.py` in `specification/mapping/` |
-| site configuration checks | `site/configuration.py`, `site/validation.py` |
+| site configuration checks | `site/configuration.py`, `lib/site_config.py` |
 
 Site input, runtime construction, state, and delivery are documented in
 [`topics/input-runtime-and-delivery.md`](topics/input-runtime-and-delivery.md).

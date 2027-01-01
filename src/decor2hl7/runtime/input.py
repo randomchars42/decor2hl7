@@ -277,14 +277,7 @@ def ingest(
     return records
 
 
-def input_dir(root: Path, override: str | Path | None, configured: str | None = None) -> Path:
-    """Resolve an explicitly selected input directory or local runtime setting."""
-    value = override if override is not None else configured
-    if not value:
-        raise ValueError("no input directory configured; pass --input PATH or set input_directory in connections.json")
-    path = Path(value).expanduser()
-    if not path.is_absolute():
-        path = (root / path if override is None else path).resolve()
+def input_dir(path: Path) -> Path:
     if not path.is_dir():
         raise ValueError(f"input directory does not exist or is not a directory: {path}")
     return path

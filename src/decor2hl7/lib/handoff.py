@@ -12,10 +12,7 @@ from .io import load_json
 
 INPUT_DEFINITION = "input-definition.json"
 TEMPLATE = "template.json"
-SITE = "site.json"
-PORTABLE_FILES = (INPUT_DEFINITION, TEMPLATE)
 SITE_REQUIREMENT_CHANNELS = frozenset({"values", "fallback_if_active"})
-CONNECTIONS = "connections.json"
 FIELD_MODES = frozenset({"assign", "presence", "fallback", "fallback_if_active", "if_active"})
 STRUCTURE_TYPES = frozenset({"coalesce", "concatenate", "compose_coded", "repeat_by_discriminator"})
 
@@ -110,12 +107,8 @@ def check_input_definition(value: Any) -> None:
             reference(binding, definition["domains"], name)
 
 
-def portable_directory(root: Path, override: str | Path | None = None) -> Path:
-    return Path(override).expanduser().resolve() if override is not None else root / "portable"
-
-
-def read_input_definition(directory: Path) -> dict[str, Any]:
-    value = load_json(directory / INPUT_DEFINITION)
+def read_input_definition(path: Path) -> dict[str, Any]:
+    value = load_json(path)
     check_input_definition(value)
     return value
 

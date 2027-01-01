@@ -16,7 +16,7 @@
     },
     "sources": {
       "cases": {
-        "path": "sql/0000.sql",
+        "path": "sql/cases.sql",
         "cardinality": "1:1"
       }
     },

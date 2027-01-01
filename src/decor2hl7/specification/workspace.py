@@ -36,22 +36,7 @@ def selected_transaction(root: Path) -> dict[str, Any]:
     return dict(transaction)
 
 
-def release_site_dir(root: Path, release: Mapping[str, Any] | None = None) -> Path:
-    release = dict(release or selected_release(root))
-    return root / "site" / str(release["key"])
-
-
-def transaction_site_dir(
-    root: Path,
-    release: Mapping[str, Any] | None = None,
-    transaction: Mapping[str, Any] | None = None,
-) -> Path:
-    transaction = dict(transaction or selected_transaction(root))
-    return release_site_dir(root, release) / str(transaction["key"])
-
-
-
-TOP_LEVEL = ("spec", "model", "config", "mapping", "site", "test", "out", "state")
+TOP_LEVEL = ("spec", "model", "config", "mapping", "test")
 
 
 def init_workspace(
@@ -79,7 +64,6 @@ def init_workspace(
         current.setdefault("api", {"base_url": "https://art-decor.org/exist/apps/api"})
         current.setdefault("release", None)
         current.setdefault("transaction", None)
-        current.setdefault("input", {"directory": None})
     else:
         current = {
             "prefix": prefix,
@@ -89,7 +73,6 @@ def init_workspace(
             "api": {"base_url": "https://art-decor.org/exist/apps/api"},
             "release": None,
             "transaction": None,
-            "input": {"directory": None},
         }
     write_json(path, current, bom=True)
     return path

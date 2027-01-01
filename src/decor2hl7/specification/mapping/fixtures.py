@@ -139,11 +139,11 @@ def _case_template_expectation_errors(
     return errors
 
 
-def _stage_cli(stage: str, root: Path, language: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+def _stage_cli(stage: str, root: Path | None, language: str, *arguments: str) -> subprocess.CompletedProcess[str]:
     """Run a stage's actual CLI in a separate process of this installation."""
     return subprocess.run(
         [sys.executable, "-m", f"decor2hl7.{stage}.cli",
-         "--root", str(root), "--output-language", language, *arguments],
+         *(["--root", str(root)] if root is not None else []), "--output-language", language, *arguments],
         check=False, capture_output=True, encoding="utf-8", errors="replace",
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
@@ -189,7 +189,7 @@ def run_fixture(
             errors.append(_msg("ui.fixture_mapping_changed_during_test"))
         else:
             transformed = _stage_cli(
-                "runtime", runtime_root, output_language, "construct",
+                "runtime", None, output_language, "construct", "--portable", str(portable),
                 "--records", str(test_dir / "records.json"), "--site-config", str(test_dir / "site.json"),
                 "--output", str(diagnostic),
             )

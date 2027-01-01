@@ -43,11 +43,11 @@ class ImportTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_render_and_deployment_compiler_do_not_import_formal_validation(self) -> None:
+    def test_render_and_site_checker_do_not_import_formal_validation(self) -> None:
         result = self._run_isolated(
             "import sys; "
             "from decor2hl7.runtime import render; "
-            "from decor2hl7.site import deployment; "
+            "from decor2hl7.site import configuration; "
             "assert not any(name.startswith('decor2hl7.specification') "
             "for name in sys.modules)"
         )

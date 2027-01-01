@@ -15,8 +15,8 @@ source data
         -> future target model + mapping    -> future output
 ```
 
-ART-DECOR is a setup-time concern. Runtime consumes the checked compiled
-deployment and local connection settings; it does not access ART-DECOR XML or services.
+ART-DECOR is a setup-time concern. Runtime consumes the compiled
+execution files, authored site files and local connection settings; it does not access ART-DECOR XML or services.
 
 The implementation is procedural, typed and unit-testable. The combined CLI
 and the three stage entry points use the same commands. Clinical and structural semantics are explicit rules, never silent
@@ -69,57 +69,62 @@ owns extraction SQL,
 filenames, joins, CSV columns, parsing, local code and unit aliases, occurrence
 keys, identifiers, timezone, and other deployment policy.
 
-Its explicitly authored inputs live in one `site/<release>/<transaction>/site.json` and optional SQL files. No CSV or SQL mapping proposals are generated. `check-site` checks the configuration and SQL files without opening a connection or reading source data. They may not modify the reviewed portable
-target mapping. The site-owned `compile-deployment` command copies the portable
-execution files unchanged and adds reviewed input policy and SQL to a new
-deployment directory, without connection credentials, a deployment manifest
-or product checksums.
+Its explicitly authored inputs are one `site.json` and optional SQL files
+beside it. No CSV or SQL mapping proposals are generated. `check-site` accepts
+explicit paths to the input definition and site file; it checks configuration
+and SQL without opening a connection, reading source data, or writing files.
+Stage 2 has no workspace or deployment compilation. The original reviewed
+site files are versioned and handed to the operator without modification.
 
 ### Runtime and operation
 
-Runtime combines one immutable input snapshot, a compiled deployment,
-and runtime-only `connections.json` settings. An optional bounded database stage creates that
-snapshot without clinical normalization. The common runtime then ingests,
-normalizes, checks value conversion and construction, maps, renders, delivers, and commits SQLite change and
-lineage state. Runtime does not perform specification discovery or compilation. `check-input` checks normalization using the deployment, without construction, delivery or state.
-It restores static binding relationships, physical tree construction and
-narrative rules from the deployment without recompilation. It must never
-import the specification or site workflow packages. Each workflow owns its
-implementation: Stage 1 prepares and serializes plans, Stage 2 packages them,
-and Stage 3 restores and executes them. The stages share data contracts and
-actual common conversion/navigation helpers, not setup or execution code. Setup-only integration
-verification uses the runtime CLI in isolated workspaces. Formal dataset record,
-compiled CDA assertion/companion, XSD and Schematron validation belongs to the
-specification workflow, not runtime. A successful transform is not a conformance
-result; the specification CLI validates the output independently.
+Runtime consumes the two compiled execution files, the authored site file
+and optional private `connections.json`. It can extract an immutable source
+snapshot and then ingest, normalize, check conversion and construction, map,
+render, deliver and commit SQLite lineage. The runtime does not access
+ART-DECOR or compile mappings; each command accepts only its required files.
+Stage 1 alone owns formal dataset and CDA assertions, co-occurrence, XSD and
+Schematron validation. The specification CLI validates diagnostic output
+independently. The stages do not import one another; cross-stage tests invoke
+the stage CLIs. Share actual handoff data contracts and common data access,
+not setup or execution code.
 
-## Workspace boundary
+## Independent paths and storage
 
-The producer owns source data outside the workspace. The workspace expresses
-artifact ownership:
+Only Stage 1 has a specification workspace:
 
 ```text
-INPUT/                             producer-owned source snapshot
-
-WORKSPACE/
+SPECIFICATION/
 ├── decor2hl7.json                 selection and reviewed model extensions
 ├── config/                        acquisition hints and reviewed overlays
 ├── spec/                          fetched release cache and closures
 ├── model/                         generated compiled models and evidence
-├── mapping/                       portable reviewed target mapping
-├── portable/                      specification-compiled execution files
-├── site/                          authored site.json and optional SQL
-├── connections.json               private runtime connections (optional)
-├── deployment/                    compiled, immutable runtime products
-├── test/                          disposable mapping verification
-├── out/                           generated runtime output
-└── state/                         SQLite lineage, run ledger, snapshots, quarantine
+├── mapping/                       reviewed target mapping
+└── test/                          disposable mapping and formal validation reports
 ```
 
-The release is the acquisition/cache scope. The transaction is the model,
-mapping, site, test, and output scope. Delivered state is transaction-scoped
-rather than release-scoped. One runtime lock serializes state-changing
-operations, and state advances only after successful handover.
+The two portable execution products are published together at an explicit
+output path. The site-owned configuration and private connection settings can
+live anywhere. Stage 2 performs a stateless check. Stage 3 receives the
+required artifacts by explicit paths or an optional path-only `config.json`.
+Flags override config entries; relative config entries resolve beside that
+file. Only specification commands accept `--root`.
+
+The runtime operator selects a persistent directory (no initialization):
+
+```text
+RUNTIME/
+├── out/<release>/<transaction>/   generated documents and pending sidecars
+└── state/                         SQLite lineage, runs, snapshots, quarantine, lock
+```
+
+Source data is external. Release scopes the cache; transaction scopes compiled
+models, mapping, tests, and generated output. Delivered state is transaction
+OID-scoped rather than release-scoped. Retain the same runtime directory across
+specification revisions of the same stream and use distinct directories for
+independent sites/streams. State advances only after successful handover; one
+runtime lock serializes state-changing operations. Standalone extraction
+publishes an atomic snapshot without operational state.
 
 ## Project-wide invariants
 

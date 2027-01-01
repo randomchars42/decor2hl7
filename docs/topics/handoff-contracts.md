@@ -1,7 +1,7 @@
 # Canonical stage handoffs
 
 The specification compiler publishes the canonical `input-definition.json`
-and `template.json` directly. Stage 2 reads only the first file; runtime
+and `template.json` directly. Stage 2 reads only the first file and produces no generated artifact; runtime
 reads both and derives in-memory execution indexes. No previous serialized
 template or constraints reader remains. The site configuration and hierarchical
 normalized record below are the only supported formats.
@@ -9,7 +9,7 @@ normalized record below are the only supported formats.
 | Owner | Product | Consumer |
 | --- | --- | --- |
 | Stage 1 (specification) | `input-definition.json` | Stage 2 and runtime |
-| Stage 1 (specification) | `template.json` | Runtime; Stage 2 packages it unchanged |
+| Stage 1 (specification) | `template.json` | Runtime only |
 | Stage 2 (site) | `site.json`, any user-authored SQL queries | Runtime |
 | Runtime operator | `connections.json` | Runtime only |
 | Runtime input adapter | Normalized record (in memory) | CDA construction |
@@ -145,7 +145,7 @@ Formal verification, assertions, XSD and Schematron remain Stage 1's responsibil
 
 - Stage 1 checks manifest integrity, source parity, reviewed mapping rules and formal dataset/CDA evidence. Its mapping-only fixture uses authored normalized records with the same runtime construction code.
 - Stage 2 checks explicitly authored site mappings, aliases, requirements and SQL files against the published constraints, with no source data or connection.
-- Stage 3 checks connectivity and input normalization separately. `check-input` and standalone `extract-source` do not load the construction template or check unrelated transport policy; `construct` takes normalized records directly and writes XML/evidence without operational state.
+- Stage 3 consumes explicit paths (optionally resolved from a path-only config) and checks connectivity and input normalization separately. `check-input` and standalone `extract-source` do not load the construction template or check unrelated transport policy; `construct` takes normalized records directly and writes XML/evidence without operational state.
 - Cross-stage integration exercises CSV and SQLite extraction/normalization and the normal runtime pipeline. The authored reference records are independent of construction and anchor the comparison.
 
 The runtime traverses canonical particle objects directly with derived location
