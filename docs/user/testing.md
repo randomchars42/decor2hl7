@@ -37,9 +37,7 @@ If the setup uses `config/`, copy it with
 `cp -a config /data/decor2hl7-test/` as well. Then change to the test workspace
 with `cd /data/decor2hl7-test`. Run the remaining commands there.
 
-The test workspace creates its own `out/` and `state/`; leave production output
-and state in their original workspace. `--test-dir` relocates a mapping fixture
-only. Runtime output and SQLite history always belong to the selected workspace.
+The specification test workspace owns only mapping and formal validation artifacts. Runtime output and lineage belong to an explicit separate runtime directory; leave production output and state untouched. `--test-dir` relocates a mapping fixture.
 
 ## 1. Test the specification and mapping
 
@@ -142,11 +140,11 @@ Use the separate [test workspace](#prepare-a-test-workspace) for these checks.
 ### Exercise your actual site configuration
 
 Copy your reviewed site files into one test bundle. From the test workspace,
-using `/data/decor2hl7-work` as the prepared site's workspace:
+using `/data/site` as the prepared site directory:
 
 ```bash
 mkdir -p test/site
-cp -a /data/decor2hl7-work/site/2026.1.2/notaufnahmeregister--60/. test/site/
+cp -a /data/site/. test/site/
 ```
 
 Use `--site-config test/site/site.json`. Relative SQL paths are preserved.
@@ -169,18 +167,16 @@ published in this test workspace, compile them first:
 
 ```bash
 decor2hl7-spec compile-template --output portable
-decor2hl7-site check-site --site-config test/site/site.json
-decor2hl7-site compile-deployment --site-config test/site/site.json --output test/csv-deployment
-decor2hl7-runtime check-input --deployment test/csv-deployment --input /data/site-test-input
+decor2hl7-site check-site --input-definition portable/input-definition.json --site-config test/site/site.json
+decor2hl7-runtime check-input --input-definition portable/input-definition.json --site-config test/site/site.json --input /data/site-test-input
 ```
 
-For a database, extract into a fresh directory and validate its CSVs instead:
+For database input extract into a fresh directory, then check its snapshot:
 
 ```bash
-decor2hl7-site compile-deployment --site-config test/site/site.json --output test/site-deployment
-decor2hl7-runtime extract-source --deployment test/site-deployment --connections test/connections.json \
+decor2hl7-runtime extract-source --input-definition portable/input-definition.json --site-config test/site/site.json --connections test/connections.json \
   --output test/snapshots/site-1 --since 2026-01-01
-decor2hl7-runtime check-input --deployment test/site-deployment --input test/snapshots/site-1
+decor2hl7-runtime check-input --input-definition portable/input-definition.json --site-config test/site/site.json --input test/snapshots/site-1
 ```
 
 Compare the snapshot manifest's row counts and write timestamp with the test
@@ -199,10 +195,10 @@ specification, compiled models, reviewed CDA mapping, and matching lock.
 ```bash
 decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
   --output /tmp/decor2hl7-integration
-cd /tmp/decor2hl7-integration/workspace
-decor2hl7-site check-site
-decor2hl7-runtime extract-source --output ../input/baseline-1 --since 2026-06-01
-decor2hl7 check-input --input ../input/baseline-1
+cd /tmp/decor2hl7-integration
+decor2hl7-site check-site --config config.json
+decor2hl7-runtime extract-source --config config.json --output input/baseline-1 --since 2026-06-01
+decor2hl7 check-input --config config.json --input input/baseline-1
 ```
 
 Use a new output directory outside both the source workspace and any custom
@@ -223,14 +219,15 @@ The result separates source data from runtime:
 ├── input/
 │   ├── source.sqlite          synthetic source database
 │   └── baseline-1/            snapshot created by extract-source above
-└── workspace/
+├── config.json                path-only CLI config
+├── connections.json           private test connections
+├── portable/                  compiled execution artifact pair
+├── site/                      authored site policy and SQL
+└── workspace/                 independent specification workspace
     ├── decor2hl7.json
     ├── spec/                  exact release evidence and validation tools
     ├── model/                 selected compiled models and validator
-    ├── mapping/               reviewed CDA mapping and lock
-    ├── portable/              portable execution files
-    ├── site/                  scenario-specific values, mappings and SQL
-    └── deployment/            checked compiled runtime products
+    └── mapping/               reviewed CDA mapping and lock
 ```
 
 Setup uses `valid-reference-cases` for the exact selected identity. To use custom
@@ -239,49 +236,45 @@ key, OID, and effective date must match. `--written-at 2026-06-01T12:00:00Z`
 sets the synthetic case-write timestamp; this is the default and needs a
 timezone. Use its date as `--since` when running the rehearsal.
 
-The site bundle comes from the authored scenario, with local `spool/` transport.
+The site bundle comes from the authored scenario, with local `runtime/spool/` transport.
 Source site settings, output, and runtime history are left in the source
 workspace. Setup performs no fetch, rebuild, extraction, transformation, or
 delivery. The commands above then verify extraction: compare the snapshot
-manifest's row counts and maximum write timestamp with `../integration-test.json`.
+manifest's row counts and maximum write timestamp with `integration-test.json`.
 The long extraction window and disabled freshness guard permit fixed-input
 replay. Your actual export, queries, ODBC driver, and local mappings need the
 site-specific checks above.
 
 ## 3. Test runtime and delivery
 
-Use the [SQLite baseline](#build-a-runnable-sqlite-baseline) in the separate
-`/tmp/decor2hl7-integration/workspace`, with its own output and history. Run the
-commands below from that directory. To test your own site, use the
-[copied test workspace](#prepare-a-test-workspace) instead and add
-`--deployment test/site-deployment --connections test/connections.json` to runtime commands
-that use connections, and only `--deployment test/site-deployment` to
-`status`. CDA validation uses the specification workspace and XML paths. First compile the reviewed test site with
-`compile-deployment --site-config test/site/site.json --output test/site-deployment`
-if you have not already done so. For CSV input, use `transform --deployment
-test/site-deployment --connections test/connections.json --input /data/site-test-input`
-and replay with `run` using those options plus `--send`.
+Use the [SQLite baseline](#build-a-runnable-sqlite-baseline) in
+`/tmp/decor2hl7-integration`. Its `config.json` points to the separate
+compiled artifacts, site files, private settings and fresh runtime directory.
+Run the commands below from that environment root. For your own test site,
+specify the corresponding explicit paths or create a path config as shown in
+the [README](../../README.md#optional-path-configuration). CDA validation
+uses the specification workspace with the explicit XML paths.
 
 ### Prepare, validate, deliver, and replay
 
-Start with a fresh test workspace history and run the following sequence:
+Start with a fresh runtime directory and run the following sequence:
 
 ```bash
-decor2hl7 run-source --since 2026-06-01 --dry-run
-decor2hl7 run-source --since 2026-06-01
-decor2hl7-spec validate-cda out/2026.1.2/notaufnahmeregister--60/*.xml \
-  --report test/runtime/conformance
-decor2hl7 send
-decor2hl7 status
-decor2hl7 run-source --since 2026-06-01 --send
+decor2hl7 run-source --config config.json --since 2026-06-01 --dry-run
+decor2hl7 run-source --config config.json --since 2026-06-01
+decor2hl7-spec --root workspace validate-cda runtime/out/2026.1.2/notaufnahmeregister--60/*.xml \
+  --report runtime/validation/conformance
+decor2hl7 send --config config.json
+decor2hl7 status --config config.json
+decor2hl7 run-source --config config.json --since 2026-06-01 --send
 ```
 
 | Step | Expected result and where to look |
 |---|---|
-| Dry run | A snapshot and run-ledger entry appear under `state/`; no XML or document version is committed. |
-| Prepare | XML/JSON pairs appear under `out/2026.1.2/notaufnahmeregister--60/` and remain pending. Inspect sidecar warnings and `source_snapshot`; compare XML with `../fixture/input/` and expected cases in `../fixture/expected.json`. |
-| Validate | `test/runtime/conformance.md` and `.json` describe the independent CDA checks. Resolve failures before delivery. |
-| Send | Pairs appear under `spool/YYYY-MM/<document-stem>/`; `status` shows no pending documents for the batch. |
+| Dry run | A snapshot and run-ledger entry appear under `runtime/state/`; no XML or document version is committed. |
+| Prepare | XML/JSON pairs appear under `runtime/out/2026.1.2/notaufnahmeregister--60/` and remain pending. Inspect sidecar warnings and `source_snapshot`; compare XML with `fixture/input/` and expected cases in `fixture/expected.json`. |
+| Validate | `runtime/validation/conformance.md` and `.json` describe the independent CDA checks. Resolve failures before delivery. |
+| Send | Pairs appear under `runtime/spool/YYYY-MM/<document-stem>/`; `status` shows no pending documents for the batch. |
 | Replay | Unchanged records produce no additional committed versions or spool entries. |
 
 For a site with the freshness guard enabled, an unchanged database snapshot may
@@ -290,7 +283,7 @@ against an advancing replication watermark.
 
 ### Exercise a correction and a failure
 
-In the baseline's `../input/source.sqlite`, change one mapped value
+In the baseline's `input/source.sqlite`, change one mapped value
 with a SQLite client. For example:
 
 ```sql
@@ -307,11 +300,11 @@ should reuse the same pending version and payload checksum. Then validate and
 send the correction:
 
 ```bash
-decor2hl7 run-source --since 2026-06-01
-decor2hl7-spec validate-cda out/2026.1.2/notaufnahmeregister--60/*-v2.xml \
-  --report test/runtime/correction
-decor2hl7 send
-decor2hl7 status
+decor2hl7 run-source --config config.json --since 2026-06-01
+decor2hl7-spec --root workspace validate-cda runtime/out/2026.1.2/notaufnahmeregister--60/*-v2.xml \
+  --report runtime/validation/correction
+decor2hl7 send --config config.json
+decor2hl7 status --config config.json
 ```
 
 For a rejection test, temporarily replace a valid integer in the test database:
@@ -323,7 +316,7 @@ WHERE case_id = 'SCENARIO-01';
 ```
 
 Run the preparation command again without `--send`. Expect a nonzero result
-with the zero failure threshold. Inspect `state/quarantine/<run-id>/*.json` for
+with the zero failure threshold. Inspect `runtime/state/quarantine/<run-id>/*.json` for
 the case and parsing error. A separate CSV test can remove a required column to
 exercise a structural failure, reported by the command. Restore valid input
 from the authored case before continuing.
@@ -339,7 +332,7 @@ decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
 ```
 
 Replace the URL with your test receiver's endpoint. Setup sends nothing. Change
-to `/tmp/decor2hl7-receiver-test/workspace`, then follow the prepare and validate
+to `/tmp/decor2hl7-receiver-test`, then follow the prepare and validate
 steps above before sending. In this environment `send` uses HTTP instead of
 spool. Verify receiver validation, import, stored values, and correction
 acceptance separately. The [open receiver boundaries](../open-boundaries.md#validation-and-delivery)

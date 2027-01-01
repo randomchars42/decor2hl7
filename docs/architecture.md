@@ -63,13 +63,11 @@ src/decor2hl7/
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
 │   ├── cli.py                decor2hl7-site
-│   ├── configuration.py      admission of portable files and reviewed site inputs
-│   ├── commands.py           site initialization and input checks
-│   └── deployment.py         package portable files and site policy
+│   └── configuration.py      stateless check of authored site and SQL files
 ├── runtime/                 deployment preflight, execution and operation
 │   ├── cli.py                decor2hl7-runtime
-│   ├── configuration.py      checked deployment and local connections
-│   ├── deployment.py, template.py load execution products and restore plans
+│   ├── configuration.py      explicit execution files and local connections
+│   ├── template.py           restore prepared plans
 │   ├── bindings.py           execute prepared assignments
 │   ├── render.py, narrative.py traverse the canonical XML tree and build narratives
 │   ├── representations.py, completion.py write CDA datatypes and complete required values
@@ -88,7 +86,7 @@ src/decor2hl7/
 │   ├── records.py, occurrences.py normalized record and occurrence access
 │   ├── domain.py, transforms.py domain and declarative transform schema
 │   ├── tree.py               physical tree navigation
-│   ├── io.py, paths.py        artifact and file primitives
+│   ├── io.py                  artifact and file primitives
 │   └── values.py, terminology.py, xmlnames.py, site_values.py shared value primitives
 ├── integration/             standalone synthetic integration workspace setup
 └── i18n.py, locales/         packaged English and German message catalogs
@@ -103,8 +101,8 @@ outside the three stages; it is packaged because it is an installed CLI command.
 
 Each stage defines its commands once. The combined CLI composes the three
 registries and adds `setup-integration-test`. All entry points ship
-in one distribution and share global options, diagnostics and localization.
-The runtime command `check-deployment` uses compiled artifacts and optionally
+in one distribution and share diagnostics and localization. Only Stage 1 uses a workspace; Stages 2 and 3 share explicit path parsing.
+The runtime command `check-runtime` uses compiled artifacts and optionally
 checks the configured database connection. `check-cda-mapping` verifies the fetched release manifest and compiled-to-source parity. `check-site` validates authored configuration without source data. `check-input` validates normalized input without constructing CDA.
 
 ## Setup-time data flow
@@ -119,7 +117,7 @@ Artifact-producing commands own their output paths:
 | `build` | `model.json`, `cda.json`, diagnostics, mapping audit, proposal, and `cda-mapping.proposed.md` |
 | `init-cda-mapping` | reviewed mapping bundle and lock |
 | `compile-template` | portable execution constraints and prepared template |
-| `compile-deployment` | unchanged portable files plus site.json and SQL in a new directory |
+| `check-site` | static diagnostics only; no generated artifacts |
 | `setup-test` | isolate authored normalized records and construction policy |
 | `setup-integration-test` | independent reviewed workspace and synthetic SQLite source |
 
@@ -175,7 +173,7 @@ See [`topics/mapping-and-construction.md`](topics/mapping-and-construction.md).
 
 The input root is external and explicit. It may be producer-supplied or an
 immutable snapshot created by the built-in ODBC or SQLite source adapter.
-Runtime accepts one checked deployment directory and local connection settings.
+Runtime reads the paired compiled files, authored site configuration and applicable local connection settings. Its runtime directory is solely for output and persistent operational state.
 
 ```text
 ODBC or SQLite source (optional)
@@ -192,7 +190,7 @@ INPUT/
 ```
 
 Mapping verification invokes portable compilation and runtime construction
-CLIs in separate processes with a disposable deployment and operational root.
+CLIs in separate processes with explicit temporary artifact and diagnostic paths.
 The specification CLI validates the actual normalized records, assignments
 and assertion contexts in the runtime's explicit report. Independent XSD and
 Schematron validation reads generated XML and the selected specification. No
@@ -204,7 +202,7 @@ See
 ## Checked data contracts
 
 CLI argument objects stop at the command handlers; runtime entry points take explicit paths,
-dates and execution options. One admitted deployment is reused by rendering,
+dates and execution options. One admitted set of execution inputs is reused by rendering,
 recovery and delivery within the run.
 
 `lib/handoff.py`, `lib/site_config.py`, `lib/execution_template.py` and
@@ -216,8 +214,7 @@ compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
 The site loader reads `input-definition.json` and its own configuration;
-it passes `template.json` through unchanged at deployment compilation. Runtime
-loads the distinct `Deployment` contract. The specification models and their
+it never reads or copies `template.json`. Runtime loads its own `ExecutionInputs`. The specification models and their
 formal validation evidence never cross the portable boundary. Normalization checks its resulting records at the owning boundary.
 
 These types describe the internal format, not the names or membership of a
@@ -235,7 +232,7 @@ The intended dependency direction is:
 retrieval -> compiled target-neutral model
           -> target compiler -> target model
 model + target model -> mapping analysis
-input + compiled deployment + local connections -> runtime target adapter
+input + compiled artifacts + site configuration + local connections -> runtime target adapter
 ```
 
 Source extraction, ingestion, occurrence normalization, and stream revision
@@ -299,20 +296,18 @@ optional expansions are discarded while surviving diagnostic locations remain
 stable. Only explicitly delegated site targets are accepted in their declared
 channel. The site workflow reads only the constraints; no
 selection, full model, mapping, mapping lock or acquisition artifacts are
-needed. `compile-deployment` checks local configuration, copies both files
-byte-for-byte, and adds site mappings, policy and SQL. Narrative language is
-selected from site policy at execution, not during portable compilation. No
-deployment manifest or file inventory is produced.
-No duplicate constraint schema or renderer is introduced. The directory
-contains active SQL files and non-connection site policy. Generated conformance
-validators and pinned packages stay in the specification workspace.
+needed. Stage 2 validates the input definition against the authored site file and active
+SQL; it produces no files. The reviewed site directory and paired compiled
+artifact directory are consumed independently by runtime. Narrative language
+is selected from site policy at execution. Conformance validators and pinned
+packages stay in the specification workspace.
 
-`runtime.deployment.load_deployment()` reads the named execution products and restores plans without
+`runtime.configuration.load_execution()` reads explicit inputs and restores plans without
 running their compilers. It derives simple target-location and subtree indexes
 from the canonical tree, and derives alignment and narrative indexes from
 explicit expressions and scopes rather than persisting duplicate structures. The renderer
 requires all three prepared plans; it
-has no implicit preparation path. Runtime recovery tests use a small canonical deployment independently of setup.
+has no implicit preparation path. Runtime recovery tests use independent canonical and site files without setup.
 Cross-stage tests separately exercise the compilers and handoff, and construction
 component tests exercise individual compiler/reader fragments. Extraction, normalization,
 rendering, quarantine, delivery, fingerprints and committed lineage share one
@@ -327,7 +322,7 @@ The specification workflow checks
 scenario expectations and coverage from this report and copies the emitted
 XML into the fixture results directory. The disposable construction directory is removed; no deployment, receiver or operational state is used. Site checks are static, while input normalization is owned by runtime. Full integration rehearsals exercise both CSV and SQLite against the authored normalized records.
 
-See the [deployment contract](topics/input-runtime-and-delivery.md#compile-a-deployment)
+See the [deployment contract](topics/input-runtime-and-delivery.md#validate-and-hand-over-the-site-configuration)
 and [mapping scenarios](topics/input-runtime-and-delivery.md#mapping-scenarios).
 The import boundary is checked both statically and by exercising the CLI
 handoffs in physically isolated code and operational workspaces. Mapping

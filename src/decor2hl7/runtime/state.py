@@ -345,7 +345,7 @@ def recent_runs(state_dir: Path, limit: int = 10) -> list[dict[str, Any]]:
 
 
 @contextmanager
-def workspace_lock(state_dir: Path) -> Iterator[None]:
+def runtime_lock(state_dir: Path) -> Iterator[None]:
     """Prevent overlapping state-changing runtime commands."""
     state_dir.mkdir(parents=True, exist_ok=True)
     lock_path = state_dir / ".runtime.lock"
@@ -380,3 +380,7 @@ def workspace_lock(state_dir: Path) -> Iterator[None]:
 
 def state_dir(root: Path) -> Path:
     return root / "state"
+
+
+def transaction_out_dir(root: Path, release: Mapping[str, Any], transaction: Mapping[str, Any]) -> Path:
+    return root / "out" / str(release["key"]) / str(transaction["key"])

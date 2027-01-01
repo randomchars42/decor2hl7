@@ -2,17 +2,14 @@
 
 Connect your source export to the reviewed dataset model.
 
-## Workspace for site configuration
+## Site configuration files
 
-Start with the `portable/` directory published in guide 1 (two files:
-`input-definition.json`, `template.json`). Put it at the root of your site
-workspace or pass `--portable PATH` to each site command. Neither
-`decor2hl7.json` nor the original mapping/lock or specification is needed.
-The default authored configuration is
-`site/<release>/<transaction>/site.json`, with any SQL paths relative to that
-file. To select a different file use `--site-config PATH`. Read field paths,
-domains and required site values from `portable/input-definition.json`; the
-site does not read or modify the template.
+No workspace or initialization is needed. Stage 2 reads the
+`input-definition.json` published by Stage 1 and one authored `site.json`; SQL
+paths resolve beside that file. Stage 2 does not load the CDA template or
+original specification. Provide `--input-definition PATH --site-config PATH`
+or supply those paths through `--config PATH` (see the [README](../../README.md#optional-path-configuration)).
+The checker does not write or package any files.
 
 Supply your own source names, filenames or SQL paths, column mappings, aliases,
 case and occurrence keys. The site supplies required construction values in one
@@ -37,18 +34,18 @@ generated SQLite source:
 ```bash
 decor2hl7 --root /data/decor2hl7-test setup-integration-test \
   --output /data/decor2hl7-site-test
-cd /data/decor2hl7-site-test/workspace
-decor2hl7-site check-site
-decor2hl7-runtime extract-source --output ../input/baseline-1 --since 2026-06-01
-decor2hl7 check-input --input ../input/baseline-1
-cp -a ../fixture/input /data/decor2hl7-test-input
+cd /data/decor2hl7-site-test
+decor2hl7-site check-site --config config.json
+decor2hl7-runtime extract-source --config config.json --output input/baseline-1 --since 2026-06-01
+decor2hl7 check-input --config config.json --input input/baseline-1
+cp -a fixture/input /data/decor2hl7-test-input
 ```
 
 Use new environment, snapshot, and CSV-copy directories; the environment must be
-outside the source workspace. Expect a complete CSV set in `../input/baseline-1/`,
+outside the source workspace. Expect a complete CSV set in `input/baseline-1/`,
 including cases, diagnoses, medications, and vital signs. Compare row counts and
 the fixed write timestamp in `.decor2hl7-snapshot.json` with
-`../integration-test.json`.
+`integration-test.json`.
 
 The generated site files contain fictional identifiers, local aliases, required
 CDA values, SQL, and local spool transport. They describe the scenario; test
@@ -58,14 +55,14 @@ validation and produces the portable files. Keep the source workspace for
 the full mapping-review reports.
 
 For the CSV exercise below, the last command makes an editable copy of the
-authored input. In `site/2026.1.2/notaufnahmeregister--60/site.json`, set
+authored input. In `site/site.json`, set
 `input.adapter` to `csv`, remove `input.extraction`, and change each source
 path from its SQL query to its corresponding authored CSV filename. Remove
-the database connection from the runtime connections file for CSV operation. Then adapt two column mappings and a diagnosis key, keeping all
+the database connection from the runtime connections file for CSV operation. Set the config input path to the copied CSV directory. Then adapt two column mappings and a diagnosis key, keeping all
 other supplied data and configuration.
 
 Examples use release `2026.1.2`, transaction `notaufnahmeregister--60`, and
-commands run from the workspace root. JSON examples are excerpts to merge into
+commands run from the practice directory. JSON examples are excerpts to merge into
 the named generated files; retain the rest of their configuration.
 
 ## 1. Prepare a small source snapshot
@@ -113,7 +110,7 @@ The site author supplies mappings and joins. No proposal is generated from sourc
 ## 2. Review the site files in order
 
 The one authored file controls all input relationships and normalization.
-Merge the following into the existing `site/2026.1.2/notaufnahmeregister--60/site.json`
+Merge the following into the existing `site/site.json`
 while retaining the other sources and mapped fields:
 
 ```json
@@ -150,7 +147,7 @@ Replace fictional identifiers, timezone and organization as needed. Fill all
 declared site values in `site.values`, consulting the Stage 1 mapping reports.
 For spool delivery, declare `"transport": {"adapter": "spool"}` in the
 site configuration and `"transport": {"directory": "spool"}` in
-`ROOT/connections.json`. Relative spool paths resolve from the operational root.
+`connections.json`. Relative spool paths resolve beside that file.
 
 ## 3. Add database extraction when needed
 
@@ -161,10 +158,10 @@ column names differ from the renamed CSVs. The SQL excerpts below illustrate
 adapting queries to your own source schema.
 
 For ODBC or SQLite, keep the same CSV mappings and input relationships. Create
-one query per input source under the transaction directory:
+one query per input source beside the site configuration:
 
 ```text
-site/2026.1.2/notaufnahmeregister--60/sql/
+site/sql/
 ├── cases.sql
 └── diagnoses.sql
 ```
@@ -247,64 +244,29 @@ leave it disabled and monitor replication separately.
 
 ## 4. Validate a snapshot and hand over
 
-First follow the [site test setup](testing.md#2-test-the-site-input) to copy your
-site bundle, prepare representative input, and check both valid and invalid
-cases in an isolated workspace.
-
-Check site configuration statically, then compile it into a new deployment. Runtime checks actual input and reports source filename, column, dataset path and offending value.
+Use a separate test configuration and representative input; see the
+[site test setup](testing.md#2-test-the-site-input). In the practice directory
+with its generated path config:
 
 ```bash
-decor2hl7-site check-site
-decor2hl7-site compile-deployment --output /data/csv-test-deployment
-decor2hl7-runtime check-input --deployment /data/csv-test-deployment --input /data/decor2hl7-test-input
+decor2hl7-site check-site --config config.json
+decor2hl7-runtime check-input --config config.json --input /data/decor2hl7-test-input
 ```
 
-For a database source, the runtime preflight verifies queries and connectivity. Extract
-into a **new** directory, then check that exact snapshot for local input and
-conversion problems. Formal normalized dataset validation is a separate
-specification-side test:
+For database sources, check query files and connectivity, then extract to a
+new snapshot directory and check that snapshot:
 
 ```bash
-decor2hl7-site compile-deployment --output /data/acceptance-deployment
-decor2hl7-runtime check-deployment --deployment /data/acceptance-deployment
-decor2hl7-runtime extract-source --deployment /data/acceptance-deployment --output /data/snapshots/acceptance-1
-decor2hl7-runtime check-input --deployment /data/acceptance-deployment --input /data/snapshots/acceptance-1
+decor2hl7-runtime check-runtime --config config.json
+decor2hl7-runtime extract-source --config config.json --output /data/snapshots/acceptance-1
+decor2hl7-runtime check-input --config config.json --input /data/snapshots/acceptance-1
 ```
 
-Expect one `<source>.csv` per SQL source and `.decor2hl7-snapshot.json` in the extracted
-directory. The manifest records the window, row counts, and maximum case write
-timestamp; compare these with the intended export. Extraction does not advance
-document lineage.
+Inspect the snapshot manifest's row counts, window and maximum case write
+timestamp. Standalone extraction does not advance document lineage. Formal
+normalized dataset validation is a separate specification-side check.
 
-Compile the reviewed configuration as directed below and hand over the compiled
-deployment, input location or private database connection settings, and receiver
-connection instructions. Keep the reviewed setup for future recompilation.
-Continue with a transformation and output inspection in
-[Operate document generation](runtime-operation.md). For unresolved join,
-occurrence, or source behavior, consult the
-[technical input contract](../topics/input-runtime-and-delivery.md).
-
-For local delivery, unchanged replay, corrections, and rejected records, continue
-with the [runtime rehearsal](testing.md#3-test-runtime-and-delivery).
-
-
-## Compile the reviewed configuration
-
-When the site files and portable execution files are ready, produce a
-checked deployment in a new directory:
-
-```bash
-decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
-```
-
-The same `--site-config` and `--portable` overrides are available. The command
-copies the two prepared files and active reviewed SQL unchanged, and adds
-site input and value mappings and policy. There is no deployment manifest
-or checksum verification.
-Connection details remain in runtime-only `connections.json`. The command does
-not execute queries or create CDA instances. Use `decor2hl7-runtime
-check-deployment --deployment /data/deployment-2026.1.2`, and the same
-`--deployment` option for other runtime commands. Alternatively compile to
-`deployment/` in the workspace for the default location. Keep generated
-products private and recompile to a new directory when mappings, SQL or policy
-change. Connection settings remain editable without recompilation.
+Hand over the approved site file and SQL, the exact Stage 1 compiled artifacts,
+and private connection settings separately. Version the reviewed files and do
+not edit them during runtime execution. No deployment compilation is needed.
+Continue with [Operate document generation](runtime-operation.md).

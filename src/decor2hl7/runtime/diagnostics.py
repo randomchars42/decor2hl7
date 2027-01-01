@@ -6,19 +6,16 @@ from typing import Any, Mapping
 
 from ..lib.io import explicit_path
 from ..lib.site_config import check_site_input
-from ..cli_support import workspace_root
 from ..lib.records import normalized_record, check_record_shape
 from .input import ingest
 from ..lib.records import field_value
 from ..lib.occurrences import present
-from ..lib.handoff import portable_directory, read_input_definition, input_index, TEMPLATE
+from ..lib.handoff import read_input_definition, input_index, INPUT_DEFINITION, TEMPLATE
 from .input import input_dir
 from ..lib.io import load_json, write_bytes, write_json
 from ..i18n import message as _msg
 from ..ui import out as _out
-from .configuration import deployment_directory, outside_deployment
-from .template import read_template
-from .render import emit
+from .configuration import outside_artifacts
 
 
 def _identity(definition: Mapping[str, Any]) -> dict[str, Any]:
@@ -43,22 +40,18 @@ def _summary(rows: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def cmd_check_input(args: argparse.Namespace) -> int:
-    """Normalize external input using deployed policy without constructing CDA."""
-    root = workspace_root(args)
-    directory = deployment_directory(root, args.deployment)
-    definition = read_input_definition(directory)
+    """Normalize external input using authored policy without constructing CDA."""
+    definition = read_input_definition(args.input_definition)
     model = input_index(definition)
-    site = load_json(directory / "site.json")
+    site = load_json(args.site_config)
     check_site_input(site, definition, model["fields"])
-    connection_path = explicit_path(args.connections) if args.connections else root / "connections.json"
-    local = load_json(connection_path) if connection_path.exists() or args.connections else {}
-    source = input_dir(connection_path.parent, args.input, local.get("input_directory"))
+    source = input_dir(args.input)
     records = ingest(source, model, site)
     rows = [_row(record, model) for record in records]
     summary = _summary(rows)
     if args.report:
         report = explicit_path(args.report)
-        outside_deployment(report, directory)
+        outside_artifacts(report, args.input_definition.parent)
         if report.exists():
             raise ValueError(_msg("ui.transform_report_exists", path=report))
         write_json(report, {**_identity(definition),
@@ -74,9 +67,11 @@ def cmd_check_input(args: argparse.Namespace) -> int:
 def cmd_construct(args: argparse.Namespace) -> int:
     """Execute the prepared template on declared normalized records only."""
     from ..lib.site_values import construction_configuration_errors
+    from .template import read_template
+    from .render import emit
 
-    portable = portable_directory(workspace_root(args), args.portable)
-    definition = read_input_definition(portable)
+    portable = args.portable
+    definition = read_input_definition(portable / INPUT_DEFINITION)
     model = input_index(definition)
     template = read_template(definition, load_json(portable / TEMPLATE), model)
     site = load_json(explicit_path(args.site_config))
@@ -95,7 +90,7 @@ def cmd_construct(args: argparse.Namespace) -> int:
     if len({record["key"] for record in records}) != len(records):
         raise ValueError(_msg("ui.validation_report_invalid"))
     output = explicit_path(args.output)
-    outside_deployment(output, portable)
+    outside_artifacts(output, portable)
     output.mkdir(parents=True, exist_ok=False)
     rows = []
     for index, record in enumerate(records):

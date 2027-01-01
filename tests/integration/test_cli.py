@@ -15,8 +15,6 @@ from decor2hl7.runtime.execution import _prune_absent_pending, _prune_stale_pend
 from decor2hl7.cli import main
 from decor2hl7.specification.mapping.commands import _merge_mapping_configuration_notes
 from decor2hl7.lib.io import load_json, write_json
-from decor2hl7.lib.paths import transaction_out_dir
-from decor2hl7.specification.workspace import transaction_site_dir
 from decor2hl7.specification.workspace import (
     set_release,
     set_transaction,
@@ -439,14 +437,14 @@ class CliTests(unittest.TestCase):
             self.assertEqual(calls[0][3], "compile-template")
             self.assertEqual(calls[1][3], "construct")
             self.assertEqual(calls[2][3], "validate-transformation")
-            isolated = calls[1][1]
-            self.assertNotEqual(isolated, root)
-            self.assertFalse(isolated.exists(), "temporary deployment/state must be deleted")
+            self.assertIsNone(calls[1][1])
+            isolated = Path(calls[1][calls[1].index("--portable") + 1]).parent
+            self.assertFalse(isolated.exists(), "temporary compiled artifacts must be deleted")
             self.assertNotIn("--send", calls[1])
             self.assertTrue((external_out / "test-1.xml").exists())
             self.assertEqual(load_json(external_out / "results.json")["status"], "PASS")
             self.assertFalse((root / "out" / RELEASES[0]["key"] / TRANSACTIONS[0]["key"]).exists())
-            self.assertEqual(list((root / "state").iterdir()), [])
+            self.assertFalse((root / "state").exists())
 
             scenario = root / "authored-scenario"
             scenario.mkdir()
@@ -527,7 +525,7 @@ class CliTests(unittest.TestCase):
             failed = load_json(root / "failed-results/results.json")
             self.assertEqual(failed["documents"], [])
             self.assertIn("model_sha256", " ".join(failed["configuration_errors"]))
-            self.assertEqual(list((root / "state").iterdir()), [])
+            self.assertFalse((root / "state").exists())
 
     def test_check_cda_mapping_reports_site_requirement_as_note(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -610,13 +608,12 @@ class CliTests(unittest.TestCase):
             self.assertEqual({name: row["channel"] for name, row in load_json(portable / "input-definition.json")["site_values"].items()},
                              {"Header.confidentialityCode": "values"})
             config = site_root / "config"
-            options = ["--root", str(site_root)]
             site_path = config / "site.json"
             write_json(site_path, {"input": {"adapter": "csv", "record_key": "id", "case_source": "cases", "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}}, "fields": {}}, "values": {'Header.confidentialityCode': None}})
             site = load_json(site_path)
             self.assertIsNone(site["values"]["Header.confidentialityCode"])
             output = StringIO()
-            args = [*options, "compile-deployment", "--site-config", str(site_path), "--output", str(site_root / "deployment")]
+            args = ["check-site", "--site-config", str(site_path), "--input-definition", str(portable / "input-definition.json")]
             with redirect_stderr(output):
                 self.assertEqual(main(args), 2)
             self.assertIn("Header.confidentialityCode", output.getvalue())
@@ -630,8 +627,7 @@ class CliTests(unittest.TestCase):
             site["values"].pop("Undeclared.target")
             write_json(site_path, site)
             self.assertEqual(main(args), 0)
-            for path in portable.iterdir():
-                self.assertEqual(path.read_bytes(), (site_root / "deployment" / path.name).read_bytes())
+            self.assertFalse((site_root / "deployment").exists())
             self.assertFalse((site_root / "decor2hl7.json").exists())
 
 

@@ -153,7 +153,7 @@ class ReferenceClosureTests(unittest.TestCase):
         from decor2hl7.runtime import state
         from decor2hl7.integration.setup import setup_integration_test
         from decor2hl7.lib.io import load_json
-        from decor2hl7.lib.paths import transaction_out_dir
+        from decor2hl7.runtime.state import transaction_out_dir
 
         with tempfile.TemporaryDirectory() as tmp:
             output_dir = Path(tmp) / "integration"
@@ -163,19 +163,19 @@ class ReferenceClosureTests(unittest.TestCase):
             relocated = Path(tmp) / "relocated"
             output_dir.rename(relocated)
             self.assertFalse(any(path.is_symlink() for path in relocated.rglob("*")))
-            root = relocated / "workspace"
+            root = relocated / "runtime"
             release, transaction = evidence["release"], evidence["transaction"]
-            bundle = root / "site" / REFERENCE_RELEASE / REFERENCE_TRANSACTION
+            bundle = relocated / "site"
             output = StringIO()
 
             def run(*arguments: str) -> None:
                 with redirect_stdout(output), redirect_stderr(output), patch.dict(sys.modules, {"pyodbc": None}):
-                    result = main(["--root", str(root), *arguments, *(["--connections", str(root / "connections.json")] if (root / "connections.json").exists() else [])])
+                    result = main([*arguments, "--config", str(relocated / "config.json")])
                 report = root / "validation.md"
                 detail = report.read_text(encoding="utf-8") if report.exists() else ""
                 self.assertEqual(result, 0, output.getvalue() + detail)
 
-            run("check-deployment")
+            run("check-runtime")
             # Compare both ingestion paths against the independent mapping-only records.
             expected = load_json(relocated / "scenario/records.json")["records"]
             snapshot = relocated / "normalized-source"
@@ -195,19 +195,9 @@ class ReferenceClosureTests(unittest.TestCase):
             expected_cases = evidence["cases"]
             self.assertEqual({item["set_id"]["extension"] for item in delivered.values()}, set(expected_cases))
             self.assertTrue(all(item["document_version"] == 1 and item["status"] == "published" for item in delivered.values()))
-            # Execute only compiled products; no selected setup workspace,
-            # review files or original SQL are required after compilation.
-            import shutil
-            connection_path = root / "connections.json"
-            local = load_json(connection_path)
-            from decor2hl7.lib.io import write_json
-            local["source"]["database"] = str(relocated / "input/source.sqlite")
-            write_json(root / "connections.json", local)
-            for name in ("model", "mapping", "spec", "site", "config"):
-                directory = root / name
-                if directory.exists():
-                    shutil.rmtree(directory)
-            (root / "decor2hl7.json").unlink()
+            # The runtime needs no specification workspace, but consumes the
+            # original authored site and SQL files directly.
+            shutil.rmtree(relocated / "workspace")
 
             ns = {"h": "urn:hl7-org:v3"}
             for path in out_dir.glob("*.xml"):

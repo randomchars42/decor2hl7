@@ -5,7 +5,7 @@ mapping interface, see [Canonical stage handoffs](handoff-contracts.md). The
 following describes the operational pipeline.
 
 Site input configuration, portable target mapping, and runtime operation have
-different owners. Runtime consumes a checked compiled deployment and local connection settings;
+different owners. Runtime consumes the compiled execution files, authored site files and local connection settings;
 it never accesses ART-DECOR XML or services.
 
 Related decisions: DEC-002, DEC-005, DEC-006, DEC-007, DEC-034, DEC-035,
@@ -47,97 +47,56 @@ primary row. Source order alone never selects a scalar clinical fact. Repeated
 group minima and maxima are checked independently within every parent occurrence;
 required children of inactive optional groups remain inactive.
 
-### Compile a deployment
+### Validate and hand over the site configuration
 
-Stage 1 first publishes the execution files from the reviewed mapping:
-```bash
-decor2hl7-spec compile-template --output portable
-```
-Share this entire directory with the site administrator. It contains
-`input-definition.json` (selected identity, input fields/occurrences, value domains,
-declared site values and identifier roots) and `template.json`
-(ordered XML particle tree, slots, expressions, assignments and narratives). The full dataset and
-CDA models, provenance, source artifacts and formal validation rules stay in
-Stage 1. The portable products retain reviewed mapping targets, construction
-defaults, declared site placeholders and executable system, datatype and
-narrative dependencies only. Unreachable optional particle expansions are
-removed without changing the source indices of surviving particles. Stage 2
-reads only constraints for site configuration; the template
-is passed through unchanged. The site needs neither the reviewed mapping and
-lock nor the original specification workspace. All site commands accept
-`--portable PATH`; the default is `ROOT/portable`.
-
-After reviewing the site inputs, compile a new site-owned deployment:
+Stage 1 publishes `input-definition.json` and `template.json` together with
+`compile-template --output DIRECTORY`. The latter retains the ordered
+particle tree, slots, assignments, narratives and assertion-context markers.
+The full model, mapping lock, specification evidence and formal validation
+rules remain in Stage 1. Stage 2 reads only the input definition:
 
 ```bash
-decor2hl7-site compile-deployment --output /data/deployment-2026.1.2
+decor2hl7-site check-site --input-definition /data/compiled/input-definition.json \
+  --site-config /data/site/site.json
 ```
 
-The combined entry point exposes the same command. It accepts `--portable`
-and `--site-config` overrides. Stage 1 checks the selected mapping lock and
-portable model/mapping. Stage 2 checks site-owned input/configuration and
-required placeholder values without compiling the CDA. Local CDA values or
-fallbacks for undeclared targets are rejected. Stage 1 determines activation; the site uses one values object. This
-is a static operation: it does not connect to a database, execute SQL, inspect
-a patient snapshot, send documents or touch state. Query files for an active
-ODBC or SQLite adapter must exist and be valid UTF-8 (with or without BOM).
+The checker admits explicitly authored input, policy, and declared site
+values, and checks active SQL files for existence and UTF-8 encoding.
+SQL paths are relative to `site.json` and must resolve within its directory.
+Stage 2 does not connect to a database, execute queries, read CSV data, load the
+template, write state, copy files or change the reviewed portable artifacts.
+No packaging, manifest or additional stored representation is needed.
 
-The new directory is published atomically and must not already exist. To
-change the reviewed policy, edit the original setup files and compile to a
-new directory, rather than editing the generated products:
+Stage 3 consumes the unchanged compiled artifact pair through `--portable`,
+and `--site-config` directly. Source-only and delivery-only commands require
+`--input-definition` rather than the template directory. Local database and
+transport details belong to an explicit `--connections` file with only
+`source` and `transport` objects. Database filenames and local spool paths
+resolve relative to that file, not any workspace. Supply CSV input with
+`--input`; it is not an implicit connection setting.
+Keep approved compiled artifacts and site files versioned and unchanged
+during operation. The runtime owns no compiler and requires no manifest
+or checksum for admission. Fingerprint actual loaded execution semantics for
+change detection. Conformance assets never cross into the runtime.
 
-```text
-DEPLOYMENT/
-├── input-definition.json     identity, dataset, domains and declared site requirements
-├── template.json        prepared element, binding and narrative plans
-├── site.json            frozen input, CDA and operation policy, without connection settings
-└── sql/                 configured active SQL files, copied byte-for-byte
-```
+### Explicit paths and convenience config
 
-The original SQL file paths are resolved using the same transaction-site
-directory or explicit override as extraction. Files keep their exact bytes;
-only their paths in the compiled site policy are rewritten to numbered
-relative filenames. The source-to-query association is unchanged. For CSV-only
-input no SQL is copied. Query content is not generated, rewritten or validated
-against a database at compile time.
+Stages 2 and 3 commands accept `--config PATH`, a flat JSON object of path strings.
+Allowed keys are `portable`, `input_definition`, `site_config`, `connections`,
+`runtime_dir`, `input`, `output`, `report`, `records`, and `snapshot_output`.
+Relative paths resolve beside the config file; flag paths resolve from the
+current directory. Explicit flags win. An input-definition-only command may
+derive its filename from the config's portable path when no input definition
+is specified. Extra valid paths for other commands are ignored; unknown keys,
+empty strings and nonstrings are rejected. No implicit config search or
+policy overrides exist. Only Stage 1 reads its `decor2hl7.json` workspace.
 
-The JSON template stores one ordered particle tree, with logical slots,
-expressions and construction assignments linked by reference.
-Physical particle order and the diagnostic assertion-context markers of
-retained particles survive projection so Stage 1 can validate diagnostic output against its full models;
-the assertions themselves are not deployed. The two portable files are copied
-unchanged. There is no deployment manifest, inventory or checksum verification.
-The runtime-owned reader loads the required named products and reconstructs the existing plan
-types without compiling the mapping or physical/narrative rules again. Target
-locations and subtree membership are simple indexes derived from the retained
-canonical tree at load time, not duplicated in the JSON.
-Distribute only trusted compiled deployments and keep the files together.
-The Stage 3 code has no specification or site workflow dependency. The site
-compiler uses only the input definition, not the runtime plan reader or
-renderer. Stage-specific CLIs can operate with only their own stage package
-and required shared modules; verification across stages invokes the other
-CLIs explicitly.
-
-Private connection fields (ODBC DSN/server/driver/database/login and
-environment-variable selector, SQLite database filename, HTTP URL/headers,
-and spool destination) belong to runtime-only `connections.json`; no
-credential file, connection-setting digest or source database is generated.
-The artifact still contains local identifiers, site data mappings and SQL, so
-keep it access-controlled and do not embed credentials in those fields or SQL.
-Conformance packages, XSLT and validator manifests remain in the specification
-workspace. They are never copied into the runtime deployment.
-
-Runtime consumes this contract directly. Put it at `ROOT/deployment` or pass
-`--deployment PATH` to each runtime command. The identity in `input-definition.json`
-determines the release and transaction independently of workspace selection. Runtime
-`--connections PATH` selects local database connection and receiver
-destination settings; without an override it reads `ROOT/connections.json`
-if present. It can contain `source`, `transport` and optional `input_directory`. For SQLite, relative database paths are resolved beside
-that JSON; relative spool paths are anchored at the operational root. Source
-and transport adapters and all other policy are compiled. Changing policy,
-SQL or mappings requires compiling a new deployment; changing connection
-settings does not. Document fingerprints use the actual loaded execution
-constraints and template; there is no migration of prior fingerprints.
+The runtime directory is independent of all input paths. Mutating operations
+require it and create `state/` and release/transaction-scoped `out/` as
+needed. Standalone extraction, input checks, construction and preflight do
+not require a runtime directory. Status requires only the runtime directory
+and checks sidecars across its output tree. Delivery uses identity, site
+policy and transport settings without parsing the template or accessing SQL.
 
 ### Optional database source stage
 
@@ -167,7 +126,7 @@ terminology, unit, and clinical normalization remain owned by `runtime.input.ing
 Native SQLite uses `input.adapter: sqlite` and a non-empty `source.database`
 filename. Absolute filenames are accepted; relative filenames resolve beside
 the actual `connections.json`, including `--connections` overrides.
-SQL paths resolve against the deployed site bundle. SQLite never imports `pyodbc` and needs no ODBC driver. ODBC installation
+SQL paths resolve beside the authored site configuration. SQLite never imports `pyodbc` and needs no ODBC driver. ODBC installation
 uses the optional `odbc` package extra.
 
 The SQLite file must already exist and contain a valid database. The adapter
@@ -237,19 +196,19 @@ specification conformance.
 
 ## Runtime
 
-`check-deployment` loads the required execution products and restores the prepared plans.
+`check-runtime` loads the required execution products and restores the prepared plans.
 It checks a configured ODBC or SQLite source by checking the query files and
-opening a connection. Run it as `decor2hl7 check-deployment` or
-`decor2hl7-runtime check-deployment` in deployed workspaces. Stage 1 `check-cda-mapping` checks the release cache and compiled-to-source parity. Stage 2 `check-site` checks static site configuration. Runtime `check-input` checks only input normalization, without needing the execution template or opening source connections.
+opening a connection. Run it as `decor2hl7 check-runtime --config config.json` or
+`decor2hl7-runtime check-runtime --config config.json`. Stage 1 `check-cda-mapping` checks the release cache and compiled-to-source parity. Stage 2 `check-site` checks static site configuration. Runtime `check-input` checks only input normalization, without needing the execution template or opening source connections.
 
-Loading the deployment checks the stable shapes of its constraints, mappings,
+Loading execution inputs checks the stable shapes of its constraints, mappings,
 site policy and restored plans. The returned bundle has named products; malformed
 nested executable data fails before ingestion. These structural checks do not
-replace terminology, occurrence or construction validation. Each command admits
-one bundle and reuses it for recovery, transformation and delivery; runtime
+replace terminology, occurrence or construction validation. Each operation admits
+one set of execution inputs and reuses it for recovery, transformation and delivery; runtime
 functions receive explicit options rather than parser argument objects.
 
-State-changing commands take an exclusive, nonblocking workspace lock. POSIX
+State-changing commands take an exclusive, nonblocking runtime lock. POSIX
 uses a file lock and Windows locks a byte in the same `.runtime.lock` file.
 Both reject an overlapping run and release the lock when the command exits.
 
@@ -270,7 +229,7 @@ contributions and references.
 Configuration errors remain systemic; patient-specific
 assignment and rendering failures remain isolated to the record. The specification compilation command persists these plans. There is no state migration.
 Source-stream identity continues to use connection identity and SQL content;
-the snapshot configuration digest reflects the actual compiled SQL paths.
+the snapshot configuration digest reflects the actual authored SQL paths.
 
 The runtime sequence is:
 
@@ -298,7 +257,7 @@ preventing unchanged duplicate output.
 current stream revision, append-only version history, exact current and prior
 CDA identities, delivery status, and a run ledger. Only the current SQLite
 schema is supported; legacy JSON state and older schemas require an explicit
-external conversion rather than an automatic migration. A workspace lock prevents overlapping transforming or delivering commands.
+external conversion rather than an automatic migration. A runtime lock prevents overlapping transforming or delivering commands.
 
 `status` reports `delivered_documents` and `pending_documents`. The delivery count
 includes durable spool publication. Both status and explicit resend consult
@@ -333,7 +292,7 @@ same `setId` root and extension, creates a new document `id`, and renders a CDA
 compiled document admits the root `relatedDocument` slot.
 
 For diagnostic runs, `transform --report PATH` writes a new JSON file outside
-the compiled deployment. It contains the run summary and per-record status,
+the compiled artifact directory. It contains the run summary and per-record status,
 normalized records and field-presence names, conversion diagnostics, actual
 binding target names for newly rendered documents (before system/fallback/narrative
 additions), emitted document paths, rendering warnings or errors, actual CDA
@@ -402,7 +361,7 @@ compiled models, validator assets, reviewed mapping and lock. It retains exact
 identities and validates the source manifests, closure and mapping admission.
 Its generated SQLite source and site bundle come only from the authored
 scenario, not from the source workspace's site configuration. The output includes
-an independent `workspace/`, producer-side `input/source.sqlite`, mapping fixture,
+an independent specification `workspace/`, sibling `portable/`, `site/`, path-only `config.json`, private `connections.json`, producer-side `input/source.sqlite`, mapping fixture,
 scenario snapshot, instructions and `integration-test.json` with initial file
 checksums and semantic model/mapping hashes. No source runtime state, pending
 documents or delivery history is copied. Existing destinations and overlapping
@@ -413,7 +372,7 @@ The shared packaged SQLite builder stores the scenario's raw strings as TEXT
 and generates queries from its explicit case joins. It does not infer clinical
 semantics. A fixed, timezone-qualified write timestamp, explicit extraction lower
 bound and disabled snapshot-advance guard permit synthetic replay and correction
-exercises. Generated site paths are relative to the new setup, and local spool
+exercises. Generated site paths are relative to the site file, and local spool
 delivery is the default. `--receiver-url` only configures explicit HTTP delivery;
 setup itself extracts, transforms and sends nothing.
 

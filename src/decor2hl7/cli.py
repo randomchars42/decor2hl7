@@ -8,7 +8,7 @@ from typing import Sequence
 
 from .lib.io import explicit_path
 from .cli_support import (
-    Command, add_configuration_overrides, command_parser, run_cli, workspace_root,
+    Command, add_mapping_override, command_parser, run_cli, workspace_root,
 )
 from .i18n import Translator, message as _msg
 from .runtime.cli import COMMANDS as RUNTIME_COMMANDS
@@ -27,7 +27,7 @@ def cmd_setup_integration_test(args: argparse.Namespace) -> int:
     )
     _say(_msg("cli.integration_created", path=output))
     _say(_msg("cli.integration_read_instructions", path=output / "README.md"))
-    print(json.dumps({"workspace": str(output / "workspace"), "cases": result["cases"]}))
+    print(json.dumps({"workspace": str(output / "workspace"), "config": str(output / "config.json"), "cases": result["cases"]}))
     return 0
 
 
@@ -37,11 +37,11 @@ def _setup_integration_test_options(parser: argparse.ArgumentParser, translator:
     parser.add_argument("--scenario", default="valid-reference-cases", help=help_text("cli.integration_scenario_help"))
     parser.add_argument("--written-at", default="2026-06-01T12:00:00Z", help=help_text("cli.sqlite_fixture_written_at_help"))
     parser.add_argument("--receiver-url", help=help_text("cli.integration_receiver_help"))
-    add_configuration_overrides(parser, translator, site=False)
+    add_mapping_override(parser, translator)
 
 
 _COMBINED_COMMANDS = (
-    Command("setup-integration-test", "cli.integration_help", cmd_setup_integration_test, _setup_integration_test_options),
+    Command("setup-integration-test", "cli.integration_help", cmd_setup_integration_test, _setup_integration_test_options, workspace=True),
 )
 
 _COMMANDS = (*SPECIFICATION_COMMANDS, *SITE_COMMANDS, *RUNTIME_COMMANDS, *_COMBINED_COMMANDS)

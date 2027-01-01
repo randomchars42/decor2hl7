@@ -70,28 +70,21 @@ decor2hl7 --output-language de init
 This setting is independent of ART-DECOR retrieval language and CDA document
 language. See [Output language and technical terminology](docs/topics/output-language.md).
 
-The workspace separates generated specification/model products, portable
-mapping decisions, site configuration, test output, runtime output, and state:
+Only the specification workflow uses a workspace:
 
 ```text
 WORKSPACE/
-├── decor2hl7.json                   version / transaction selection and
-|                                    reviewed local model extensions
+├── decor2hl7.json                   version / transaction and reviewed extensions
 ├── config/                          acquisition hints and reviewed overlays
 ├── spec/<release>/                  fetched cache and transaction closures
-├── model/<release>/<transaction>/   generated models, audit data, and proposal
+├── model/<release>/<transaction>/   compiled models, audit and proposal
 ├── mapping/<release>/<transaction>/ reviewed portable target mapping
-├── site/<release>/<transaction>/    authored site.json and optional SQL
-├── portable/                        specification execution files
-├── deployment/                      checked runtime products
-├── connections.json                 private runtime connections (optional)
-├── test/<release>/<transaction>/    isolated mapping verification
-├── out/<release>/<transaction>/     generated runtime documents
-└── state/                           SQLite lineage, snapshots, runs, quarantine
+└── test/<release>/<transaction>/    mapping verification and formal validation
 ```
 
-Generated `spec/`, `model/`, `test/`, and `out/` content can be rebuilt.
-Preserve reviewed mapping and site configuration before removing a workspace.
+Preserve reviewed mappings and configuration before deleting a workspace.
+Stage 2 requires no workspace. Stage 3 uses an explicitly selected persistent
+runtime directory for output and lineage, with no initialization step.
 
 ## Command overview
 
@@ -101,10 +94,10 @@ also provides three optional entry points with stage-specific help.
 | Stage | Entry point | Example |
 | --- | --- | --- |
 | Specification and mapping | `decor2hl7-spec` | `decor2hl7-spec check-cda-mapping` |
-| Site input configuration | `decor2hl7-site` | `decor2hl7-site check-site` |
-| Runtime operation | `decor2hl7-runtime` | `decor2hl7-runtime check-deployment` |
+| Site input configuration | `decor2hl7-site` | `decor2hl7-site check-site --config config.json` |
+| Runtime operation | `decor2hl7-runtime` | `decor2hl7-runtime check-runtime --config config.json` |
 
-Use the same global options and command arguments with either entry point.
+The same command definitions are used by the combined and stage-specific CLIs. Only specification commands accept `--root`.
 `setup-integration-test` is the combined CLI command for cross-stage rehearsals.
 
 ```bash
@@ -143,67 +136,88 @@ decor2hl7-spec compile-template --output portable
 #
 # Stage 2: site configuration, once per site
 #
-
 # Author site.json and any required SQL yourself.
-# No source data or mapping guesses are needed.
-decor2hl7-site check-site
-
-# Compile the reviewed site into a new deployment directory
-decor2hl7 compile-deployment --output deployment
-
-# Isolated mapping verification with matching packaged cases
-decor2hl7 setup-test --scenario valid-reference-cases
-decor2hl7 test-cda-mapping
-
-# Independent SQLite integration rehearsal from this reviewed setup
-decor2hl7 setup-integration-test --output /tmp/decor2hl7-integration
+decor2hl7-site check-site \
+  --input-definition /data/compiled/input-definition.json \
+  --site-config /data/site/site.json
 
 #
 # Stage 3: runtime operation
 #
+decor2hl7-runtime check-runtime \
+  --portable /data/compiled --site-config /data/site/site.json \
+  --connections /etc/decor2hl7/connections.json
 
-decor2hl7-runtime check-deployment
-decor2hl7-runtime check-input --input /data/clinical-export
-decor2hl7-runtime extract-source --output /data/snapshots/review-1
-decor2hl7-runtime transform --input /data/clinical-export
-decor2hl7-runtime send
-decor2hl7-runtime status
+decor2hl7-runtime transform \
+  --portable /data/compiled --site-config /data/site/site.json \
+  --input /data/clinical-export --runtime-dir /var/lib/decor2hl7
 ```
 
-The specification-owned `compile-template` command validates the reviewed
-mapping and prepares static CDA assignments, tree and narrative rules. Share
-only its `portable/` directory (`input-definition.json`, `template.json`)
-with a site; the selection, lock, mapping review and ART-DECOR cache stay at
-the specification, along with the full compiled models. Stage 2 reads only
-`input-definition.json` for site configuration and passes the template through unchanged.
-Stage 2 accepts `--portable PATH` on all site commands
-(default `ROOT/portable`). Its `compile-deployment` command copies these files
-unchanged and adds checked site.json and active SQL in
-a new deployment directory. No deployment manifest or checksum verification
-is needed. Runtime restores the prepared products without
-compilation. Mapping-fixture verification uses authored normalized records with the runtime construction diagnostic in a disposable directory, then validates actual output through the specification CLI. No site compilation, ingestion or state is involved. Formal dataset and CDA validation
-are separate from execution. Use `decor2hl7-spec validate-dataset REPORT` or
-`validate-transformation REPORT` on a fresh diagnostic `transform --report REPORT`,
-and `decor2hl7-spec validate-cda XML...` with the selected specification workspace
-for XSD and Schematron. The runtime deployment contains no conformance validators. The default is `ROOT/deployment`; pass
-`--deployment PATH` on any runtime command to use another directory. Local
-connection settings belong in `ROOT/connections.json` or the explicit
-`--connections PATH`. Previous site and flat record formats are not supported. Recompile to a new directory when SQL, mappings or
-transformation policy change. See
-[Compile a deployment](docs/topics/input-runtime-and-delivery.md#compile-a-deployment).
+Use the actual directory produced by `compile-template --output` (the examples
+above assume `/data/compiled`). It contains `input-definition.json` and
+`template.json`, which must be kept together. Stage 2 needs only the definition
+and authored configuration; it reads no source records and produces no files.
+SQL paths are relative to the authored site file. Runtime consumes the original
+reviewed files, without packaging, recompilation, or access to the full models.
 
-`check-deployment` loads the required execution files and checks any configured
-source connection. `check-cda-mapping` verifies release integrity and compiled-to-source parity; `check-site` checks only site configuration and SQL files; `check-input` checks and normalizes a real input snapshot using the deployment.
+### Optional path configuration
 
-Use `decor2hl7 run --input /data/clinical-export --send` only after the separate
-validation and delivery steps are understood for the deployment.
-For a configured ODBC or SQLite source, `decor2hl7 run-source --send` performs
-bounded extraction into a replayable atomic snapshot and then uses the identical
-ingestion, transformation, delivery, and SQLite lineage pipeline. See the
-[site configuration guide](docs/user/site-configuration.md#3-add-database-extraction-when-needed)
-for native SQLite input. The [testing guide](docs/user/testing.md#build-a-runnable-sqlite-baseline)
-explains the packaged scenarios, independent setup command, local spool and
-optional receiver rehearsal.
+Instead of repeating path flags, place the following flat JSON in a
+`config.json` anywhere suitable:
+
+```json
+{
+  "portable": "/data/compiled",
+  "site_config": "/data/site/site.json",
+  "connections": "/etc/decor2hl7/connections.json",
+  "runtime_dir": "/var/lib/decor2hl7",
+  "input": "/data/clinical-export"
+}
+```
+
+```bash
+decor2hl7-site check-site --config config.json
+decor2hl7-runtime check-runtime --config config.json
+decor2hl7-runtime check-input --config config.json
+decor2hl7-runtime transform --config config.json --report /data/review.json
+decor2hl7-runtime send --config config.json
+decor2hl7-runtime status --config config.json
+```
+
+The config accepts path strings only, using the flag name with underscores
+instead of hyphens: `portable`, `input_definition`, `site_config`,
+`connections`, `runtime_dir`, `input`, `output`, `report`, `records`,
+`snapshot_output`. Unknown keys, nonstrings and empty paths are errors.
+Relative paths are resolved beside the config file, explicit flag paths
+relative to the current directory. Each command uses only its applicable
+paths; explicit flags always override config values. For commands requiring
+`input_definition`, the config can specify that file or derive it from its
+`portable` directory. No config file is loaded implicitly. No clinical policy,
+credentials or non-path options belong in it.
+
+The runtime directory contains `out/<release>/<transaction>/` and `state/`.
+Keep these together and retain them across specification revisions of the same
+delivery stream. Keep independent sites/streams in separate runtime directories.
+Version the reviewed site files and compiled artifact directories; do not edit
+them during operation. Private credentials belong only in the explicitly
+selected `connections.json`; database and spool paths are relative to that file.
+Neither runtime nor site commands look for a specification workspace.
+
+For configured ODBC or SQLite sources, use `extract-source --config config.json
+--output /data/snapshots/review-1` for standalone extraction and `run-source
+--config config.json --send` for scheduled extraction, normalization and delivery.
+A combined CSV run uses `run --config config.json --send`. Only enable sending
+after independent validation and receiver-specific checks.
+
+Stage 1 tests are independent: `setup-test --scenario valid-reference-cases`
+and `test-cda-mapping` exercise authored normalized records using runtime
+`construct`, then validate actual output through the specification CLI.
+Use `validate-dataset REPORT`, `validate-transformation REPORT` and
+`validate-cda XML...` in the matching specification workspace. Runtime
+construction is not independent clinical conformance. The combined
+`setup-integration-test --output DIRECTORY` creates a synthetic SQLite rehearsal
+with separate specification, portable, site and runtime paths and a convenience
+config. See the [testing guide](docs/user/testing.md#build-a-runnable-sqlite-baseline).
 
 ## Project maintenance
 

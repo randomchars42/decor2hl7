@@ -6,10 +6,9 @@ import argparse
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from ..cli_support import workspace_root
 from ..i18n import Translator, message as _msg
 from ..ui import out as _out
-from .configuration import admit_deployment
+from .configuration import load_execution
 from . import source
 
 
@@ -19,14 +18,13 @@ def configured_source_errors(
     config_dir: Path,
     *,
     output_language: str,
-    connection_allowed: bool = True,
 ) -> list[str]:
     errors: list[str] = []
     source_config = site.get("input", {})
     if isinstance(source_config, Mapping) and source_config.get("adapter") in ("odbc", "sqlite"):
         query_problems = source.query_errors(site, query_dir)
         errors.extend(query_problems)
-        if not query_problems and connection_allowed:
+        if not query_problems:
             try:
                 source.check_connection(
                     site, config_dir, output_language=output_language,
@@ -49,18 +47,16 @@ def report_configuration(errors: Sequence[str]) -> int:
     return 0
 
 
-def cmd_check_deployment(args: argparse.Namespace) -> int:
-    root = workspace_root(args)
-    runtime = admit_deployment(root, args.deployment, args.connections)
-    bundle = runtime.compiled
+def cmd_check_runtime(args: argparse.Namespace) -> int:
+    runtime = load_execution(args.portable, args.site_config, args.connections, source=True)
     errors = configured_source_errors(
-        runtime.site, runtime.directory, runtime.connection_dir,
+        runtime.site, runtime.query_dir, runtime.connection_dir,
         output_language=args.output_language,
     )
     _out(f"{runtime.release['key']} / {runtime.transaction['key']}")
-    _out(f"{_msg('ui.model_datapoints')} {len(bundle.model.get('fields', {}))}")
-    _out(f"Input mapped: {len(bundle.site['input']['fields'])}")
-    bindings = bundle.template.bindings
+    _out(f"{_msg('ui.model_datapoints')} {len(runtime.model.get('fields', {}))}")
+    _out(f"Input mapped: {len(runtime.site['input']['fields'])}")
+    bindings = runtime.template.bindings
     _out(f"{_msg('ui.deployment_field_bindings')} {len(bindings.fields)}")
     _out(f"{_msg('ui.deployment_structure_bindings')} {len(bindings.structures)}")
     _out(f"CDA target defaults: {len(bindings.target_defaults)}")

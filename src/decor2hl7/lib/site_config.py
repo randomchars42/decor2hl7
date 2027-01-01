@@ -132,3 +132,17 @@ def check_site_shape(value: Any, definition: Mapping[str, Any], fields: Mapping[
             raise ValueError("transport.timeout must be a positive integer for http-post")
     if errors := construction_configuration_errors(site, definition):
         raise ValueError("\n".join(errors))
+
+
+def check_query_files(site: Mapping[str, Any], directory: Path) -> None:
+    """Check user-authored SQL paths relative to site.json, not source data."""
+    if site["input"]["adapter"] == "csv":
+        return
+    from ..i18n import message
+    for source in site["input"]["sources"].values():
+        path = (directory / source["path"]).resolve()
+        if not path.is_relative_to(directory.resolve()):
+            raise ValueError(message("ui.site_query_outside", path=path))
+        if not path.is_file():
+            raise ValueError(message("ui.deployment_query_missing", path=path))
+        path.read_bytes().decode("utf-8-sig")

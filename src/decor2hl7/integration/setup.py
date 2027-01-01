@@ -27,7 +27,6 @@ from ..specification.workspace import (
     load_settings,
     selected_release,
     selected_transaction,
-    transaction_site_dir,
 )
 from ..specification.workspace import (
     release_spec_dir,
@@ -83,14 +82,14 @@ def setup_integration_test(
         expected["scenario"]["source"] = "scenario"
         write_json(fixture / "expected.json", expected)
         workspace = staging / "workspace"
-        bundle = transaction_site_dir(workspace, release, transaction)
+        bundle = staging / "site"
         evidence = create_source(fixture, bundle, written_at=written_at)
         database = staging / "input" / "source.sqlite"
         database.parent.mkdir()
         (bundle / "source.sqlite").rename(database)
         site = load_json(bundle / "site.json")
-        connections: dict[str, Any] = {"source": {"database": os.path.relpath(database, workspace)},
-                       "input_directory": "../fixture/input", "transport": {"directory": "spool"}}
+        connections: dict[str, Any] = {"source": {"database": os.path.relpath(database, staging)},
+                       "transport": {"directory": "runtime/spool"}}
         site["input"]["extraction"]["window_days"] = 36500
         if receiver_url is not None:
             site["transport"] = {"adapter": "http-post", "timeout": 120}
@@ -101,7 +100,7 @@ def setup_integration_test(
             raise ValueError(error)
         write_json(bundle / "site.json", site)
         (bundle / "connections.json").unlink()
-        write_json(workspace / "connections.json", connections)
+        write_json(staging / "connections.json", connections)
         errors = verify_manifest(spec_dir)
         if errors:
             raise ValueError(_msg("cli.integration_invalid", details="\n".join(errors)))
@@ -138,18 +137,24 @@ def setup_integration_test(
         compiler_inputs(copied_spec, transaction_spec_dir(workspace, release, transaction))
 
         from ..specification.template import compile_template
-        compile_template(workspace, workspace / "portable")
-        compiled = _stage_cli("site", workspace, "en", "compile-deployment", "--output", str(workspace / "deployment"))
-        if compiled.returncode:
-            raise ValueError(compiled.stderr.strip() or compiled.stdout.strip())
+        compile_template(workspace, staging / "portable")
+        write_json(staging / "config.json", {
+            "portable": "portable", "site_config": "site/site.json",
+            "connections": "connections.json", "runtime_dir": "runtime",
+            "input": "fixture/input",
+        })
+        checked = _stage_cli("site", None, "en", "check-site", "--config", str(staging / "config.json"))
+        if checked.returncode:
+            raise ValueError(checked.stderr.strip() or checked.stdout.strip())
 
-        prefix = ["decor2hl7-runtime", "--root", str(output / "workspace")]
+        prefix = ["decor2hl7-runtime"]
+        config = ["--config", "config.json"]
         since = evidence["written_at"][:10]
         commands = {
-            "check": shlex.join([*prefix, "check-deployment"]),
-            "prepare": shlex.join([*prefix, "run-source", "--since", since]),
-            "publish": shlex.join([*prefix, "run-source", "--since", since, "--send"]),
-            "status": shlex.join([*prefix, "status"]),
+            "check": shlex.join([*prefix, "check-runtime", *config]),
+            "prepare": shlex.join([*prefix, "run-source", *config, "--since", since]),
+            "publish": shlex.join([*prefix, "run-source", *config, "--since", since, "--send"]),
+            "status": shlex.join([*prefix, "status", *config]),
         }
         receiver_note = _msg("markdown.integration_receiver_note") if receiver_url else ""
         (staging / "README.md").write_text(_msg(
@@ -162,7 +167,7 @@ def setup_integration_test(
             "release": release, "transaction": transaction,
             **evidence,
             "workspace": "workspace", "database": "input/source.sqlite",
-            "fixture": "fixture", "transport": site["transport"],
+            "fixture": "fixture", "config": "config.json", "transport": site["transport"],
             "model_sha256": json_digest(model), "cda_sha256": json_digest(cda),
             "mapping_sha256": json_digest(mapping),
             "files": {

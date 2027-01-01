@@ -21,10 +21,13 @@ def out_dir(root: Path) -> Path:
 
 
 class RuntimeRecoveryTests(unittest.TestCase):
-    def prepare(self, root: Path, *, deployment: bool = True) -> Path:
+    def prepare(self, root: Path, *, portable: bool = True) -> Path:
         # A small canonical deployment fixture, independent of the setup stages.
-        if deployment:
-            shutil.copytree(Path(__file__).parent / "fixtures/deployment", root / "deployment")
+        if portable:
+            shutil.copytree(Path(__file__).parent / "fixtures/portable", root / "portable")
+        shutil.copytree(Path(__file__).parent / "fixtures/site", root / "site")
+        write_json(root / "config.json", {"portable": "portable", "site_config": "site/site.json",
+                                         "connections": "connections.json", "runtime_dir": "."})
         source = root / "source"
         source.mkdir()
         write_json(root / "connections.json", {
@@ -37,10 +40,10 @@ class RuntimeRecoveryTests(unittest.TestCase):
             connection.execute("INSERT INTO cases VALUES ('case', 'First note', '2026-06-01T12:00:00+00:00')")
         return database
 
-    def run_source(self, root: Path, *, send: bool = True, deployment: Path | None = None) -> tuple[int, str]:
+    def run_source(self, root: Path, *, send: bool = True, portable: Path | None = None, site_config: Path | None = None) -> tuple[int, str]:
         output = StringIO()
         with redirect_stdout(output), redirect_stderr(output):
-            status = runtime_main(["--root", str(root), "run-source", "--since", "2026-01-01", *(["--deployment", str(deployment)] if deployment else []), *(["--send"] if send else [])])
+            status = runtime_main(["run-source", "--config", str(root / "config.json"), "--since", "2026-01-01", *(["--portable", str(portable)] if portable else []), *(["--site-config", str(site_config)] if site_config else []), *(["--send"] if send else [])])
         return status, output.getvalue()
 
     def test_runtime_restores_all_three_plans_once_for_multiple_records(self) -> None:
@@ -51,10 +54,10 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connection.execute(
                     "INSERT INTO cases VALUES ('second', 'Second note', '2026-06-02T12:00:00+00:00')"
                 )
-            from decor2hl7.runtime.deployment import load_deployment
+            from decor2hl7.runtime.configuration import load_execution
             from decor2hl7.runtime import template
             with (
-                patch("decor2hl7.runtime.configuration.load_deployment", wraps=load_deployment) as load,
+                patch("decor2hl7.runtime.execution.load_execution", wraps=load_execution) as load,
                 patch.object(template, "read_tree", wraps=template.read_tree) as tree,
                 patch.object(template, "read_bindings", wraps=template.read_bindings) as bindings,
                 patch.object(template, "read_narratives", wraps=template.read_narratives) as narratives,
@@ -78,7 +81,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             snapshot = root / "input"
             snapshot.mkdir()
             (snapshot / "cases.csv").write_text("case_id,note\ncase,First note\n")
-            args = ["--root", str(root), "transform", "--input", str(snapshot)]
+            args = ["transform", "--config", str(root / "config.json"), "--input", str(snapshot)]
             first = root / "transform.json"
             output = StringIO()
             with redirect_stdout(output), redirect_stderr(output):
@@ -112,7 +115,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             before = (document.read_bytes(), document.with_suffix(".json").read_bytes())
             self.assertEqual(state.load_state(root / "state")["documents"], {})
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-                self.assertEqual(runtime_main(["--root", str(root), "run-source", "--since", "2026-01-01", "--dry-run"]), 0)
+                self.assertEqual(runtime_main(["run-source", "--config", str(root / "config.json"), "--since", "2026-01-01", "--dry-run"]), 0)
             self.assertEqual(state.load_state(root / "state")["documents"], {})
             status, output = self.run_source(root)
             self.assertEqual(status, 0, output)
@@ -169,11 +172,11 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(self.run_source(root)[0], 0)
             output = StringIO()
             with redirect_stdout(output), redirect_stderr(output):
-                self.assertEqual(runtime_main(["--root", str(root), "status"]), 0)
+                self.assertEqual(runtime_main(["status", "--config", str(root / "config.json")]), 0)
             self.assertEqual(json.loads(output.getvalue())["pending_documents"], 0)
             output = StringIO()
             with redirect_stdout(output), redirect_stderr(output), patch("decor2hl7.runtime.transport.send") as send:
-                self.assertEqual(runtime_main(["--root", str(root), "send"]), 0)
+                self.assertEqual(runtime_main(["send", "--config", str(root / "config.json")]), 0)
             send.assert_not_called()
             self.assertEqual(json.loads(output.getvalue()), {"sent": 0, "failed": 0})
             self.assertEqual(len(list(out_dir(root).glob("*.xml"))), 2)
@@ -189,7 +192,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             write_json(sidecar, info)
             output = StringIO()
             with redirect_stdout(output), redirect_stderr(output):
-                self.assertEqual(runtime_main(["--root", str(root), "status"]), 2)
+                self.assertEqual(runtime_main(["status", "--config", str(root / "config.json")]), 2)
             self.assertIn("state_key", output.getvalue())
 
     def test_runtime_uses_local_connection_but_compiled_policy_and_sql(self) -> None:
@@ -198,7 +201,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             site_path = self.prepare(root)
             isolated = root / "operational"
             isolated.mkdir()
-            deployment = root / "deployment"
+            portable = root / "portable"
             shutil.copyfile(site_path.parent / "source.sqlite", isolated / "other.sqlite")
             with sqlite3.connect(isolated / "other.sqlite") as connection:
                 connection.execute("UPDATE cases SET note = 'New datasource'")
@@ -208,7 +211,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 "transport": {"directory": "spool"},
             })
             output = StringIO()
-            args = ["--root", str(isolated), "run-source", "--deployment", str(deployment),
+            args = ["run-source", "--runtime-dir", str(isolated), "--portable", str(portable), "--site-config", str(root / "site/site.json"),
                     "--connections", str(connection_path), "--since", "2026-01-01", "--send"]
             with redirect_stdout(output), redirect_stderr(output):
                 self.assertEqual(runtime_main(args), 0, output.getvalue())
@@ -232,26 +235,26 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(status, 2, output)
             self.assertIn("unknown", output)
             extract.assert_not_called()
-            site["transport"] = {"directory": "deployment/spool"}
+            site["transport"] = {"directory": "portable/spool"}
             write_json(path, site)
             status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
-            self.assertIn("outside the compiled deployment", output)
-            self.assertFalse((root / "deployment/spool").exists())
+            self.assertIn("outside the compiled artifacts", output)
+            self.assertFalse((root / "portable/spool").exists())
             site["transport"]["directory"] = "spool"
             write_json(path, site)
             output_buffer = StringIO()
             with redirect_stdout(output_buffer), redirect_stderr(output_buffer):
-                self.assertEqual(runtime_main(["--root", str(root), "extract-source", "--output",
-                                               str(root / "deployment/snapshot")]), 2)
-            self.assertIn("outside the compiled deployment", output_buffer.getvalue())
-            self.assertFalse((root / "deployment/snapshot").exists())
+                self.assertEqual(runtime_main(["extract-source", "--config", str(root / "config.json"), "--output",
+                                               str(root / "portable/snapshot")]), 2)
+            self.assertIn("outside the compiled artifacts", output_buffer.getvalue())
+            self.assertFalse((root / "portable/snapshot").exists())
 
     def test_source_switch_and_query_change_have_independent_watermarks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             site_path = self.prepare(root)
-            config = root / "deployment/site.json"
+            config = root / "site/site.json"
             site = load_json(config)
             site["input"]["extraction"]["require_snapshot_advance"] = True
             write_json(config, site)
@@ -271,44 +274,44 @@ class RuntimeRecoveryTests(unittest.TestCase):
             status, output = self.run_source(root)
             self.assertEqual(status, 2, output)
             revised = root / "revised"
-            shutil.copytree(root / "deployment", revised)
-            query = revised / "sql/0000.sql"
+            shutil.copytree(root / "site", revised)
+            query = revised / "sql/cases.sql"
             query.write_text(query.read_text() + " -- revised query")
-            status, output = self.run_source(root, deployment=revised)
+            status, output = self.run_source(root, site_config=revised / "site.json")
             self.assertEqual(status, 0, output)
             streams = {run["source_stream"] for run in state.recent_runs(root / "state")}
             self.assertEqual(len(streams), 3)
             # A different transaction must not inherit even the same source's watermark.
             other = root / "other-deployment"
-            shutil.copytree(revised, other)
+            shutil.copytree(root / "portable", other)
             definition_path = other / "input-definition.json"
             definition = load_json(definition_path)
             definition["specification"]["transaction"] = {
                 "key": "other-example", "id": "1.2.99", "effective_date": "2024-01-01T00:00:00",
             }
             write_json(definition_path, definition)
-            status, output = self.run_source(root, send=False, deployment=other)
+            status, output = self.run_source(root, send=False, portable=other, site_config=revised / "site.json")
             self.assertEqual(status, 0, output)
 
     def test_deployment_admission_precedes_extraction_and_handover(self) -> None:
         for missing in (True, False):
             with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                self.prepare(root, deployment=not missing)
+                self.prepare(root, portable=not missing)
                 if not missing:
-                    (root / "deployment/sql/0000.sql").unlink()
+                    (root / "site/sql/cases.sql").unlink()
                 with patch("decor2hl7.runtime.source.extract") as extract:
                     status, output = self.run_source(root)
                 self.assertEqual(status, 2, output)
                 self.assertIn("input-definition.json" if missing else "query file does not exist", output)
                 extract.assert_not_called()
                 with patch("decor2hl7.runtime.transport.send") as send, redirect_stderr(StringIO()):
-                    self.assertEqual(runtime_main(["--root", str(root), "send"]), 2)
+                    self.assertEqual(runtime_main(["send", "--config", str(root / "config.json")]), 2 if missing else 0)
                 send.assert_not_called()
 
     def test_send_rejects_a_stale_artifact_before_transport_io(self) -> None:
         from decor2hl7.runtime.execution import _send_paths
-        from decor2hl7.runtime.configuration import admit_deployment
+        from decor2hl7.runtime.configuration import delivery_settings
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.prepare(root)
@@ -317,7 +320,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             info = load_json(document.with_suffix(".json"))
             state.record_delivery(root / "state", key=info["state_key"], digest="different", document_version=1, file="other.xml", spec_version="example-release", document_id=info["document_id"], set_id=info["set_id"])
             with patch("decor2hl7.runtime.transport.send") as send, redirect_stderr(StringIO()):
-                self.assertEqual(_send_paths(root, admit_deployment(root), [document]), (0, 1))
+                self.assertEqual(_send_paths(root, *delivery_settings(root / "portable/input-definition.json", root / "site/site.json", root / "connections.json"), [document]), (0, 1))
             send.assert_not_called()
 
     def test_missing_current_sidecar_fields_are_rejected(self) -> None:

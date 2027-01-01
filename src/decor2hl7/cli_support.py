@@ -37,37 +37,69 @@ class _LocalizedArgumentParser(argparse.ArgumentParser):
 
 
 def workspace_root(args: argparse.Namespace) -> Path:
-    return Path(args.root).resolve()
+    return Path(args.root or ".").resolve()
 
 
-def add_configuration_overrides(
-    parser: argparse.ArgumentParser,
-    translator: Translator,
-    *,
-    cda: bool = True,
-    site: bool = True,
-) -> None:
-    if cda:
-        parser.add_argument(
-            "--cda-mapping",
-            help=translator.text("cli.cda_mapping_help"),
-        )
-    if site:
-        parser.add_argument(
-            "--site-config",
-            help=translator.text("cli.site_config_help"),
-        )
+def add_mapping_override(parser: argparse.ArgumentParser, translator: Translator) -> None:
+    parser.add_argument("--cda-mapping", help=translator.text("cli.cda_mapping_help"))
 
 
-def _bootstrap_output_language(argv: Sequence[str] | None) -> str:
+# One flat, path-only convenience file, shared by site and runtime commands.
+_PATH_HELP = {
+    "input_definition": "cli.input_definition_help", "portable": "cli.portable_help",
+    "site_config": "cli.site_config_help", "connections": "cli.connections_help",
+    "runtime_dir": "cli.runtime_dir_help", "input": "cli.input_help",
+    "output": "cli.path_output_help", "report": "cli.transform_report_help",
+    "records": "cli.normalized_records_help", "snapshot_output": "cli.snapshot_output_help",
+}
+
+
+def path_options(parser: argparse.ArgumentParser, translator: Translator, *,
+                 required: tuple[str, ...], optional: tuple[str, ...] = ()) -> None:
+    parser.add_argument("--config", help=translator.text("cli.path_config_help"))
+    for name in (*required, *optional):
+        parser.add_argument("--" + name.replace("_", "-"), help=translator.text(_PATH_HELP[name]))
+    parser.set_defaults(path_required=required, path_optional=optional)
+
+
+def resolve_paths(args: argparse.Namespace) -> None:
+    from .lib.io import explicit_path
+    from .i18n import message
+
+    required = args.path_required
+    optional = args.path_optional
+    values: dict[str, Path] = {}
+    if args.config is not None:
+        path = explicit_path(args.config)
+        config = load_json(path)
+        for key, value in config.items():
+            if key not in _PATH_HELP or not isinstance(value, str) or not value.strip():
+                raise ValueError(message("cli.path_config_key_invalid", key=key))
+            values[key] = (path.parent / Path(value).expanduser()).resolve()
+    for name in (*required, *optional):
+        value = getattr(args, name)
+        if value is not None and not value.strip():
+            raise ValueError(message("cli.path_config_key_invalid", key=name))
+        resolved = explicit_path(value) if value is not None else values.get(name)
+        if resolved is None and name == "input_definition" and "portable" in values:
+            from .lib.handoff import INPUT_DEFINITION
+            resolved = values["portable"] / INPUT_DEFINITION
+        if resolved is None and name in required:
+            raise ValueError(message("cli.path_required", flag="--" + name.replace("_", "-")))
+        setattr(args, name, resolved)
+
+
+def _bootstrap_output_language(argv: Sequence[str] | None, commands: Sequence[Command]) -> str:
     values = list(sys.argv[1:] if argv is None else argv)
     bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    bootstrap.add_argument("--root", default=".")
+    bootstrap.add_argument("--root")
     bootstrap.add_argument("--output-language")
+    bootstrap.add_argument("command", nargs="?")
     known, _unknown = bootstrap.parse_known_args(values)
-    root = Path(known.root).resolve()
-    path = root / "decor2hl7.json"
-    settings = load_json(path) if path.is_file() else None
+    specification = next((command.workspace for command in commands if command.name == known.command),
+                         known.command is None and (known.root is not None or all(command.workspace for command in commands)))
+    path = Path(known.root or ".").resolve() / "decor2hl7.json"
+    settings = load_json(path) if specification and path.is_file() else None
     return configured_output_language(settings, known.output_language)
 
 
@@ -77,6 +109,7 @@ class Command:
     help_id: str
     handler: Callable[[argparse.Namespace], int]
     options: Callable[[argparse.ArgumentParser, Translator], None] | None = None
+    workspace: bool = False
 
 
 def command_parser(
@@ -89,14 +122,15 @@ def command_parser(
         "--version", action="version", version=__version__,
         help=help_text("ui.show_program_s_version_number_and_exit"),
     )
-    parser.add_argument("--root", default=".", help=help_text("cli.root_help"))
+    if any(command.workspace for command in commands):
+        parser.add_argument("--root", help=help_text("cli.root_help"))
     parser.add_argument("--output-language", metavar="LANG", help=help_text("cli.output_language_help"))
     subparsers = parser.add_subparsers(dest="command", required=True)
     for command in commands:
         subparser = subparsers.add_parser(command.name, help=help_text(command.help_id))
         if command.options is not None:
             command.options(subparser, translator)
-        subparser.set_defaults(func=command.handler)
+        subparser.set_defaults(func=command.handler, workspace=command.workspace)
     return parser
 
 
@@ -104,7 +138,7 @@ def run_cli(
     program: str, commands: Sequence[Command], argv: Sequence[str] | None = None,
 ) -> int:
     try:
-        output_language = _bootstrap_output_language(argv)
+        output_language = _bootstrap_output_language(argv, commands)
     except (OSError, ValueError) as error:
         _say(Translator().text("cli.error", message=error))
         return 2
@@ -114,6 +148,10 @@ def run_cli(
         args.output_language = output_language
         translator = Translator(output_language)
         try:
+            if not args.workspace and getattr(args, "root", None) is not None:
+                raise ValueError(translator.text("cli.root_specification_only"))
+            if hasattr(args, "path_required"):
+                resolve_paths(args)
             return int(args.func(args))
         except KeyboardInterrupt:
             _say(translator.text("cli.aborted"))

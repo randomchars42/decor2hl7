@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from typing import Sequence
 
-from ..cli_support import Command, add_configuration_overrides, run_cli
+from ..cli_support import Command, add_mapping_override, run_cli
 from ..i18n import Translator
 from .build import cmd_build
 from .template import cmd_compile_template
@@ -83,7 +84,7 @@ def _build_options(parser: argparse.ArgumentParser, translator: Translator) -> N
 
 def _init_cda_mapping_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     help_text = translator.text
-    add_configuration_overrides(parser, translator, site=False)
+    add_mapping_override(parser, translator)
     parser.add_argument(
         "--reset", action="store_true",
         help=help_text("cli.reset_help"),
@@ -92,11 +93,11 @@ def _init_cda_mapping_options(parser: argparse.ArgumentParser, translator: Trans
 
 def _compile_template_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     parser.add_argument("--output", required=True, help=translator.text("cli.template_output_help"))
-    add_configuration_overrides(parser, translator, site=False)
+    add_mapping_override(parser, translator)
 
 
 def _check_cda_mapping_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
-    add_configuration_overrides(parser, translator, site=False)
+    add_mapping_override(parser, translator)
 
 
 def _setup_test_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
@@ -107,14 +108,14 @@ def _setup_test_options(parser: argparse.ArgumentParser, translator: Translator)
         help=help_text("cli.scenario_help"),
     )
     parser.add_argument("--force", action="store_true", help=help_text("cli.force_help"))
-    add_configuration_overrides(parser, translator, site=False)
+    add_mapping_override(parser, translator)
 
 
 def _test_cda_mapping_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     help_text = translator.text
     parser.add_argument("--test-dir", help=help_text("cli.test_dir_help"))
     parser.add_argument("--out", help=help_text("cli.out_help"))
-    add_configuration_overrides(parser, translator, site=False)
+    add_mapping_override(parser, translator)
 
 
 def _validate_transformation_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
@@ -126,7 +127,7 @@ def _validate_cda_options(parser: argparse.ArgumentParser, translator: Translato
     parser.add_argument("--report", help=translator.text("cli.report_help"))
 
 
-COMMANDS = (
+COMMANDS = tuple(replace(command, workspace=True) for command in (
     Command("init", "cli.init_help", cmd_init, _init_options),
     Command("list-versions", "cli.list_versions_help", cmd_list_versions, _list_options),
     Command("set-version", "cli.set_version_help", cmd_set_version, _selection_options),
@@ -142,7 +143,7 @@ COMMANDS = (
     Command("validate-transformation", "cli.validate_transformation_help", cmd_validate_transformation, _validate_transformation_options),
     Command("validate-cda", "cli.validate_cda_help", cmd_validate_cda, _validate_cda_options),
     Command("test-cda-mapping", "cli.test_mapping_help", cmd_test_cda_mapping, _test_cda_mapping_options),
-)
+))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
