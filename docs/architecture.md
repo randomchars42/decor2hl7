@@ -269,7 +269,11 @@ and prepares three execution plans:
 The portable directory contains `template.json` (the executable construction
 tree and plans) and `constraints.json` (input and placeholder definitions,
 release/transaction identity and required site
-placeholder channels). The site workflow reads only the constraints; no
+placeholder channels). Stage 1 projects the reviewed mapping and its executable
+dependencies, rather than deploying every possible CDA target. Unreachable
+optional expansions are discarded while surviving diagnostic locations remain
+stable. Only explicitly delegated site targets are accepted in their declared
+channel. The site workflow reads only the constraints; no
 selection, full model, mapping, mapping lock or acquisition artifacts are
 needed. `compile-deployment` checks local configuration, copies both files
 byte-for-byte, and adds site mappings, policy and SQL. Narrative language is
@@ -280,7 +284,9 @@ contains active SQL files and non-connection site policy. Generated conformance
 validators and pinned packages stay in the specification workspace.
 
 `deployment.load_deployment()` reads the named execution products and restores plans without
-running their compilers. The renderer requires all three prepared plans; it
+running their compilers. It derives simple target-location and subtree indexes
+from the retained data instead of persisting duplicate indexes. The renderer
+requires all three prepared plans; it
 has no implicit preparation path. Unit tests can prepare plans directly using
 the same compilation and execution functions. Extraction, normalization,
 rendering, quarantine, delivery, fingerprints and committed lineage share one

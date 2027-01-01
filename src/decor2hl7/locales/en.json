@@ -309,6 +309,7 @@
   "ui.cda_mapped_fields_covered_by_input": "CDA-mapped fields covered by input:",
   "ui.cda_mapping_errors": "CDA mapping errors:",
   "ui.cda_mapping_ok": "CDA mapping: OK",
+  "ui.site_placeholder_undeclared": "site: cda.{channel} target {target} is not declared for this channel in the reviewed mapping",
   "ui.cda_site_requirements": "CDA site requirements:",
   "ui.cda_source_endpoint_parity_unavailable": "CDA source endpoint parity: unavailable",
   "ui.cda_unresolved_templates": "CDA unresolved templates:",

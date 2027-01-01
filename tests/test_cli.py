@@ -729,6 +729,13 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(main(args), 2)
             self.assertIn("Header.confidentialityCode", output.getvalue())
             site["cda"]["values"]["Header.confidentialityCode"] = "N"
+            site["cda"]["fallback_if_active"]["Header.confidentialityCode"] = "N"
+            write_json(site_path, site)
+            output = StringIO()
+            with redirect_stderr(output):
+                self.assertEqual(main(args), 2)
+            self.assertIn("not declared for this channel", output.getvalue())
+            site["cda"]["fallback_if_active"].clear()
             write_json(site_path, site)
             self.assertEqual(main(args), 0)
             for path in portable.iterdir():

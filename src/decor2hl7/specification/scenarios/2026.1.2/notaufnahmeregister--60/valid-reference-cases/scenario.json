@@ -99,10 +99,8 @@
       },
       "fallback_if_active": {
         "Medikation.moodCode": "EVN",
-        "Medikation.statusCode": "completed",
         "UVSubordinateadministration.moodCode": "EVN",
         "UVSubordinateadministration.statusCode": "completed",
-        "UVSubordinateadministration.effectiveTime_value_or_nullFlavor": "2026-05-02T10:12:00+02:00",
         "CDAauthor.assignedPerson::PersonElements.name": "decor2hl7user"
       }
     }
