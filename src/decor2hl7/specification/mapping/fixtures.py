@@ -22,7 +22,7 @@ from typing import Any, Iterable, Mapping
 
 from ...lib.domain import accepted_values
 from ...i18n import message as _msg, localized
-from ...cda.model import ValueRepresentationKind
+from ...lib.template import ValueRepresentationKind
 from ..narrative import narrative_blocks, narrative_source_rules
 from ...lib.io import load_json, write_json
 

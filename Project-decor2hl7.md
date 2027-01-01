@@ -56,8 +56,8 @@ select -> fetch -> build -> init-cda-mapping -> check-cda-mapping -> setup-test 
 The product is `mapping/<release>/<transaction>/cda-mapping.json` plus its
 identity lock and generated review guides. It contains no site CSV layout.
 `compile-template` publishes two site-independent execution files:
-`constraints.json` (identity, input and placeholder constraints) and
-`template.json` (prepared construction, binding and narrative plans). The
+`input-definition.json` (identity, dataset hierarchy, domains and site requirements) and
+`template.json` (canonical ordered particle tree, slots, expressions, assignments and narratives). The
 full dataset/CDA models, source evidence and formal validation rules stay in
 the specification workspace. Mapping tests run construction on normalized records, without source configuration or operational state.
 

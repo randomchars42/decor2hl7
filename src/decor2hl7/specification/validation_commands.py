@@ -9,7 +9,7 @@ from typing import Any, Mapping
 
 from ..lib.io import explicit_path, require_path
 from ..cli_support import workspace_root
-from ..cda.contracts import cda_model
+from .cda_contracts import cda_model
 from ..lib.contracts import dataset_model, normalized_record
 from ..i18n import message as _msg
 from ..lib.io import load_json

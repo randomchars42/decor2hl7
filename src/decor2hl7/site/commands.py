@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 
 from ..cli_support import workspace_root
-from ..lib.portable import portable_directory
+from ..lib.handoff import portable_directory
 from ..i18n import message as _msg
 from ..ui import out as _out
 from .configuration import load_site_bundle, validate_site_bundle

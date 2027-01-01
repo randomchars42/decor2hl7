@@ -26,7 +26,8 @@ def definition() -> dict[str, Any]:
                             "amount": {"occurs": [0, 1], "type": "quantity"},
                         }},
                     }}},
-        "site_values": {"sender": {"datatype": "II"}},
+        "site_values": {"sender": {"datatype": "II", "channel": "fallback_if_active"}},
+        "identifier_roots": [],
     }
 
 
@@ -39,7 +40,7 @@ def template() -> dict[str, Any]:
                           "children": [{"id": "0.0.0", "name": "dose", "kind": "element", "occurs": [0, None],
                                         "slots": ["amount"], "repeat_sources": [["amount", 1]]}]},
                      ]},
-        "namespaces": {}, "slots": {"sender": {"site": "sender"}, "text": {},
+        "namespaces": {}, "slots": {"sender": {"site": "sender", "writable": True}, "text": {},
                                     "a": {}, "b": {}, "disc": {}, "amount": {}},
         "domains": {}, "expressions": {"e1": {"field": "medication.a"}, "e2": {"field": "medication.b"},
                                        "e3": {"field": "medication.dose.amount"}},
@@ -58,7 +59,6 @@ def template() -> dict[str, Any]:
              "branches": [{"expression": "e1", "constants": {"disc": {"code": "A", "codeSystem": "1.2.3"}}},
                           {"expression": "e2", "constants": {"disc": {"code": "B", "codeSystem": "1.2.3"}}}]},
         ],
-        "site_assignments": {"sender": {"slot": "sender", "mode": "fallback_if_active"}},
         "defaults": {}, "null_flavor": "UNK",
         "narratives": {"sections": {"text": {}},
                        "sources": [{"expression": "e1", "section": "text", "target_name": "a", "coalesce": "coalesce"}],
@@ -143,6 +143,18 @@ class HandoffContractTests(unittest.TestCase):
             check_template(spec, invalid)
         invalid = deepcopy(plan)
         invalid["slots"]["sender"]["datatype"] = "II"
+        with self.assertRaises(ValueError):
+            check_template(spec, invalid)
+        invalid = deepcopy(plan)
+        invalid["site_assignments"] = {"sender": {"slot": "sender", "mode": "assign"}}
+        with self.assertRaises(ValueError):
+            check_template(spec, invalid)
+        invalid = deepcopy(plan)
+        invalid["document"]["children"][0]["id"] = "0.3"
+        with self.assertRaises(ValueError):
+            check_template(spec, invalid)
+        invalid = deepcopy(plan)
+        invalid["document"]["children"][0]["slots"].append("sender")
         with self.assertRaises(ValueError):
             check_template(spec, invalid)
         invalid = deepcopy(plan)

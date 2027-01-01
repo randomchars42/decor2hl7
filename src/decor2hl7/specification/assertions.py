@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from html import escape
 from typing import Any, Mapping, TypedDict
 
-from ..cda.xmlnames import KNOWN_PREFIXES
+from ..lib.xmlnames import KNOWN_PREFIXES
 
 HL7 = "urn:hl7-org:v3"
 

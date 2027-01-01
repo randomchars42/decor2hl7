@@ -31,11 +31,11 @@ from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
 )
-from ..cda.semantics import valid_oid
+from ..lib.values import valid_oid
 from .cda_semantics import transformed_compatibility
 from .contracts import mapping_rules
 from ..lib.transforms import validate_transform
-from ..cda.model import ValueRepresentationKind
+from ..lib.template import ValueRepresentationKind
 from .narrative import validate_narratives
 from .terminology import (
     finite_mapping_binding_errors,
@@ -745,7 +745,7 @@ def validate_render_evidence(
 ) -> tuple[list[str], list[str]]:
     """Apply compiled CDA checks to actual assignments and XML from a test run."""
     from .assertions import validate_contexts
-    from ..lib.tree import document_index
+    from .tree import document_index
 
     assignments = evidence.get("assignments")
     defaults = evidence.get("defaults")

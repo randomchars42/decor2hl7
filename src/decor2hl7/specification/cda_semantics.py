@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any, Mapping
 from ..lib.domain import accepted_values
 from .compile.datatypes import base_datatype as _catalogue_base_datatype, value_representation
-from ..cda.model import ValueRepresentationKind
-from ..cda.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT, required_binding_allows_null_flavor
-from ..cda.semantics import units_equivalent
+from ..lib.template import ValueRepresentationKind
+from ..lib.terminology import NULL_FLAVORS_WITH_ORIGINAL_TEXT, required_binding_allows_null_flavor
+from ..lib.values import units_equivalent
 
 
 def binding_strength(binding: Mapping[str, Any]) -> str:

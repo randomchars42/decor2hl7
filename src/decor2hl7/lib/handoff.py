@@ -6,12 +6,17 @@ engine. Indexes are derived from the hierarchy; legacy layouts are not readers.
 from __future__ import annotations
 
 from typing import Any, Mapping
+from pathlib import Path
+from .io import load_json
+from .contracts import DatasetModel, dataset_model
 
 from .transforms import validate_transform
 
 INPUT_DEFINITION = "input-definition.json"
 TEMPLATE = "template.json"
 SITE = "site.json"
+PORTABLE_FILES = (INPUT_DEFINITION, TEMPLATE)
+SITE_REQUIREMENT_CHANNELS = frozenset({"values", "fallback_if_active"})
 CONNECTIONS = "connections.json"
 FIELD_MODES = frozenset({"assign", "presence", "fallback", "fallback_if_active", "if_active"})
 STRUCTURE_TYPES = frozenset({"coalesce", "concatenate", "compose_coded", "repeat_by_discriminator"})
@@ -67,7 +72,7 @@ def dataset_index(definition: Mapping[str, Any]) -> tuple[dict[str, Mapping[str,
             if "children" in row:
                 shape(row, path, "occurs children", "label required_value")
             else:
-                shape(row, path, "occurs type", "label domain precision unit units min_value max_value min_length max_length required_value")
+                shape(row, path, "occurs type", "label domain precision unit units min_value required_value")
                 if "domain" in row:
                     reference(row["domain"], domains, path)
                 if not isinstance(row["type"], str) or not row["type"]:
@@ -125,17 +130,27 @@ def occurrence_alignments(definition: Mapping[str, Any], template: Mapping[str, 
 
 
 def check_input_definition(value: Any) -> None:
-    definition = shape(value, INPUT_DEFINITION, "specification dataset domains site_values")
+    definition = shape(value, INPUT_DEFINITION, "specification dataset domains site_values identifier_roots")
     spec = shape(definition["specification"], "specification", "release transaction dataset_id")
     for key, fields in (("release", "key date"), ("transaction", "key id effective_date")):
         row = shape(spec[key], key, fields)
         if not all(isinstance(item, str) and item for item in row.values()):
             raise ValueError(f"{key}: incomplete identity")
+    for key in ("release", "transaction"):
+        if spec[key]["key"] in (".", "..") or any(char in spec[key]["key"] for char in ("/", "\\", ":")):
+            raise ValueError(f"{key}: invalid identity key")
     dataset_index(definition)
+    roots = array(definition["identifier_roots"], "identifier roots")
+    if any(not isinstance(root, str) or not root for root in roots) or len(set(roots)) != len(roots):
+        raise ValueError("invalid identifier roots")
     for name, domain in object_at(definition["domains"], "domains").items():
         object_at(domain, name)
     for name, slot in object_at(definition["site_values"], "site_values").items():
-        object_at(slot, name)
+        row = object_at(slot, name)
+        if row.get("channel") not in SITE_REQUIREMENT_CHANNELS:
+            raise ValueError(f"{name}: invalid site value channel")
+        for binding in array(row.get("required_binding_constraints", []), name):
+            reference(binding, definition["domains"], name)
 
 
 def check_template(definition: Mapping[str, Any], value: Any) -> None:
@@ -143,7 +158,7 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
     check_input_definition(definition)
     nodes, repeats = dataset_index(definition)
     fields = {name for name, row in nodes.items() if "type" in row}
-    template = shape(value, TEMPLATE, "document namespaces slots domains expressions assignments structures site_assignments defaults null_flavor narratives companions replacement")
+    template = shape(value, TEMPLATE, "document namespaces slots domains expressions assignments structures defaults null_flavor narratives companions replacement")
     slots = object_at(template["slots"], "slots")
     site_values = object_at(definition["site_values"], "site_values")
     target_domains = object_at(template["domains"], "template domains")
@@ -156,6 +171,8 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
         site_constraints = {}
         if "site" in row:
             reference(row["site"], site_values, name)
+            if row["site"] != name or not row.get("writable"):
+                raise ValueError(f"{name}: site value needs its declared writable slot")
             site_constraints = site_values[row["site"]]
             if set(row) & set(site_constraints):
                 raise ValueError(f"{name}: duplicate site constraint")
@@ -166,6 +183,7 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
 
     locations: dict[str, Mapping[str, Any]] = {}
     placed: set[str] = set()
+    site_placements: set[str] = set()
 
     def placement(row: Mapping[str, Any]) -> None:
         identity = row.get("id")
@@ -175,17 +193,29 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
         for name in array(row.get("slots", []), identity):
             reference(name, slots, identity)
             placed.add(name)
+            if name in site_values:
+                if name in site_placements:
+                    raise ValueError(f"{name}: ambiguous site placement")
+                site_placements.add(name)
         for name in array(row.get("writes", row.get("slots", [])), identity):
             reference(name, slots, identity)
 
-    def walk(node: Any) -> None:
+    def walk(node: Any, parent: str = "") -> None:
         row = shape(node, "node", "id name kind occurs", "slots writes attributes children datatype mandatory conformance transparent_inline fixed_text xsi_type unit properties qname diagnostic fixed_attributes fixed_code representation assertion_context repeat_sources roles")
+        identity = row["id"]
+        if not isinstance(identity, str) or (not parent and identity != "0") or (
+            parent and (identity.rpartition(".")[0] != parent or not identity.rpartition(".")[2].isdigit()
+                        or int(identity.rpartition(".")[2]) >= 100000)
+        ):
+            raise ValueError(f"invalid physical location {identity!r}")
         placement(row)
         occurs(row["occurs"], str(row["id"]))
         if "representation" in row:
             reference(row["representation"], slots, str(row["id"]))
-        for attr in array(row.get("attributes", []), "attributes"):
+        for index, attr in enumerate(array(row.get("attributes", []), "attributes")):
             placement(shape(attr, "attribute", "id name", "slots writes qname value optional conditional_fixed"))
+            if attr["id"] != f"{identity}.{100000 + index}":
+                raise ValueError("invalid attribute location")
         for name, depth in array(row.get("repeat_sources", []), "repeat_sources"):
             reference(name, slots, "repeat source")
             if depth is not None and (type(depth) is not int or depth < 0):
@@ -194,8 +224,11 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
             role_row = shape(role, "role", "role", "slot")
             if "slot" in role_row:
                 reference(role_row["slot"], slots, "role")
-        for child in array(row.get("children", []), "children"):
-            walk(child)
+        children = array(row.get("children", []), "children")
+        for child in children:
+            walk(child, identity)
+        if {child["id"] for child in children} != {f"{identity}.{i}" for i in range(len(children))}:
+            raise ValueError(f"{identity}: missing physical child location")
 
     walk(template["document"])
     if placed != set(slots):
@@ -267,14 +300,10 @@ def check_template(definition: Mapping[str, Any], value: Any) -> None:
 
     occurrence_alignments(definition, template)
 
-    site_assignments = object_at(template["site_assignments"], "site assignments")
-    if set(site_assignments) != set(site_values):
-        raise ValueError("site requirements and template assignments disagree")
-    for name, raw in site_assignments.items():
-        row = shape(raw, "site assignment", "slot mode")
-        reference(row["slot"], slots, name)
-        if slots[row["slot"]].get("site") != name or row["mode"] not in {"assign", "fallback_if_active"}:
-            raise ValueError("invalid site assignment")
+    if {slot.get("site") for slot in slots.values() if "site" in slot} != set(site_values):
+        raise ValueError("site requirements and template slots disagree")
+    for name in definition["identifier_roots"]:
+        reference(name, slots, "identifier root")
     for name in object_at(template["defaults"], "defaults"):
         reference(name, slots, "default slot")
     narratives = shape(template["narratives"], "narratives", "sections sources links activation")
@@ -364,3 +393,49 @@ def check_record_shape(value: Any, definition: Mapping[str, Any]) -> None:
                 walk(item, node["children"])
 
     walk(record["data"], definition["dataset"])
+
+
+def portable_directory(root: Path, override: str | Path | None = None) -> Path:
+    return Path(override).expanduser().resolve() if override is not None else root / "portable"
+
+
+def read_input_definition(directory: Path) -> dict[str, Any]:
+    value = load_json(directory / INPUT_DEFINITION)
+    check_input_definition(value)
+    return value
+
+
+def input_model(definition: Mapping[str, Any]) -> DatasetModel:
+    """Derive the flat input index used by existing normalization/occurrence code.
+
+    This is in-memory navigation only; no compiled model is exchanged or read.
+    The admitted logical labels have already been filtered by Stage 1.
+    """
+    nodes, repeats = dataset_index(definition)
+    spec = definition["specification"]
+    fields: dict[str, Any] = {}
+    groups: dict[str, Any] = {}
+    for path, node in nodes.items():
+        low, high = node["occurs"]
+        row: dict[str, Any] = {"min": low, "max": high, "parent": path.rpartition(".")[0] or None,
+                               "repeat_chain": list(repeats[path]), "required": node.get("required_value", bool(low))}
+        if "label" in node:
+            row["name"] = node["label"]
+        if "children" in node:
+            row["repeating"] = bool(repeats[path] and repeats[path][-1] == path)
+            groups[path] = row
+            continue
+        row.update({name: node[name] for name in ("type", "precision", "unit", "units", "min_value") if name in node})
+        if "domain" in node:
+            domain = definition["domains"][node["domain"]]
+            accepted = domain.get("accepted", {})
+            row["accepted_values"] = accepted
+            row["logical_domain"] = {"options": {**accepted, **{label: {} for label in domain.get("logical_only", [])}}}
+            # Completeness was applied when compiling logical_only. No second
+            # owner-evidence filter is needed in this derived input index.
+            row["formal_terminology"] = {key: value for key, value in domain.get("formal", {}).items() if key == "status"}
+            row["coded_domain"] = domain.get("coded", {})
+        fields[path] = row
+    return dataset_model({"meta": {"dataset_id": spec["dataset_id"], "transaction_id": spec["transaction"]["id"],
+                                  "transaction_effective_date": spec["transaction"]["effective_date"]},
+                          "groups": groups, "fields": fields})

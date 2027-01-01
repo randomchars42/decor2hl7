@@ -1,15 +1,12 @@
-"""Compile the new handoff contract from admitted specification decisions.
-
-The contract-first phase uses the existing in-memory compilation functions as
-its semantic oracle. No legacy serialized file is read or migrated here. The
-operational publication/reader switch is deliberately a separate phase.
-"""
+"""Compile canonical input and execution contracts from admitted specification decisions."""
 from __future__ import annotations
 
 from typing import Any, Mapping
 
-from ..cda.plans import PreparedTemplate
-from ..lib.tree import Location, parse_location
+from ..lib.template import PreparedTemplate
+from ..lib.template import ValueRepresentationKind
+from ..lib.tree import Location
+from .tree import parse_location
 from ..lib.domain import admitted_logical_values
 from ..lib.handoff import check_input_definition, check_template, dataset_index, occurrence_alignments
 from ..lib.io import json_digest
@@ -53,7 +50,7 @@ def _input_dataset(model: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, 
                 raise ValueError(f"{path}: dataset field/group collision")
             row["children"] = {}
         else:
-            row.update(_pick(source, "type precision unit units min_value max_value min_length max_length"))
+            row.update(_pick(source, "type precision unit units min_value"))
             accepted = source.get("accepted_values", {})
             formal = source.get("formal_terminology", {})
             coded = source.get("coded_domain", {})
@@ -94,16 +91,33 @@ def compile_handoff(
     for name, metadata in physical_slots.items():
         row = {key: value for key, value in metadata.items() if key != "locations"}
         if name in requirements:
-            site_values[name] = {key: row.pop(key) for key in tuple(row) if key in site_keys}
+            site_values[name] = {
+                "channel": requirements[name],
+                **{key: row.pop(key) for key in tuple(row) if key in site_keys},
+            }
+            if not row.get("writable") or len(metadata.get("locations", [])) != 1:
+                raise ValueError(f"{name}: site value must have one writable placement")
             row["site"] = name
         slots[name] = row
     shared = {key for definition in site_values.values() for key in definition.get("required_binding_constraints", [])}
     for key in sorted(shared):
         domains[key] = target_domains.pop(key)
+    identifier_targets = {
+        rule.name for field in binding.fields for rule in field.rules if rule.mode != "presence"
+    }
+    for structure in binding.structures:
+        identifier_targets.add(structure.target_name)
+        for constants in structure.branch_constants:
+            identifier_targets.update(constants)
+    identifier_roots = sorted(
+        name for name in identifier_targets
+        if (binding.targets[name].get("value_representation") or {}).get("kind") == ValueRepresentationKind.IDENTIFIER.value
+        and not (binding.targets[name].get("fixed") or {}).get("root")
+    )
     definition = {
         "specification": {"release": _pick(release, "key date"), "transaction": _pick(transaction, "key id effective_date"),
                           "dataset_id": model.get("meta", {}).get("dataset_id")},
-        "dataset": dataset, "domains": domains, "site_values": site_values,
+        "dataset": dataset, "domains": domains, "site_values": site_values, "identifier_roots": identifier_roots,
     }
     check_input_definition(definition)
     _, repeats = dataset_index(definition)
@@ -251,8 +265,6 @@ def compile_handoff(
     template = {
         "document": document, "namespaces": dict(tree.namespaces), "slots": slots, "domains": target_domains,
         "expressions": expressions, "assignments": assignments, "structures": structures,
-        "site_assignments": {name: {"slot": name, "mode": "assign" if channel == "values" else channel}
-                             for name, channel in requirements.items()},
         "null_flavor": binding.required_null_flavor, "defaults": binding.target_defaults,
         "narratives": {"sections": sections, "sources": narrative_sources,
                        "links": [{**vars(link), "owner_targets": sorted(link.owner_targets)} for link in narratives.links],

@@ -13,7 +13,7 @@ element.
 
 from __future__ import annotations
 
-from ...cda.contracts import CdaModel, cda_model
+from ..cda_contracts import CdaModel, cda_model
 
 from collections import Counter, defaultdict, deque
 from copy import deepcopy
@@ -34,7 +34,7 @@ from ..retrieval.xml import (
 )
 from ..assertions import schematron
 from ...lib.io import write_json
-from ...cda.xmlnames import KNOWN_PREFIXES
+from ...lib.xmlnames import KNOWN_PREFIXES
 from .art_decor import inspect_template_constructs, require_supported_constructs
 from .datatypes import (
     POLYMORPHIC_COMPLEX_ROOTS,
@@ -46,10 +46,10 @@ from .datatypes import (
     value_representation,
 )
 from .extensions import CdaExtension, normalize_extensions
-from ...cda.terminology import NULL_FLAVOR_CODE_SYSTEM
+from ...lib.terminology import NULL_FLAVOR_CODE_SYSTEM
 from .core import DefinitionIndex, element_definition, index_definitions, resolve_definition
 from .model import CdaValueTarget, Provenance, ValueRepresentation
-from ...cda.model import ValueRepresentationKind
+from ...lib.template import ValueRepresentationKind
 
 TemplateKey = tuple[str, str]
 TEMPLATE_PROTOTYPE_RELATIONSHIP = "SPEC"

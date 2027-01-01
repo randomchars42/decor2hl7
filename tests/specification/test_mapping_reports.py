@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from typing import Any, Mapping
 
-from decor2hl7.cda.site_values import construction_site_errors
+from decor2hl7.lib.site_values import construction_configuration_errors
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.transaction import compile_model
@@ -650,7 +650,7 @@ class MappingReportTests(unittest.TestCase):
                 "scalar_attribute": "code",
             },
         }
-        compiled = {
+        compiled: dict[str, Any] = {
             "targets": {"Header.confidentiality": target},
             "document": [{
                 "kind": "element", "name": "hl7:ClinicalDocument",
@@ -685,7 +685,11 @@ class MappingReportTests(unittest.TestCase):
         self.assertIn("## Required site configuration", accepted)
         self.assertIn("`site.cda.values`", accepted)
 
-        missing_site_errors = construction_site_errors(compiled, {"cda": {"values": {}, "fallback_if_active": {}}}, {"Header.confidentiality": "values"}, [])
+        definition = {
+            "site_values": {"Header.confidentiality": {**dict(compiled["targets"]["Header.confidentiality"]), "channel": "values"}},
+            "domains": compiled.get("terminology_constraints", {}), "identifier_roots": [],
+        }
+        missing_site_errors = construction_configuration_errors({"cda": {"values": {}, "fallback_if_active": {}}}, definition)
         self.assertTrue(any(
             "site: cda.values['Header.confidentiality'] is required" in error
             for error in missing_site_errors
@@ -694,20 +698,20 @@ class MappingReportTests(unittest.TestCase):
             "mandatory CDA element" in error for error in missing_site_errors
         ))
 
-        configured_site_errors = construction_site_errors(compiled, {
+        configured_site_errors = construction_configuration_errors({
                 "cda": {
                     "values": {"Header.confidentiality": "N"},
                     "fallback_if_active": {},
                 },
-            }, {"Header.confidentiality": "values"}, [])
+            }, definition)
         self.assertEqual(configured_site_errors, [])
 
-        wrong_channel_errors = construction_site_errors(compiled, {
+        wrong_channel_errors = construction_configuration_errors({
                 "cda": {
                     "values": {},
                     "fallback_if_active": {"Header.confidentiality": "N"},
                 },
-            }, {"Header.confidentiality": "values"}, [])
+            }, definition)
         self.assertTrue(any(
             "configured under cda.fallback_if_active" in error
             for error in wrong_channel_errors

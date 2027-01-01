@@ -15,7 +15,7 @@ class IntegrationSetupTests(unittest.TestCase):
     def prepare(root: Path) -> Path:
         release = {"key": "example", "date": "2026-01-01"}
         transaction = {"key": "example--1", "id": "1.2.3", "effective_date": "2026-01-01"}
-        model = {"fields": {"note": {"type": "text", "repeat_chain": []}}, "groups": {}}
+        model = {"fields": {"note": {"type": "text", "repeat_chain": [], "min": 0, "max": 1}}, "groups": {}}
         cda: dict[str, object] = {"targets": {}, "document": [{
             "kind": "element", "name": "hl7:ClinicalDocument", "min": 1, "max": 1,
             "attributes": [], "children": [], "targets": [],

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any, Mapping
 from .bindings import for_each_target_positions, physical_target_name, structure_rules, structure_sources
-from ..cda.plans import StructureSource, NarrativeSection, NarrativeSource, NarrativeLink, NarrativePlan
+from ..lib.template import StructureSource, NarrativeSection, NarrativeSource, NarrativeLink, NarrativePlan
 from .contracts import mapping_rules
 
 

@@ -34,8 +34,7 @@ The rules governing each boundary are documented by topic in
 not a second copy of those semantic rules.
 
 The canonical handoff contract for the stage rewrite is described in
-[handoff contracts](topics/handoff-contracts.md). Its compiler and contract
-tests are independent of the currently operational publication and readers.
+[handoff contracts](topics/handoff-contracts.md). The canonical compiler and runtime reader are operational; the local site and record shape will be simplified separately.
 
 ## Package structure
 
@@ -58,6 +57,8 @@ src/decor2hl7/
 │   ├── tree.py, narrative.py physical tree and section-narrative preparation
 │   ├── template.py           portable template compilation and serialization
 │   ├── contracts.py, bundle.py reviewed mapping and lock admission
+│   ├── cda_contracts.py      compiled CDA model, owned by specification
+│   ├── handoff.py            canonical execution and input-definition compiler
 │   ├── mapping/              proposal, audit, portable mapping and fixture commands
 │   └── scenarios/            exactly versioned authored fixture inputs
 ├── site/                    deployment-specific setup and input verification
@@ -79,23 +80,21 @@ src/decor2hl7/
 │   ├── pending.py            checked pending document metadata
 │   ├── state.py              SQLite lineage, runs and locking
 │   └── transport.py          bounded delivery adapters
-├── lib/                     target-neutral, data-only shared primitives
+├── lib/                     data-only shared primitives
 │   ├── contracts.py          dataset, input and normalized-record shapes
-│   ├── handoff.py, portable.py stage handoff contracts and admission
+│   ├── handoff.py, template.py stage handoff admission and ephemeral execution indexes
 │   ├── records.py, occurrences.py normalized record and occurrence access
 │   ├── domain.py, input_values.py, transforms.py, value_format.py value operations
 │   ├── mapping.py, tree.py   mapping locators and physical tree navigation
 │   ├── io.py, paths.py, csv.py artifact and file primitives
-│   └── source_config.py, transport_config.py static adapter contracts
-├── cda/                     CDA-specific shared data and construction constraints
-│   ├── contracts.py, plans.py typed CDA and prepared plan data
-│   └── model.py, semantics.py, terminology.py, site_values.py, xmlnames.py
+│   ├── source_config.py, transport_config.py static adapter contracts
+│   └── values.py, terminology.py, xmlnames.py, site_values.py shared value primitives
 ├── integration/             standalone synthetic integration workspace setup
 └── i18n.py, locales/         packaged English and German message catalogs
 ```
 
-Shared modules never import any workflow package. The library has no CDA-specific
-dependencies. Site validation does not load source CSV or the prepared runtime
+Shared modules never import any workflow package. CDA-specific value primitives and the in-memory execution data types shared
+across stages also live in the library; the full CDA model belongs to Stage 1. Site validation does not load source CSV or the prepared runtime
 plan. Runtime owns normalization, construction, connections and delivery;
 construction-only diagnostics check declared construction values, not unrelated
 source or transport configuration. Full formal dataset and CDA verification
@@ -209,12 +208,12 @@ recovery and delivery within the run.
 
 `lib/contracts.py` defines shared serialized dataset fields/groups, input
 mappings, site configuration and normalized occurrences. CDA nodes/targets
-are checked by `cda/contracts.py`. Reviewed target mapping and mapping-audit decisions and summaries
+are checked by `specification/cda_contracts.py`. Reviewed target mapping and mapping-audit decisions and summaries
 are owned by `specification/contracts.py`. Dataset and CDA
 compilers check their outputs at the producing boundary; runtime loading checks
 serialized input before bundle admission. Nested terminology and diagnostic
 metadata have explicit contracts, including legitimate nullable source values.
-The site loader reads `constraints.json` and its own configuration;
+The site loader reads `input-definition.json` and its own configuration;
 it passes `template.json` through unchanged at deployment compilation. Runtime
 loads the distinct `Deployment` contract. The specification models and their
 formal validation evidence never cross the portable boundary. Normalization checks its resulting records at the owning boundary.
@@ -290,7 +289,7 @@ and prepares three execution plans:
   actual contributions, winners, occurrences and fragment IDs.
 
 The portable directory contains `template.json` (the executable construction
-tree and plans) and `constraints.json` (input and placeholder definitions,
+ordered particle tree, slots, expressions and assignments) and `input-definition.json` (dataset hierarchy, domains and declared site requirements,
 release/transaction identity and required site
 placeholder channels). Stage 1 projects the reviewed mapping and its executable
 dependencies, rather than deploying every possible CDA target. Unreachable
@@ -308,7 +307,8 @@ validators and pinned packages stay in the specification workspace.
 
 `runtime.deployment.load_deployment()` reads the named execution products and restores plans without
 running their compilers. It derives simple target-location and subtree indexes
-from the retained data instead of persisting duplicate indexes. The renderer
+from the canonical tree, and derives alignment and narrative indexes from
+explicit expressions and scopes rather than persisting duplicate structures. The renderer
 requires all three prepared plans; it
 has no implicit preparation path. Unit tests can prepare plans directly using
 the same compilation and execution functions. Extraction, normalization,

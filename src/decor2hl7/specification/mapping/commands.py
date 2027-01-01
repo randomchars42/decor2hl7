@@ -11,7 +11,7 @@ from ...lib.io import explicit_path, require_path
 from ..bundle import cda_mapping_path
 from ..bundle import admit_mapping, mapping_lock as _mapping_lock
 from ...cli_support import workspace_root
-from ...cda.contracts import cda_model
+from ..cda_contracts import cda_model
 from ...lib.contracts import dataset_model
 from ..contracts import target_mapping
 from ...i18n import localized, message as _msg

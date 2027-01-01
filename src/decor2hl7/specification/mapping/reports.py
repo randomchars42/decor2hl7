@@ -16,9 +16,9 @@ from ..bindings import (
     required_unmapped_null_flavor,
     site_requirement_targets,
 )
-from ...cda.terminology import resolve_required_unmapped_null_flavor
+from ...lib.terminology import resolve_required_unmapped_null_flavor
 from ..narrative import narrative_blocks, narrative_source_rules
-from ...lib.tree import document_index, parse_location
+from ..tree import document_index, parse_location
 from ...i18n import message as _msg, localized
 from ..contracts import mapping_rules
 from .decisions import gap_reopening_evidence_label

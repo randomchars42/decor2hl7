@@ -15,7 +15,7 @@ from ..i18n import message as _msg, Translator, OUTPUT_LANGUAGE as _OUTPUT_LANGU
 from ..lib.transport_config import configuration_error, configured_name
 from ..ui import say as _say
 from ..lib.io import explicit_path
-from ..lib.portable import read_constraints
+from ..lib.handoff import read_input_definition
 from .configuration import RuntimeDeployment, admit_deployment, deployment_directory, outside_deployment
 from .state import state_dir
 from ..lib.paths import transaction_out_dir
@@ -718,9 +718,9 @@ def runtime_status(
     from . import state
 
     directory = deployment_directory(root, deployment_override)
-    constraints = read_constraints(directory)
+    definition = read_input_definition(directory)
     outside_deployment(state_dir(root), directory)
-    release, transaction = constraints["release"], constraints["transaction"]
+    release, transaction = definition["specification"]["release"], definition["specification"]["transaction"]
     current = state.load_state(state_dir(root))
     out_dir = transaction_out_dir(root, release, transaction)
     outside_deployment(out_dir, directory)

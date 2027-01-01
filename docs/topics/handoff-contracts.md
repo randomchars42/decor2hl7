@@ -1,11 +1,11 @@
 # Canonical stage handoffs
 
-The canonical contract separates dataset meaning, CDA construction and local
-input configuration. It is implemented as a contract compiler and independent
-shape tests; publishing and consuming these files are subsequent changes.
-The currently installed commands still use the operational files described in
-[architecture](../architecture.md). There is no alternate-format reader or
-legacy migration in the canonical contract.
+The specification compiler publishes the canonical `input-definition.json`
+and `template.json` directly. Stage 2 reads only the first file; runtime
+reads both and derives in-memory execution indexes. No previous serialized
+template or constraints reader remains. The simplified site configuration and
+hierarchical normalized record described below are planned subsequent
+cutovers; the current site files and normalized records remain unchanged.
 
 | Owner | Product | Consumer |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ legacy migration in the canonical contract.
 
 Stage 2 needs the input definition, not the CDA tree or original specification.
 The root contains `specification` (exact release and transaction identity and
-dataset ID), `dataset`, `domains`, and `site_values`.
+dataset ID), `dataset`, `domains`, `site_values`, and `identifier_roots`.
 
 A dataset is a dictionary of named groups and fields. Each has `occurs`:
 minimum and maximum, with JSON null meaning unbounded. Groups have
@@ -32,9 +32,9 @@ Domains are defined once and referenced from their consumers. The
 dataset-domain entries distinguish formally accepted coded members from
 admitted logical-only choices; formal terminology status and identity are
 retained. A local alias to a logical-only choice does not make it an admitted
-formal code. Site-supplied CDA values (for example identifiers that have no
-dataset source) have their input-facing requirements here. CDA-only target
-domains stay in the template. The specification models and review evidence
+formal code. Site-supplied CDA values have their input-facing requirements and channel here.
+The `identifier_roots` list names mapped identifier slots that require a
+configured root. CDA-only target domains stay in the template. The specification models and review evidence
 remain in Stage 1.
 
 ## Stage 1: the execution template
@@ -51,8 +51,8 @@ at their physical location. The `slots` registry contains one definition
 per logical value slot, and placements reference those definitions; a
 logical slot can have more than one physical placement. Where the writable
 targets of a particle differ from placements (for example a system role),
-`writes` declares that difference. Shared site constraints are referenced
-rather than copied.
+`writes` declares that difference. Shared site constraints, including the configured value channel, are
+referenced by the slot rather than repeated as a separate assignment registry.
 
 `expressions` contains distinct field/transform pairs; omission of the
 transform means identity. The ordered `assignments` and `structures`
@@ -75,7 +75,7 @@ Existing transform objects retain their meaning, including reviewed coded
 maps with exact concept/target-binding identity. Clinical decisions belong
 to Stage 1; runtime does not recreate or infer them.
 
-## Stage 2: one user-authored input mapping
+## Planned Stage 2: one user-authored input mapping
 
 The static site contract has `input` and `values`, with optional
 deployment policy. The CSV and SQL adapter configurations use the same
@@ -109,7 +109,7 @@ clinical source CSVs, propose column mappings or guess code aliases,
 joins or occurrence keys. Its static tests use the input definition and
 user-authored configuration, not the template renderer or source records.
 
-## Normalized records and verification
+## Planned normalized record shape and verification
 
 For a case, a normalized record is `{"key": "...", "data": {...}}`.
 Singleton groups are nested objects; repeated groups are ordered arrays of
@@ -120,26 +120,25 @@ coding or a quantity unit) when these carry distinct meaning for an
 explicit mapping rule. Runtime uses the same normalized form regardless
 of source adapter.
 
-The small shared `lib/handoff.py` module checks shape, internal references,
-and explicit occurrence relationships without importing any workflow.
-Stage 1's `specification/handoff.py` compiles from admitted models and
-reviewed decisions and checks derived repeat alignments against the existing
-compiler. Tests of the canonical form cover all assignment, structural
-and transform kinds, with the exact reference workspace checking reviewed
-rules, target placements, ordered tree construction and narrative sources.
+The shared `lib/handoff.py` module checks shape, internal references, explicit
+occurrence relationships and derives the input index without importing any
+workflow. Stage 1's `specification/handoff.py` compiles from admitted models
+and reviewed decisions and verifies derived repeat alignments against the
+binding compiler. `runtime/template.py` indexes the canonical particle tree,
+slots, expressions and narrative rules without importing the compiler.
+The in-memory execution plan types in `lib/template.py` are not serialized.
+Neither the complete CDA model nor its formal validation evidence crosses the
+handoff. Reference tests compare actual construction under the canonical
+reader with the directly compiled execution rules and verify authored cases
+with independent formal dataset and CDA validation.
 
-These tests establish representability, not equivalence of a new runtime
-implementation. They do not replace the exact-reference clinical gate:
-formal dataset and CDA verification, assertions, XSD and Schematron remain
-Stage 1's responsibility. The canonical files must replace the operational
-formats when their respective consumers are switched, without adding a
-backwards-compatibility reader.
+The installed record and site interfaces remain the existing operational
+ones until their cutover. Formal verification, assertions, XSD and
+Schematron remain Stage 1's responsibility.
 
 ## Validation ownership
 
 - Stage 1 checks manifest integrity, source parity, reviewed mapping rules and formal dataset/CDA evidence. Its mapping-only fixture uses authored normalized records with the same runtime construction code.
-- Stage 2 checks explicitly authored site mappings, aliases, requirements and SQL files against the published constraints, with no source data or connection. The operational constraints include required identifier roots until the canonical handoff replaces them.
+- Stage 2 checks explicitly authored site mappings, aliases, requirements and SQL files against the published constraints, with no source data or connection.
 - Stage 3 checks connectivity and input normalization separately. `check-input` does not load the construction template; `construct` takes normalized records directly and writes XML/evidence without operational state.
 - Cross-stage integration exercises CSV and SQLite extraction/normalization and the normal runtime pipeline. The authored reference records are independent of construction and anchor the comparison.
-
-The operational files still use the existing prepared products until their planned cutover; Phase 2 removes the combined validator rather than adding a compatibility layer.

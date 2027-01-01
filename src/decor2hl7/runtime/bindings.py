@@ -5,10 +5,10 @@ from __future__ import annotations
 from ..lib.occurrences import present as _present, value_at as _value_at_occurrence
 from typing import Any, Mapping
 from ..lib.records import field_value
-from ..cda.semantics import identifier_root_for_target
-from ..cda.model import ValueRepresentationKind
+from ..lib.values import identifier_root_for_target
+from ..lib.template import ValueRepresentationKind
 from ..lib.transforms import OMIT, REVIEWED_CODED_MAP_MARKER, apply_transform
-from ..cda.plans import BindingPlan
+from ..lib.template import BindingPlan
 
 
 FALLBACK_IF_ACTIVE_MARKER = "__fallback_if_active__"

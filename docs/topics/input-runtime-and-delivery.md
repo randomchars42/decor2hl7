@@ -2,7 +2,8 @@
 
 For the canonical handoff contract and the common, explicitly authored CSV/SQL
 mapping interface, see [Canonical stage handoffs](handoff-contracts.md). The
-following describes the currently operational pipeline until the cutover.
+following describes the currently operational pipeline; the site and record
+shape cutovers are separate from the canonical execution-template cutover.
 
 Site input configuration, portable target mapping, and runtime operation have
 different owners. Runtime consumes a checked compiled deployment and local connection settings;
@@ -40,7 +41,7 @@ all numeric input must be finite. An invalid scalar quarantines its record.
 Runtime and authored integration scenarios share the same strict CSV parser. The parser and value primitives are shared
 under `lib/`; ingesting rows and applying local source transforms is runtime
 code. Stage 2 validates the authored configuration in `site/validation.py`
-without importing runtime. CDA construction-only checks in `cda/site_values.py`
+without importing runtime. CDA construction-only checks in `lib/site_values.py`
 are shared by Stage 2 and the runtime construction diagnostic.
 
 A scalar field read from multiple rows requires exactly one explicitly marked
@@ -55,9 +56,9 @@ Stage 1 first publishes the execution files from the reviewed mapping:
 decor2hl7-spec compile-template --output portable
 ```
 Share this entire directory with the site administrator. It contains
-`constraints.json` (selected identity, input fields/occurrences, value domains,
-physical placeholder constraints and required site values) and `template.json`
-(prepared XML construction, binding and narrative plans). The full dataset and
+`input-definition.json` (selected identity, input fields/occurrences, value domains,
+declared site values and identifier roots) and `template.json`
+(ordered XML particle tree, slots, expressions, assignments and narratives). The full dataset and
 CDA models, provenance, source artifacts and formal validation rules stay in
 Stage 1. The portable products retain reviewed mapping targets, construction
 defaults, declared site placeholders and executable system, datatype and
@@ -89,7 +90,7 @@ new directory, rather than editing the generated products:
 
 ```text
 DEPLOYMENT/
-├── constraints.json     identity, input and physical placeholder constraints
+├── input-definition.json     identity, dataset, domains and declared site requirements
 ├── template.json        prepared element, binding and narrative plans
 ├── csv-mapping.json     query/CSV columns to dataset paths
 ├── codes-mapping.json   source values to dataset values
@@ -104,8 +105,8 @@ relative filenames. The source-to-query association is unchanged. For CSV-only
 input no SQL is copied. Query content is not generated, rewritten or validated
 against a database at compile time.
 
-The JSON template stores the existing prepared plans and projected XML particles,
-referencing executable constraints by field, target and physical location.
+The JSON template stores one ordered particle tree, with logical slots,
+expressions and construction assignments linked by reference.
 Physical particle order and the diagnostic assertion-context markers of
 retained particles survive projection so Stage 1 can validate diagnostic output against its full models;
 the assertions themselves are not deployed. The two portable files are copied
@@ -113,10 +114,10 @@ unchanged. There is no deployment manifest, inventory or checksum verification.
 The runtime-owned reader loads the required named products and reconstructs the existing plan
 types without compiling the mapping or physical/narrative rules again. Target
 locations and subtree membership are simple indexes derived from the retained
-constraints and particles at load time, not duplicated in the JSON.
+canonical tree at load time, not duplicated in the JSON.
 Distribute only trusted compiled deployments and keep the files together.
 The Stage 3 code has no specification or site workflow dependency. The site
-compiler uses only the constraints contract, not the runtime plan reader or
+compiler uses only the input definition, not the runtime plan reader or
 renderer. Stage-specific CLIs can operate with only their own stage package
 and required shared modules; verification across stages invokes the other
 CLIs explicitly.
@@ -131,7 +132,7 @@ Conformance packages, XSLT and validator manifests remain in the specification
 workspace. They are never copied into the runtime deployment.
 
 Runtime consumes this contract directly. Put it at `ROOT/deployment` or pass
-`--deployment PATH` to each runtime command. The identity in `constraints.json`
+`--deployment PATH` to each runtime command. The identity in `input-definition.json`
 determines the release and transaction independently of workspace selection. Runtime
 `--site-config PATH` reads only local database connection and receiver
 destination settings; without an override it reads `site/<release>/site.json`

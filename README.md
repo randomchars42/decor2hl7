@@ -170,10 +170,10 @@ decor2hl7-runtime status
 
 The specification-owned `compile-template` command validates the reviewed
 mapping and prepares static CDA assignments, tree and narrative rules. Share
-only its `portable/` directory (`constraints.json`, `template.json`)
+only its `portable/` directory (`input-definition.json`, `template.json`)
 with a site; the selection, lock, mapping review and ART-DECOR cache stay at
 the specification, along with the full compiled models. Stage 2 reads only
-`constraints.json` for site configuration and passes the template through unchanged.
+`input-definition.json` for site configuration and passes the template through unchanged.
 Stage 2 accepts `--portable PATH` on all site commands
 (default `ROOT/portable`). Its `compile-deployment` command copies these files
 unchanged and adds checked site policy, input/code mappings and active SQL in

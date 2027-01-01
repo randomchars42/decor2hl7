@@ -1,17 +1,16 @@
 """Checks of configured CDA construction values; no source or transport policy."""
 from __future__ import annotations
 
-from typing import Any, Mapping, Iterable
+from typing import Any, Mapping
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from ..i18n import Translator
-from .semantics import valid_oid, identifier_root_for_target
+from .values import valid_oid, identifier_root_for_target
 from .terminology import required_binding_value_error
-from ..lib.portable import SITE_REQUIREMENT_CHANNELS
+from .handoff import SITE_REQUIREMENT_CHANNELS
 
 
 def construction_configuration_errors(
-    site: Mapping[str, Any], cda: Mapping[str, Any] | None = None,
-    *, requirements: Mapping[str, str] | None = None,
+    site: Mapping[str, Any], definition: Mapping[str, Any] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     timezone = str(site.get("timezone") or "")
@@ -37,8 +36,8 @@ def construction_configuration_errors(
     if isinstance(organization, Mapping) and organization.get("oid") not in (None, ""):
         if not valid_oid(organization.get("oid")):
             errors.append(f"site: organization.oid is not a valid OID: {organization.get('oid')!r}")
-    if cda is not None:
-        targets = cda.get("targets", {})
+    if definition is not None:
+        requirements = definition["site_values"]
         cda_config = site.get("cda", {})
         for key in ("values", "fallback_if_active"):
             values = (
@@ -49,41 +48,19 @@ def construction_configuration_errors(
                 errors.append(f"site: cda.{key} must be an object")
             elif isinstance(values, Mapping):
                 for name in values:
-                    if requirements is not None and requirements.get(name) != key:
+                    if requirements.get(name, {}).get("channel") != key:
                         errors.append(Translator().text(
                             "ui.site_placeholder_undeclared", channel=key, target=repr(name),
                         ))
-                        continue
-                    target = targets.get(name)
-                    if not target or not target.get("writable") or len(target.get("locations", [])) != 1:
-                        errors.append(
-                            f"site: cda.{key} references unknown/prohibited/"
-                            f"ambiguous target {name!r}"
-                        )
-    return errors
-
-
-def construction_site_errors(
-    cda: Mapping[str, Any], site: Mapping[str, Any], requirements: Mapping[str, str],
-    identifier_roots: Iterable[str],
-) -> list[str]:
-    """Check declared construction values and roots against prepared constraints."""
-    errors: list[str] = []
-    for name in identifier_roots:
-        spec = cda.get("targets", {}).get(name)
-        if not isinstance(spec, Mapping) or not valid_oid(identifier_root_for_target(name, spec, site)):
-            errors.append(f"site: identifier {name!r} requires a fixed/configured root")
-    site_cda = site.get("cda", {})
-    if not isinstance(site_cda, Mapping):
-        site_cda = {}
-    for target, channel in requirements.items():
-        spec = cda.get("targets", {}).get(target)
-        if not isinstance(spec, Mapping):
-            errors.append(f"site: unknown prepared placeholder {target!r}")
-            continue
-        errors.extend(_site_requirement_value_errors(
-            target, channel, spec, cda.get("terminology_constraints", {}), site_cda,
-        ))
+        for name in definition["identifier_roots"]:
+            if not valid_oid(identifier_root_for_target(name, {}, site)):
+                errors.append(f"site: identifier {name!r} requires a fixed/configured root")
+        if not isinstance(cda_config, Mapping):
+            cda_config = {}
+        for name, spec in requirements.items():
+            errors.extend(_site_requirement_value_errors(
+                name, spec["channel"], spec, definition["domains"], cda_config,
+            ))
     return errors
 
 
