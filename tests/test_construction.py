@@ -9,14 +9,13 @@ from unittest.mock import patch
 
 from decor2hl7 import data
 from decor2hl7.specification import validation as validate
-from decor2hl7.bindings import (
-    compile_bindings, execute_bindings, target_default_values,
-)
+from decor2hl7.specification.bindings import compile_bindings, target_default_values
+from decor2hl7.runtime.bindings import execute_bindings
 from decor2hl7.specification.mapping import analysis as mapping_compiler
 from decor2hl7.specification.compile.cda import compile_cda
 from tests.render_helpers import build_assignments, emit
-from decor2hl7.cda import render as cda
-from decor2hl7.cda.datatypes import value_representation
+from decor2hl7.specification import tree as cda
+from decor2hl7.specification.compile.datatypes import value_representation
 from decor2hl7.specification.mapping.reports import (
     coverage_headline_counts,
     render_accepted_cda_mappings_markdown,
@@ -99,10 +98,10 @@ class ConstructionTests(unittest.TestCase):
         # Execution must not re-read/re-resolve the editable mapping or
         # defaults, and sparse repeats must not shift between records.
         with (
-            patch("decor2hl7.bindings.physical_target_name", side_effect=AssertionError),
-            patch("decor2hl7.bindings.for_each_target_positions", side_effect=AssertionError),
-            patch("decor2hl7.bindings.structure_rules", side_effect=AssertionError),
-            patch("decor2hl7.bindings.target_default_values", side_effect=AssertionError),
+            patch("decor2hl7.specification.bindings.physical_target_name", side_effect=AssertionError),
+            patch("decor2hl7.specification.bindings.for_each_target_positions", side_effect=AssertionError),
+            patch("decor2hl7.specification.bindings.structure_rules", side_effect=AssertionError),
+            patch("decor2hl7.specification.bindings.target_default_values", side_effect=AssertionError),
         ):
             self.assertEqual(execute_bindings(first, plan, {}), (
                 {"note": [["A", None, "C"]], "combined": "first"}, [],
@@ -1156,10 +1155,10 @@ class ConstructionTests(unittest.TestCase):
         # The same rendering algorithm serves single-record and prepared calls.
         expected = emit(record, model, compiled, mapping, site)
         with (
-            patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError),
-            patch("decor2hl7.cda.render._ordered_children", side_effect=AssertionError),
-            patch("decor2hl7.cda.render.parse_location", side_effect=AssertionError),
-            patch("decor2hl7.cda.render._qname", side_effect=AssertionError),
+            patch("decor2hl7.specification.tree.compile_tree", side_effect=AssertionError),
+            patch("decor2hl7.specification.tree._ordered_children", side_effect=AssertionError),
+            patch("decor2hl7.specification.tree.parse_location", side_effect=AssertionError),
+            patch("decor2hl7.specification.tree._qname", side_effect=AssertionError),
         ):
             payload, problems = emit(
                 record, model, compiled, mapping, site,

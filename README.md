@@ -20,7 +20,7 @@ To facilitate this flow `decor2hl7` has three different levels:
 
 1. Import the dataset and template definition from ART-DECOR & review (edit / add to) the recognized mapping between the dataset and the template. _This can be done once per dataset / template version and shared between users_. [Review a specification and publish a mapping](docs/user/specification-and-mapping.md)
 2. Map the source data to the normalized dataset. Configure local access to source database and target. [Configure a site's input](docs/user/site-configuration.md)
-3. Runtime. Data gets fetched from the database, processed and send off to the receiver. Validate documents and delivery state. [Operate document generation](docs/user/runtime-operation.md)
+3. Runtime. Data gets fetched from the database, processed and sent off to the receiver. Check executable values and maintain delivery state. Formal document validation remains with Stage 1. [Operate document generation](docs/user/runtime-operation.md)
 
 ## Requirements
 

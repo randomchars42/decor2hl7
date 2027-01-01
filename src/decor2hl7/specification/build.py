@@ -6,7 +6,8 @@ import argparse
 from pathlib import Path
 from typing import Any, Mapping
 
-from ..artifact_config import cda_mapping_path, require_path
+from ..artifact_config import require_path
+from .bundle import cda_mapping_path
 from ..cli_support import workspace_root
 from ..i18n import message as _msg
 from ..ui import out as _out, say as _say
@@ -36,7 +37,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     )
     from .compile.code_mapping import write_code_mapping
     from .compile.cda import write_cda_model
-    from ..cda.core import core_paths
+    from .compile.core import core_paths
     from .mapping.analysis import write_cda_mapping
     from .compile.transaction import write_transaction_model
 

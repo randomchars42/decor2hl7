@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-from decor2hl7.cda.core import CORE_FILES, CORE_REVISION, core_paths
+from decor2hl7.specification.compile.core import CORE_FILES, CORE_REVISION, core_paths
 from decor2hl7.specification.compile.schematron import (
     attach_constraints, read_constraints, read_datatype_cooccurrences,
     split_xpath,

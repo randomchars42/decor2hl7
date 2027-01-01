@@ -3,6 +3,9 @@ from __future__ import annotations
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+import os
+import subprocess
+import sys
 import shutil
 import json
 import sqlite3
@@ -14,7 +17,7 @@ from unittest.mock import patch
 from decor2hl7.runtime import state
 from decor2hl7.runtime.cli import main as runtime_main
 from decor2hl7.site.cli import main as site_main
-from decor2hl7.bundle import mapping_lock
+from decor2hl7.specification.bundle import mapping_lock
 from decor2hl7.workspace import selected_release, selected_transaction
 from decor2hl7.cli import main
 from decor2hl7.workspace import (
@@ -96,6 +99,71 @@ class RuntimeRecoveryTests(unittest.TestCase):
             status = runtime_main(["--root", str(root), "run-source", "--since", "2026-01-01", *(["--deployment", str(deployment)] if deployment else []), *(["--send"] if send else [])])
         return status, output.getvalue()
 
+    def test_each_stage_runs_with_only_its_code_and_handoff_files(self) -> None:
+        source = Path(__file__).resolve().parents[1] / "src" / "decor2hl7"
+        stages = {"specification", "site", "runtime"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+
+            def run_stage(stage: str, root: Path, *args: str) -> None:
+                code = base / "code" / stage
+                excluded = (stages - {stage}) | {"cli.py", "__main__.py", "integration_testing.py", "sqlite_fixture.py"}
+                if stage == "runtime":
+                    excluded |= {"site_checks.py", "code_mapping.py"}
+
+                def ignore(directory: str, names: list[str]) -> set[str]:
+                    omitted = {"__pycache__"}
+                    if Path(directory) == source:
+                        omitted |= excluded
+                    if stage == "site" and Path(directory) == source / "cda":
+                        omitted.add("plans.py")  # Stage 2 does not read the renderer plan.
+                    return omitted & set(names)
+
+                if not code.exists():
+                    shutil.copytree(source, code / "decor2hl7", ignore=ignore)
+                result = subprocess.run(
+                    [sys.executable, "-S", "-m", f"decor2hl7.{stage}.cli",
+                     "--root", str(root), *args],
+                    cwd=base, env={**os.environ, "PYTHONPATH": str(code)},
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            specification = base / "specification"
+            site_path = self.prepare(specification, compile=False)
+            run_stage("specification", specification, "compile-template",
+                      "--output", str(specification / "portable"))
+
+            site = base / "site"
+            shutil.copytree(specification / "portable", site / "portable")
+            shutil.copytree(specification / "site", site / "site")
+            run_stage("site", site, "compile-deployment", "--output", str(site / "deployment"))
+            self.assertFalse((site / "model").exists())
+            for name in ("constraints.json", "template.json"):
+                self.assertEqual((site / "deployment" / name).read_bytes(),
+                                 (specification / "portable" / name).read_bytes())
+
+            runtime = base / "runtime"
+            shutil.copytree(site / "deployment", runtime / "deployment")
+            # The operator needs only live connections, not the setup-side mappings.
+            local = runtime / "connections"
+            local.mkdir()
+            shutil.copyfile(site_path.parent / "source.sqlite", local / "source.sqlite")
+            write_json(local / "site.json", {
+                "source": {"database": "source.sqlite"}, "transport": {"directory": "spool"},
+            })
+            run_stage("runtime", runtime, "check-deployment", "--site-config", str(local / "site.json"))
+            run_stage("runtime", runtime, "run-source", "--site-config", str(local / "site.json"),
+                      "--since", "2026-01-01", "--send")
+            documents = list((runtime / "out").rglob("*.xml"))
+            self.assertEqual(len(documents), 1)
+            self.assertIn(b"First note", documents[0].read_bytes())
+            self.assertEqual(len(list((runtime / "spool").rglob("*.xml"))), 1)
+            self.assertFalse((runtime / "model").exists())
+            self.assertFalse((runtime / "mapping").exists())
+            self.assertFalse((runtime / "site").exists())
+
     def test_deployment_and_site_checks_use_compiled_artifacts_without_source_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -130,7 +198,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
     def test_portable_projection_removes_unmapped_targets_and_expansions(self) -> None:
         from decor2hl7.specification.template import compile_template
         from decor2hl7.site.deployment import compile_deployment
-        from decor2hl7.deployment import load_deployment
+        from decor2hl7.runtime.deployment import load_deployment
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -177,10 +245,13 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(deployment.template.tree.target_locations["Document.note"], ((0, 0),))
 
     def test_projection_preserves_required_choice_construction(self) -> None:
-        from decor2hl7.bindings import compile_bindings
-        from decor2hl7.cda.narrative import compile_narratives
-        from decor2hl7.cda.render import compile_tree, emit
-        from decor2hl7.cda.template import PreparedTemplate, read_template, template_json
+        from decor2hl7.specification.bindings import compile_bindings
+        from decor2hl7.specification.narrative import compile_narratives
+        from decor2hl7.specification.tree import compile_tree
+        from decor2hl7.runtime.render import emit
+        from decor2hl7.cda.plans import PreparedTemplate
+        from decor2hl7.runtime.template import read_template
+        from decor2hl7.specification.template import template_json
         from decor2hl7.specification.execution_projection import project_template, placeholder_constraints
 
         model: dict[str, object] = {"fields": {}}
@@ -230,9 +301,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
         from decor2hl7 import data
         from decor2hl7.specification import validation as validate
         from decor2hl7.specification.configuration import load_reviewed_bundle
-        from decor2hl7.cda.render import emit
+        from decor2hl7.runtime.render import emit
         from tests.render_helpers import emit as prepare_and_emit
-        from decor2hl7.deployment import load_deployment
+        from decor2hl7.runtime.deployment import load_deployment
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.prepare(root, compile=False)
@@ -265,9 +336,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
             with (
                 redirect_stdout(StringIO()), redirect_stderr(StringIO()),
                 patch("decor2hl7.runtime.source._connect", side_effect=AssertionError("database connection")),
-                patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.narrative.compile_narratives", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.bindings.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.tree.compile_tree", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.narrative.compile_narratives", side_effect=AssertionError("compile")),
             ):
                 self.assertEqual(site_main([*options, "compile-deployment", "--output", str(output)]), 0)
                 self.assertEqual(main([*options, "compile-deployment", "--output", str(output)]), 2)
@@ -278,9 +349,9 @@ class RuntimeRecoveryTests(unittest.TestCase):
             for name in ("site", "portable"):
                 shutil.rmtree(root / name)
             with (
-                patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.narrative.compile_narratives", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.bindings.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.tree.compile_tree", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.narrative.compile_narratives", side_effect=AssertionError("compile")),
             ):
                 deployment = load_deployment(output)
                 template = deployment.template
@@ -311,7 +382,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 self.assertEqual(actual, expected)
 
     def test_compile_deployment_does_not_copy_connection_values(self) -> None:
-        from decor2hl7.deployment import load_deployment
+        from decor2hl7.runtime.deployment import load_deployment
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -348,7 +419,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(load_json(path), site)
 
     def test_deployment_requires_execution_products_not_an_inventory(self) -> None:
-        from decor2hl7.deployment import load_deployment
+        from decor2hl7.runtime.deployment import load_deployment
         from decor2hl7.site.deployment import compile_deployment
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -417,12 +488,12 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 connection.execute(
                     "INSERT INTO cases VALUES ('second', 'Second note', '2026-06-02T12:00:00+00:00')"
                 )
-            from decor2hl7.deployment import load_deployment
+            from decor2hl7.runtime.deployment import load_deployment
             with (
                 patch("decor2hl7.runtime.configuration.load_deployment", wraps=load_deployment) as load,
-                patch("decor2hl7.bindings.compile_bindings", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.render.compile_tree", side_effect=AssertionError("compile")),
-                patch("decor2hl7.cda.narrative.compile_narratives", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.bindings.compile_bindings", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.tree.compile_tree", side_effect=AssertionError("compile")),
+                patch("decor2hl7.specification.narrative.compile_narratives", side_effect=AssertionError("compile")),
             ):
                 status, output = self.run_source(root, send=False)
             self.assertEqual(status, 0, output)
@@ -455,7 +526,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
             self.assertEqual(row["assigned_targets"], ["Document.note"])
             document = Path(row["document"])
             before = (document.read_bytes(), document.with_suffix(".json").read_bytes())
-            with patch("decor2hl7.cda.render.emit", side_effect=AssertionError("rerender")), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            with patch("decor2hl7.runtime.render.emit", side_effect=AssertionError("rerender")), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 second = root / "second.json"
                 self.assertEqual(runtime_main([*args, "--report", str(second)]), 0)
                 self.assertEqual(runtime_main([*args, "--report", str(first)]), 2)

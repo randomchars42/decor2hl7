@@ -77,7 +77,10 @@ durable fixes in this repository.
   it needs no full dataset/CDA models, reviewed mapping,
   mapping lock or original specification selection. Runtime loads the required
   files directly, without a deployment manifest or checksum verification.
-- Runtime must not import the specification or site workflow packages. Keep
+- Workflow packages must not import one another, including through shared
+  modules. Keep plan compilation, mapping contracts, datatype catalogues and
+  conformance assets under specification; keep restoration and execution under
+  runtime. Stage 2 must not import the renderer or plan reader. Keep
   setup and execution connected by named execution artifacts, not by
   setup-only code in runtime. New cross-stage integration tests initiated by
   setup should invoke the runtime CLI in an isolated workspace; unit tests may

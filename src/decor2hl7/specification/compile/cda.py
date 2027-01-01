@@ -36,7 +36,7 @@ from ..assertions import schematron
 from ...workspace import write_json
 from ...xmlnames import KNOWN_PREFIXES
 from .art_decor import inspect_template_constructs, require_supported_constructs
-from ...cda.datatypes import (
+from .datatypes import (
     POLYMORPHIC_COMPLEX_ROOTS,
     base_datatype,
     classify_datatype,
@@ -47,18 +47,9 @@ from ...cda.datatypes import (
 )
 from .extensions import CdaExtension, normalize_extensions
 from ...cda.terminology import NULL_FLAVOR_CODE_SYSTEM
-from ...cda.core import (
-    DefinitionIndex,
-    element_definition,
-    index_definitions,
-    resolve_definition,
-)
-from ...cda.model import (
-    CdaValueTarget,
-    Provenance,
-    ValueRepresentation,
-    ValueRepresentationKind,
-)
+from .core import DefinitionIndex, element_definition, index_definitions, resolve_definition
+from .model import CdaValueTarget, Provenance, ValueRepresentation
+from ...cda.model import ValueRepresentationKind
 
 TemplateKey = tuple[str, str]
 TEMPLATE_PROTOTYPE_RELATIONSHIP = "SPEC"

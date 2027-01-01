@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Iterable, Mapping
 
-from .model import DatatypeDefinition, DatatypeKind, ValueRepresentation, ValueRepresentationKind
+from .model import DatatypeDefinition, DatatypeKind, ValueRepresentation
+from ...cda.model import ValueRepresentationKind
 
 
 # A type enters this set only after review shows that its declared scalar

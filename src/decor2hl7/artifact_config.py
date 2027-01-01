@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .workspace import (
-    transaction_mapping_dir, transaction_site_dir, release_site_dir,
+    transaction_site_dir, release_site_dir,
 )
 
 
@@ -21,18 +21,6 @@ def require_path(path: Path, hint: str = "") -> Path:
 def explicit_path(value: str | Path) -> Path:
     path = Path(value).expanduser()
     return path.resolve()
-
-
-def cda_mapping_path(
-    root: Path,
-    release: Mapping[str, Any],
-    transaction: Mapping[str, Any],
-    override: str | Path | None = None,
-) -> Path:
-    if override is None:
-        return transaction_mapping_dir(root, release, transaction) / "cda-mapping.json"
-    path = explicit_path(override)
-    return path / "cda-mapping.json" if path.is_dir() or not path.suffix else path
 
 
 def site_paths(

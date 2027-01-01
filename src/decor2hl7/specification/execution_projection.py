@@ -8,8 +8,9 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Mapping
 
-from ..cda.render import PreparedNode, _has_required_content
-from ..cda.template import PreparedTemplate
+from ..cda.plans import PreparedNode
+from ..cda.tree import has_required_content
+from ..cda.plans import PreparedTemplate
 from ..cda.tree import Location
 
 
@@ -181,7 +182,7 @@ def project_template(
         # A choice is visited whenever its owner exists, and may select an
         # alternative to satisfy its minimum even in the absence of assignments.
         reachable = (
-            forced or kind == "choice" or _has_required_content(node)
+            forced or kind == "choice" or has_required_content(node)
             or (kind in {"include", "template", "datatype_choice"} and node.get("transparent_inline"))
             or location in active or bool(prepared.subtree_targets & names)
         )

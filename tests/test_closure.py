@@ -22,7 +22,7 @@ from decor2hl7.specification.mapping.analysis import mapping_field_delta
 from decor2hl7.specification.compile.schematron import read_datatype_cooccurrences
 from decor2hl7.specification.cooccurrence import unavoidable_targets_problems
 from decor2hl7.hashing import json_digest
-from decor2hl7.transforms import cda_target_name, mapping_rules
+from decor2hl7.specification.contracts import cda_target_name, mapping_rules
 
 
 REFERENCE_RELEASE = "2026.1.2"

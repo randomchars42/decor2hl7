@@ -10,20 +10,18 @@ from decor2hl7.specification import validation as validate
 from decor2hl7.specification.validation import non_null_requirement_problems
 from decor2hl7.contracts import JsonObject
 from tests.render_helpers import emit
-from decor2hl7.cda import render as cda
-from decor2hl7.cda.datatypes import (
+from decor2hl7.specification import tree as cda
+from decor2hl7.specification.compile.datatypes import (
     base_datatype,
     classify_datatype,
     datatype_definition,
     expand_datatype,
 )
 from decor2hl7.specification.compile.cda import compile_cda
-from decor2hl7.cda.core import index_definitions
+from decor2hl7.specification.compile.core import index_definitions
 from decor2hl7.specification.compile.parity import verify_compiled_against_artdecor
 from decor2hl7.specification.mapping.analysis import cda_mapping_audit
-from decor2hl7.bindings import (
-    validate_target_defaults,
-)
+from decor2hl7.specification.bindings import validate_target_defaults
 from decor2hl7.specification.mapping.structural import value_set_members
 from decor2hl7.specification.mapping.reports import render_cda_mapping_markdown
 

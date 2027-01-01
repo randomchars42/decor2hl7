@@ -31,7 +31,7 @@ decor2hl7 = [
   "locales/*.json",
   "specification/retrieval/*.json",
   "specification/retrieval/external/*.xml",
-  "validation/*.java",
+  "specification/*.java",
   "specification/scenarios/*/*/*/*.json",
   "specification/scenarios/*/*/*/*.md",
   "specification/scenarios/*/*/*/input/*.csv",

@@ -10,8 +10,8 @@ import xml.etree.ElementTree as ET
 
 from ..retrieval.xml import child_text, local, parse_file
 from ..retrieval.expansion import normalized_value_sets
-from ...cda.semantics import binding_strength
-from ...transforms import mapping_rules, selected_cda_targets
+from ..cda_semantics import binding_strength
+from ..contracts import mapping_rules, selected_cda_targets
 
 
 ValueSetKey = str | tuple[str, str]

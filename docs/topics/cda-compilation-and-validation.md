@@ -171,7 +171,7 @@ required-value completion steps. These steps consume compiled representations an
 occurrence context; they do not select clinical mappings or re-read ART-DECOR.
 
 
-During deployment compilation, `cda.render.compile_tree()` indexes the existing
+During Stage 1 portable template compilation, `specification.tree.compile_tree()` indexes the existing
 compiled physical tree in memory. The plan resolves dotted target locations,
 repeat dependencies, subtree target membership, XML particle order and names,
 fixed attributes and single-code constraints, representation targets, system
@@ -180,7 +180,9 @@ It holds read-only compiled model references, not clinical or delivery state.
 The original physical source indices remain distinct from render order,
 including within transparent includes and selected choice branches.
 
-Rendering keeps the same ElementTree traversal and per-occurrence checks.
+`runtime.render` keeps the same ElementTree traversal and per-occurrence checks.
+It imports the shared plan types and value contracts, not the tree compiler,
+datatype catalogue or formal conformance validators.
 Assignments determine activation, repeat counts, choice selection and
 conditional values; the prepared metadata never activates a branch itself.
 Required-value completion remains part of rendering. Assertions and compound

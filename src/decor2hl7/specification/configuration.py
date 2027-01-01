@@ -3,12 +3,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..artifact_config import cda_mapping_path, require_path, site_paths
-from ..bundle import admit_mapping
-from ..contracts import (
-    ReviewedBundle, dataset_model, cda_model, input_mapping,
-    code_mapping, target_mapping, site_config,
-)
+from ..artifact_config import require_path, site_paths
+from .bundle import cda_mapping_path
+from .bundle import admit_mapping
+from .contracts import ReviewedBundle, target_mapping
+from ..contracts import dataset_model, cda_model, input_mapping, code_mapping, site_config
 from ..workspace import selected_release, selected_transaction, transaction_model_dir, load_json
 
 

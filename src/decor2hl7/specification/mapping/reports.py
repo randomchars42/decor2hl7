@@ -9,15 +9,18 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence, cast
 from xml.sax.saxutils import escape, quoteattr
 
-from ...bindings import (physical_target_name, required_construction_gap_targets,
-                        required_construction_gaps,
-                        required_unmapped_null_flavor,
-                        resolve_required_unmapped_null_flavor,
-                        site_requirement_targets)
-from ...cda.narrative import narrative_blocks, narrative_source_rules
+from ..bindings import (
+    physical_target_name,
+    required_construction_gap_targets,
+    required_construction_gaps,
+    required_unmapped_null_flavor,
+    site_requirement_targets,
+)
+from ...cda.terminology import resolve_required_unmapped_null_flavor
+from ..narrative import narrative_blocks, narrative_source_rules
 from ...cda.tree import document_index, parse_location
 from ...i18n import message as _msg, localized
-from ...transforms import mapping_rules
+from ..contracts import mapping_rules
 from .decisions import gap_reopening_evidence_label
 
 

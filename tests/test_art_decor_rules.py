@@ -12,8 +12,8 @@ from decor2hl7.specification.compile.art_decor import (
 )
 from decor2hl7.specification.compile.cda import compile_cda, select_template
 from tests.render_helpers import emit
-from decor2hl7.cda.render import _validate_compiled_value
-from decor2hl7.cda.semantics import required_value_set_ids
+from decor2hl7.runtime.render import _validate_compiled_value
+from decor2hl7.specification.cda_semantics import required_value_set_ids
 from decor2hl7.specification.mapping.structural import members_for_target
 from decor2hl7.specification.compile.transaction import compile_model
 from decor2hl7.specification.validation import verify_compiled_cda

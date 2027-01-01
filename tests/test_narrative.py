@@ -6,14 +6,13 @@ from typing import Any
 from unittest.mock import patch
 
 from tests.render_helpers import build_section_narratives
-from decor2hl7.cda.narrative import (
+from decor2hl7.specification.narrative import (
     compile_narratives,
-    complete_linked_narratives,
-    execute_narratives,
     narrative_blocks,
     narrative_source_rules,
     validate_narratives,
 )
+from decor2hl7.runtime.narrative import complete_linked_narratives, execute_narratives
 
 
 def _valid_fixture() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
@@ -229,11 +228,11 @@ class NarrativeTests(unittest.TestCase):
         ]}}
         assignments = {"text": ["First visit", "Second visit"], "value": [["A", None, "C"], ["D"]]}
         with (
-            patch("decor2hl7.cda.narrative._section_index", side_effect=AssertionError),
-            patch("decor2hl7.cda.narrative.physical_target_name", side_effect=AssertionError),
-            patch("decor2hl7.cda.narrative.for_each_target_positions", side_effect=AssertionError),
-            patch("decor2hl7.cda.narrative.structure_rules", side_effect=AssertionError),
-            patch("decor2hl7.cda.narrative.narrative_blocks", side_effect=AssertionError),
+            patch("decor2hl7.specification.narrative._section_index", side_effect=AssertionError),
+            patch("decor2hl7.specification.narrative.physical_target_name", side_effect=AssertionError),
+            patch("decor2hl7.specification.narrative.for_each_target_positions", side_effect=AssertionError),
+            patch("decor2hl7.specification.narrative.structure_rules", side_effect=AssertionError),
+            patch("decor2hl7.specification.narrative.narrative_blocks", side_effect=AssertionError),
         ):
             titles, narratives = execute_narratives(record, plan, assignments, set(assignments), "en")
             self.assertEqual(titles, {"title": ["Visit title", "Visit title"]})

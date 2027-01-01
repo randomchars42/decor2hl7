@@ -6,19 +6,22 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
-from ..artifact_config import cda_mapping_path, require_path
-from ..bindings import SITE_REQUIREMENT_CHANNELS, compile_bindings, site_requirement_targets
-from ..bundle import admit_mapping
-from ..cda.narrative import compile_narratives
-from ..cda.render import compile_tree
-from ..cda.template import PreparedTemplate, template_json
+from ..artifact_config import require_path
+from .bundle import cda_mapping_path
+from ..portable import SITE_REQUIREMENT_CHANNELS, read_identity
+from .bindings import compile_bindings, site_requirement_targets
+from .bundle import admit_mapping
+from .narrative import compile_narratives
+from .tree import compile_tree
+from ..cda.plans import PreparedTemplate, StructureSource
 from ..cli_support import workspace_root
-from ..contracts import cda_model, dataset_model, target_mapping
+from ..contracts import cda_model, dataset_model
+from .contracts import target_mapping
 from ..i18n import message as _msg
-from ..portable import read_identity
 from ..workspace import load_json, selected_release, selected_transaction, transaction_model_dir, write_json
 from ..ui import out as _out
 from .execution_projection import input_constraints, placeholder_constraints, project_template
+from ..cda.tree import Location
 
 
 def portable_mapping_errors(
@@ -89,3 +92,83 @@ def cmd_compile_template(args: argparse.Namespace) -> int:
     compile_template(workspace_root(args), destination, cda_mapping_override=args.cda_mapping)
     _out(_msg("cli.template_compiled", path=destination))
     return 0
+
+
+def _source_row(source: StructureSource) -> dict[str, Any]:
+    return {"path": source.path, "transform": source.transform}
+
+
+def _location_key(location: Location) -> str:
+    return ".".join(str(index) for index in location)
+
+
+def template_json(template: PreparedTemplate) -> dict[str, Any]:
+    """Encode the existing plans, preserving all execution-significant order."""
+    binding, tree, narrative = template.bindings, template.tree, template.narratives
+    target_names = {id(target): name for name, target in binding.targets.items()}
+
+    def target_ref(target: Mapping[str, Any] | None) -> str | None:
+        return target_names[id(target)] if target else None
+
+    return {
+        "bindings": {
+            "fields": [
+                {"path": field.path, "rules": [
+                    {**vars(rule), "target": target_ref(rule.target)} for rule in field.rules
+                ]}
+                for field in binding.fields
+            ],
+            "structures": [
+                {**vars(rule), "sources": [_source_row(source) for source in rule.sources],
+                 "branch_constants": list(rule.branch_constants)}
+                for rule in binding.structures
+            ],
+            "target_defaults": binding.target_defaults,
+            "required_null_flavor": binding.required_null_flavor,
+        },
+        "tree": {
+            "document": tree.cda["document"],
+            "nodes": {
+                _location_key(location): {
+                    **{key: item for key, item in vars(node).items() if key != "subtree_targets"},
+                    "ordered_children": [index for index, _ in node.ordered_children],
+                    "representation_target": target_ref(node.representation_target),
+                    "represented_attributes": sorted(node.represented_attributes),
+                }
+                for location, node in tree.nodes.items()
+            },
+            "repeat_sources": {
+                _location_key(location): sources
+                for location, sources in tree.repeat_sources.items()
+            },
+            "namespaces": tree.namespaces,
+            "system_targets": tree.system_targets,
+            "physical_roles": [
+                (location, role, target_ref(target))
+                for location, role, target in tree.physical_roles
+            ],
+            "companions": tree.companions,
+            "replacement_following_names": (
+                sorted(tree.replacement_following_names)
+                if tree.replacement_following_names is not None else None
+            ),
+        },
+        "narratives": {
+            "sections": [vars(section) for section in narrative.sections],
+            "activation_targets": narrative.activation_targets,
+            "sources": [
+                {key: value for key, value in {
+                    **vars(source), "used_indices": sorted(source.used_indices),
+                }.items() if key != "field"}
+                for source in narrative.sources
+            ],
+            "coalesces": {
+                name: (policy, [_source_row(source) for source in sources])
+                for name, (policy, sources) in narrative.coalesces.items()
+            },
+            "links": [
+                {**vars(link), "owner_targets": sorted(link.owner_targets)}
+                for link in narrative.links
+            ],
+        },
+    }
