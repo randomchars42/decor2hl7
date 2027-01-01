@@ -158,6 +158,12 @@ class ReferenceClosureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output_dir = Path(tmp) / "integration"
             evidence = setup_integration_test(self.workspace, output_dir)
+            for path in (output_dir / "config.json", output_dir / "site/site.json",
+                         output_dir / "connections.json", output_dir / "workspace/decor2hl7.json",
+                         output_dir / "fixture/config/site.json",
+                         *output_dir.glob("site/sql/*.sql"),
+                         *output_dir.glob("workspace/mapping/**/cda-mapping.json")):
+                self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path)
             # An installed setup must remain runnable after relocation, with
             # no symlinks or dependence on the auxiliary test workspaces.
             relocated = Path(tmp) / "relocated"

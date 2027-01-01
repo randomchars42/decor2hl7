@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -9,7 +8,7 @@ import unittest
 from typing import Any
 
 from decor2hl7.runtime import source
-from decor2hl7.lib.io import write_json
+from decor2hl7.lib.io import write_json, load_json
 from decor2hl7.integration.sqlite import create_source
 
 
@@ -18,19 +17,19 @@ class SQLiteFixtureTests(unittest.TestCase):
     def prepare(root: Path) -> Path:
         fixture = root / "fixture"
         (fixture / "input").mkdir(parents=True)
-        (fixture / "input/cases.csv").write_text("case_id,note\nA,First\nB,Second\n", encoding="utf-8")
+        (fixture / "input/cases.csv").write_text("case_id,note\nA,First\nB,Second\n", encoding="utf-8-sig")
         (fixture / "input/diagnoses.csv").write_text("case_id,rank,code\nA,2,B\nA,1,A\nB,1,C\n", encoding="utf-8")
         manifest = {
             "name": "authored-source-test", "release": "release-v1",
             "transaction": {"id": "1.2.3.4.1", "key": "example--1", "effective_date": "2024-01-01T00:00:00"},
         }
         site: dict[str, Any] = {}
-        site["input"] = {"adapter": "csv", "record_key": "case_id", "case_source": "cases", "fields": {}, "sources": {
+        site["input"] = {"adapter": "csv", "record_key": "case_id", "case_source": "cases", "encoding": "utf-8", "fields": {}, "sources": {
             "cases": {"path": "cases.csv", "cardinality": "1:1"},
             "diagnoses": {"path": "diagnoses.csv", "cardinality": "1:n", "occurrences": {"diagnosis": "rank"}},
         }}
-        write_json(fixture / "config/site.json", site)
-        write_json(fixture / "expected.json", {"scenario": manifest, "cases": ["A", "B"]})
+        write_json(fixture / "config/site.json", site, bom=True)
+        write_json(fixture / "expected.json", {"scenario": manifest, "cases": ["A", "B"]}, bom=True)
         return fixture
 
     def test_authored_fixture_becomes_a_replayable_source(self) -> None:
@@ -40,10 +39,12 @@ class SQLiteFixtureTests(unittest.TestCase):
             bundle = root / "source-bundle"
             result = create_source(fixture, bundle, written_at="2026-05-03T12:00:00+02:00")
             self.assertEqual(result["written_at"], "2026-05-03T10:00:00+00:00")
-            site = json.loads((bundle / "site.json").read_text(encoding="utf-8"))
-            self.assertEqual(json.loads((bundle / "connections.json").read_text())["source"]["database"], "source.sqlite")
+            site = load_json(bundle / "site.json")
+            self.assertEqual(load_json(bundle / "connections.json")["source"]["database"], "source.sqlite")
+            for path in (bundle / "site.json", bundle / "connections.json", *bundle.glob("sql/*.sql")):
+                self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path)
             self.assertFalse(site["input"]["extraction"]["require_snapshot_advance"])
-            site["source"] = json.loads((bundle / "connections.json").read_text())["source"]
+            site["source"] = load_json(bundle / "connections.json")["source"]
             # This fixture has no reviewed CDA model. Test the source adapter
             # directly; deployed CLI extraction is covered in runtime/closure tests.
             source.extract(site, bundle, root / "snapshot", since=dt.date(2026, 1, 1))

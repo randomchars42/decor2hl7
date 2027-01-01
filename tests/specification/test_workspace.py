@@ -92,18 +92,6 @@ class WorkspaceTests(unittest.TestCase):
                 workspace.release_mapping_dir(root), root / "mapping" / release
             )
 
-    def test_copy_if_missing_never_overwrites_or_creates_from_absent_source(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            source = root / "source.txt"
-            destination = root / "nested" / "destination.txt"
-            self.assertFalse(io.copy_if_missing(source, destination))
-            source.write_text("first", encoding="utf-8")
-            self.assertTrue(io.copy_if_missing(source, destination))
-            source.write_text("second", encoding="utf-8")
-            self.assertFalse(io.copy_if_missing(source, destination))
-            self.assertEqual(destination.read_text(encoding="utf-8"), "first")
-
     def test_human_keys_handle_unicode_and_missing_identifiers(self) -> None:
         self.assertEqual(workspace.release_key("", "2024-01-02"), "2024-01-02")
         self.assertEqual(workspace.transaction_key("Ärztliche Übergabe", ""), "aerztliche-uebergabe--unknown")

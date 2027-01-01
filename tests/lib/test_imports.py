@@ -56,10 +56,9 @@ class ImportTests(unittest.TestCase):
     def test_workflow_imports_do_not_cross_stage_boundaries(self) -> None:
         source = Path(__file__).resolve().parents[2] / "src"
         stages = {"specification", "site", "runtime"}
-        composed = {"decor2hl7.cli", "decor2hl7.__main__"}
         for path in (source / "decor2hl7").rglob("*.py"):
             module = ".".join(path.relative_to(source).with_suffix("").parts)
-            if module in composed or module.startswith("decor2hl7.integration."):
+            if module.startswith("decor2hl7.integration."):
                 continue
             owner = module.split(".")[1]
             package = module.rsplit(".", 1)[0]

@@ -20,7 +20,7 @@ Use the same runtime directory across specification revisions of a delivery
 stream; independent sites/streams need separate directories. Private
 connection details are in `connections.json`. Relative database and spool
 paths resolve beside that file. Normalization uses `--input` for CSV snapshots.
-The paired compiled artifacts are supplied through `--portable`, the authored
+The paired compiled artifacts are supplied through `--template-dir`, the authored
 site through `--site-config`. See [path configuration](../../README.md#optional-path-configuration)
 for the optional convenience file. Use reviewed, stable versions of the inputs
 rather than editing files during execution.
@@ -31,7 +31,7 @@ If you followed guide 2, use `/data/decor2hl7-site-test` and its reviewed
 configuration and copied snapshot. Otherwise create a synthetic environment:
 
 ```bash
-decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
+decor2hl7-test --root /data/decor2hl7-reference setup-integration-test \
   --output /tmp/decor2hl7-integration
 cd /tmp/decor2hl7-integration
 decor2hl7-runtime check-runtime --config config.json
@@ -39,7 +39,7 @@ decor2hl7-runtime extract-source --config config.json --output /data/decor2hl7-t
 ```
 
 Setup copies the exact specification and reviewed mapping into `workspace/`,
-publishes the compiled artifacts into `portable/`, creates scenario site
+publishes the compiled artifacts into `compiled/`, creates scenario site
 files in `site/` and generates a fictional `input/source.sqlite`. It writes a
 path-only `config.json` and private connection settings, with a fresh
 `runtime/` directory selected for operation. Setup sends nothing. Open
@@ -99,10 +99,10 @@ matching specification workspace, with explicit XML paths if the runtime is
 deployed elsewhere:
 
 ```bash
-decor2hl7 transform --config config.json --input /data/decor2hl7-test-input
+decor2hl7-runtime transform --config config.json --input /data/decor2hl7-test-input
 decor2hl7-spec --root workspace validate-cda runtime/out/2026.1.2/notaufnahmeregister--60/*.xml \
   --report runtime/out/2026.1.2/notaufnahmeregister--60/validation/first-run
-decor2hl7 status --config config.json
+decor2hl7-runtime status --config config.json
 ```
 
 Expect pending documents after a successful first transformation. Delivery and
@@ -130,8 +130,8 @@ should clear for the delivered batch, and `delivered_documents` includes local
 spool handovers. Confirm downstream import through the receiver's own interface.
 
 ```bash
-decor2hl7 send --config config.json
-decor2hl7 status --config config.json
+decor2hl7-runtime send --config config.json
+decor2hl7-runtime status --config config.json
 ```
 
 An identical spool retry is safe; conflicting content at the same destination
@@ -150,17 +150,17 @@ committed document. Older delivered XML and sidecars remain available.
 For an approved CSV pipeline, transformation and delivery can be combined:
 
 ```bash
-decor2hl7 run --config config.json --input /data/decor2hl7-test-input --send
-decor2hl7 status --config config.json
+decor2hl7-runtime run --config config.json --input /data/decor2hl7-test-input --send
+decor2hl7-runtime status --config config.json
 ```
 
 For a configured ODBC or SQLite source, first preview extraction and
 classification, then enable delivery:
 
 ```bash
-decor2hl7 run-source --config config.json --since 2026-06-01 --dry-run
-decor2hl7 run-source --config config.json --since 2026-06-01 --send
-decor2hl7 status --config config.json
+decor2hl7-runtime run-source --config config.json --since 2026-06-01 --dry-run
+decor2hl7-runtime run-source --config config.json --since 2026-06-01 --send
+decor2hl7-runtime status --config config.json
 ```
 
 The explicit date includes the fixed synthetic records. For a real source, use

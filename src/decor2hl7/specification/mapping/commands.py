@@ -16,7 +16,7 @@ from ..dataset_contract import dataset_model
 from ..contracts import target_mapping
 from ...i18n import localized, message as _msg
 from ...ui import out as _out, say as _say
-from ...lib.io import copy_if_missing, load_json, write_json
+from ...lib.io import load_json, write_json
 from ..workspace import selected_release, selected_transaction
 from ..workspace import transaction_model_dir, transaction_test_dir
 from ..build import _print_source_parity, _report_coverage, _verify_compiled_sources
@@ -87,7 +87,7 @@ def _merge_mapping_configuration_notes(
     merged = retained + generated
     if merged != current_notes:
         current["configuration_notes"] = merged
-        write_json(destination, current)
+        write_json(destination, current, bom=True)
     return len(generated)
 
 
@@ -97,7 +97,7 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
     transaction = selected_transaction(root)
     model_dir = transaction_model_dir(root, release, transaction)
     source = require_path(
-        model_dir / "cda-mapping.proposed.json", "run `decor2hl7 build` first"
+        model_dir / "cda-mapping.proposed.json", "run `decor2hl7-spec build` first"
     )
     model = dataset_model(load_json(require_path(model_dir / "model.json")))
     cda = cda_model(load_json(require_path(model_dir / "cda.json")))
@@ -107,11 +107,13 @@ def cmd_init_cda_mapping(args: argparse.Namespace) -> int:
     destination.parent.mkdir(parents=True, exist_ok=True)
     reset = bool(getattr(args, "reset", False))
     if reset:
-        write_json(destination, load_json(source))
+        write_json(destination, load_json(source), bom=True)
         created = False
         _say((_msg('ui.reset')) + str(destination))
     else:
-        created = copy_if_missing(source, destination)
+        created = not destination.exists()
+        if created:
+            write_json(destination, load_json(source), bom=True)
     if created:
         _say((_msg('ui.created')) + str(destination))
     elif not reset:
@@ -162,10 +164,10 @@ def cmd_check_cda_mapping(args: argparse.Namespace) -> int:
     release = selected_release(root)
     transaction = selected_transaction(root)
     model_dir = transaction_model_dir(root, release, transaction)
-    model = dataset_model(load_json(require_path(model_dir / "model.json", "run `decor2hl7 build`")))
-    cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7 build`")))
+    model = dataset_model(load_json(require_path(model_dir / "model.json", "run `decor2hl7-spec build`")))
+    cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7-spec build`")))
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
-    cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
+    cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7-spec init-cda-mapping`")))
     from ..retrieval.cache import verify_manifest
     from ..workspace import release_spec_dir
 
@@ -215,10 +217,10 @@ def cmd_setup_test(args: argparse.Namespace) -> int:
     release = selected_release(root)
     transaction = selected_transaction(root)
     model_dir = transaction_model_dir(root, release, transaction)
-    model = dataset_model(load_json(require_path(model_dir / "model.json", "run `decor2hl7 build`")))
-    cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7 build`")))
+    model = dataset_model(load_json(require_path(model_dir / "model.json", "run `decor2hl7-spec build`")))
+    cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7-spec build`")))
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
-    cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
+    cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7-spec init-cda-mapping`")))
     test_dir = (
         explicit_path(args.test_dir) if args.test_dir
         else transaction_test_dir(root, release, transaction)
@@ -245,15 +247,15 @@ def cmd_test_cda_mapping(args: argparse.Namespace) -> int:
     release = selected_release(root)
     transaction = selected_transaction(root)
     model_dir = transaction_model_dir(root, release, transaction)
-    model = dataset_model(load_json(require_path(model_dir / "model.json", "run `decor2hl7 build`")))
-    cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7 build`")))
+    model = dataset_model(load_json(require_path(model_dir / "model.json", "run `decor2hl7-spec build`")))
+    cda = cda_model(load_json(require_path(model_dir / "cda.json", "run `decor2hl7-spec build`")))
     mapping_path = cda_mapping_path(root, release, transaction, args.cda_mapping)
-    cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7 init-cda-mapping`")))
+    cda_mapping = target_mapping(load_json(require_path(mapping_path, "run `decor2hl7-spec init-cda-mapping`")))
     test_dir = (
         explicit_path(args.test_dir) if args.test_dir
         else transaction_test_dir(root, release, transaction)
     )
-    require_path(test_dir / "expected.json", "run `decor2hl7 setup-test` first")
+    require_path(test_dir / "expected.json", "run `decor2hl7-spec setup-test` first")
     out_dir = explicit_path(args.out) if args.out else test_dir / "out"
     result, status = run_fixture(
         root, mapping_path, test_dir, out_dir, model, cda, cda_mapping,

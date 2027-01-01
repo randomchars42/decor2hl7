@@ -26,7 +26,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
         if portable:
             shutil.copytree(Path(__file__).parent / "fixtures/portable", root / "portable")
         shutil.copytree(Path(__file__).parent / "fixtures/site", root / "site")
-        write_json(root / "config.json", {"portable": "portable", "site_config": "site/site.json",
+        write_json(root / "config.json", {"template_dir": "portable", "site_config": "site/site.json",
                                          "connections": "connections.json", "runtime_dir": "."})
         source = root / "source"
         source.mkdir()
@@ -43,7 +43,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
     def run_source(self, root: Path, *, send: bool = True, portable: Path | None = None, site_config: Path | None = None) -> tuple[int, str]:
         output = StringIO()
         with redirect_stdout(output), redirect_stderr(output):
-            status = runtime_main(["run-source", "--config", str(root / "config.json"), "--since", "2026-01-01", *(["--portable", str(portable)] if portable else []), *(["--site-config", str(site_config)] if site_config else []), *(["--send"] if send else [])])
+            status = runtime_main(["run-source", "--config", str(root / "config.json"), "--since", "2026-01-01", *(["--template-dir", str(portable)] if portable else []), *(["--site-config", str(site_config)] if site_config else []), *(["--send"] if send else [])])
         return status, output.getvalue()
 
     def test_runtime_restores_all_three_plans_once_for_multiple_records(self) -> None:
@@ -211,7 +211,7 @@ class RuntimeRecoveryTests(unittest.TestCase):
                 "transport": {"directory": "spool"},
             })
             output = StringIO()
-            args = ["run-source", "--runtime-dir", str(isolated), "--portable", str(portable), "--site-config", str(root / "site/site.json"),
+            args = ["run-source", "--runtime-dir", str(isolated), "--template-dir", str(portable), "--site-config", str(root / "site/site.json"),
                     "--connections", str(connection_path), "--since", "2026-01-01", "--send"]
             with redirect_stdout(output), redirect_stderr(output):
                 self.assertEqual(runtime_main(args), 0, output.getvalue())

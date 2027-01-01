@@ -57,14 +57,14 @@ Create the working directory outside the source checkout:
 cd ..
 mkdir decor2hl7-work
 cd decor2hl7-work
-decor2hl7 init
+decor2hl7-spec init
 ```
 
 CLI text and generated Markdown default to English. To create a workspace with
 German explanatory prose, use:
 
 ```bash
-decor2hl7 --output-language de init
+decor2hl7-spec --output-language de init
 ```
 
 This setting is independent of ART-DECOR retrieval language and CDA document
@@ -88,8 +88,8 @@ runtime directory for output and lineage, with no initialization step.
 
 ## Command overview
 
-The `decor2hl7` command exposes the complete workflow. The same installation
-also provides three optional entry points with stage-specific help.
+Each production stage has its own entry point with stage-specific help.
+All are provided by the same installation.
 
 | Stage | Entry point | Example |
 | --- | --- | --- |
@@ -97,8 +97,10 @@ also provides three optional entry points with stage-specific help.
 | Site input configuration | `decor2hl7-site` | `decor2hl7-site check-site --config config.json` |
 | Runtime operation | `decor2hl7-runtime` | `decor2hl7-runtime check-runtime --config config.json` |
 
-The same command definitions are used by the combined and stage-specific CLIs. Only specification commands accept `--root`.
-`setup-integration-test` is the combined CLI command for cross-stage rehearsals.
+The three CLIs share argument conventions, localized help and error handling.
+Only Stage 1 accepts `--root`. An independent test utility,
+`decor2hl7-test --root WORKSPACE setup-integration-test --output DIRECTORY`,
+prepares cross-stage synthetic rehearsals.
 
 ```bash
 #
@@ -106,32 +108,32 @@ The same command definitions are used by the combined and stage-specific CLIs. O
 #
 
 # list available versions
-decor2hl7 list-versions
+decor2hl7-spec list-versions
 
 # set the version
-decor2hl7 set-version RELEASE
+decor2hl7-spec set-version RELEASE
 
 # list available transactions for this version
-decor2hl7 list-transactions
+decor2hl7-spec list-transactions
 
 # set the transaction
-decor2hl7 set-transaction TRANSACTION
+decor2hl7-spec set-transaction TRANSACTION
 
 # fetch all necessary concepts, templates etc.
 # (this might take a while)
-decor2hl7 fetch
+decor2hl7-spec fetch
 
 # build the configuration
-decor2hl7 build
+decor2hl7-spec build
 
 # generate mapping proposals
-decor2hl7 init-cda-mapping
+decor2hl7-spec init-cda-mapping
 
 # now review those mappings
 
 # check the defined mappings
-decor2hl7 check-cda-mapping
-decor2hl7-spec compile-template --output portable
+decor2hl7-spec check-cda-mapping
+decor2hl7-spec compile-template --output compiled
 
 #
 # Stage 2: site configuration, once per site
@@ -145,11 +147,11 @@ decor2hl7-site check-site \
 # Stage 3: runtime operation
 #
 decor2hl7-runtime check-runtime \
-  --portable /data/compiled --site-config /data/site/site.json \
+  --template-dir /data/compiled --site-config /data/site/site.json \
   --connections /etc/decor2hl7/connections.json
 
 decor2hl7-runtime transform \
-  --portable /data/compiled --site-config /data/site/site.json \
+  --template-dir /data/compiled --site-config /data/site/site.json \
   --input /data/clinical-export --runtime-dir /var/lib/decor2hl7
 ```
 
@@ -167,7 +169,7 @@ Instead of repeating path flags, place the following flat JSON in a
 
 ```json
 {
-  "portable": "/data/compiled",
+  "template_dir": "/data/compiled",
   "site_config": "/data/site/site.json",
   "connections": "/etc/decor2hl7/connections.json",
   "runtime_dir": "/var/lib/decor2hl7",
@@ -185,14 +187,15 @@ decor2hl7-runtime status --config config.json
 ```
 
 The config accepts path strings only, using the flag name with underscores
-instead of hyphens: `portable`, `input_definition`, `site_config`,
+instead of hyphens: `template_dir`, `input_definition`, `site_config`,
 `connections`, `runtime_dir`, `input`, `output`, `report`, `records`,
 `snapshot_output`. Unknown keys, nonstrings and empty paths are errors.
 Relative paths are resolved beside the config file, explicit flag paths
 relative to the current directory. Each command uses only its applicable
-paths; explicit flags always override config values. For commands requiring
+paths; explicit flags always override config values. The `template_dir` key (or `--template-dir` flag) names the directory selected by
+`compile-template --output`, not a required directory name. For commands requiring
 `input_definition`, the config can specify that file or derive it from its
-`portable` directory. No config file is loaded implicitly. No clinical policy,
+`template_dir` directory. No config file is loaded implicitly. No clinical policy,
 credentials or non-path options belong in it.
 
 The runtime directory contains `out/<release>/<transaction>/` and `state/`.
@@ -214,8 +217,8 @@ and `test-cda-mapping` exercise authored normalized records using runtime
 `construct`, then validate actual output through the specification CLI.
 Use `validate-dataset REPORT`, `validate-transformation REPORT` and
 `validate-cda XML...` in the matching specification workspace. Runtime
-construction is not independent clinical conformance. The combined
-`setup-integration-test --output DIRECTORY` creates a synthetic SQLite rehearsal
+construction is not independent clinical conformance.
+`decor2hl7-test setup-integration-test --output DIRECTORY` creates a synthetic SQLite rehearsal
 with separate specification, portable, site and runtime paths and a convenience
 config. See the [testing guide](docs/user/testing.md#build-a-runnable-sqlite-baseline).
 

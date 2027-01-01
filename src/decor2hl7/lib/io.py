@@ -53,14 +53,6 @@ def write_bytes(path: Path, value: bytes) -> None:
         raise
 
 
-def copy_if_missing(source: Path, destination: Path) -> bool:
-    if destination.exists() or not source.exists():
-        return False
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(source.read_bytes())
-    return True
-
-
 def require_path(path: Path, hint: str = "") -> Path:
     if path.exists():
         return path

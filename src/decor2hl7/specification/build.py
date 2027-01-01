@@ -23,7 +23,7 @@ def _compiler_inputs(root: Path) -> dict[str, Any]:
     transaction = selected_transaction(root)
     release_dir = release_spec_dir(root, release)
     tx_dir = transaction_spec_dir(root, release, transaction)
-    require_path(tx_dir / "transaction.xml", "run `decor2hl7 fetch` first")
+    require_path(tx_dir / "transaction.xml", "run `decor2hl7-spec fetch` first")
     return dict(compiler_inputs(release_dir, tx_dir))
 
 

@@ -18,8 +18,9 @@ source data
 ART-DECOR is a setup-time concern. Runtime consumes the compiled
 execution files, authored site files and local connection settings; it does not access ART-DECOR XML or services.
 
-The implementation is procedural, typed and unit-testable. The combined CLI
-and the three stage entry points use the same commands. Clinical and structural semantics are explicit rules, never silent
+The implementation is procedural, typed and unit-testable. The three stage
+entry points share parsing conventions, not command registries. An independent
+test utility prepares synthetic cross-stage rehearsals. Clinical and structural semantics are explicit rules, never silent
 inference from names, positions, or coincidental source content.
 
 ## Canonical knowledge

@@ -1,7 +1,8 @@
-"""One strict CSV parser for streaming proposals and materialized input."""
+"""One strict CSV parser for streaming and materialized input."""
 from __future__ import annotations
 
 import csv
+from codecs import lookup
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,8 @@ def open_csv_table(
     path: Path, *, encoding: str = "utf-8-sig", delimiter: str | None = None,
 ) -> Iterator[CsvStream]:
     """Keep the file open while the caller consumes checked rows or its header."""
+    if lookup(encoding).name == "utf-8":
+        encoding = "utf-8-sig"
     with path.open(encoding=encoding, newline="") as handle:
         if delimiter:
             reader = csv.reader(handle, delimiter=delimiter, strict=True)

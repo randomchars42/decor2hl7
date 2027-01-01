@@ -101,8 +101,8 @@ def setup_fixture(
         raise ValueError("mapping fixture paths must be files")
     if not force and any(path.exists() or path.is_symlink() for path in managed):
         raise ValueError(f"test fixture already exists: {test_dir}; pass --force to replace it")
-    write_json(test_dir / "records.json", {**identity, "records": records})
-    write_json(test_dir / "site.json", construction)
+    write_json(test_dir / "records.json", {**identity, "records": records}, bom=True)
+    write_json(test_dir / "site.json", construction, bom=True)
     write_json(test_dir / "expected.json", expected)
     return expected
 
@@ -178,10 +178,10 @@ def run_fixture(
         runtime_root = Path(tmp)
         diagnostic = runtime_root / "diagnostic"
         report = diagnostic / "transformation.json"
-        portable = runtime_root / "portable"
+        template_dir = runtime_root / "compiled"
         prepared = _stage_cli(
             "specification", root, output_language, "compile-template",
-            "--output", str(portable), "--cda-mapping", str(mapping_path),
+            "--output", str(template_dir), "--cda-mapping", str(mapping_path),
         )
         if prepared.returncode:
             errors.append(prepared.stderr.strip() or prepared.stdout.strip() or f"compile-template exited {prepared.returncode}")
@@ -189,7 +189,7 @@ def run_fixture(
             errors.append(_msg("ui.fixture_mapping_changed_during_test"))
         else:
             transformed = _stage_cli(
-                "runtime", None, output_language, "construct", "--portable", str(portable),
+                "runtime", None, output_language, "construct", "--template-dir", str(template_dir),
                 "--records", str(test_dir / "records.json"), "--site-config", str(test_dir / "site.json"),
                 "--output", str(diagnostic),
             )

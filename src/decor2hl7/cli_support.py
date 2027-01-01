@@ -46,7 +46,7 @@ def add_mapping_override(parser: argparse.ArgumentParser, translator: Translator
 
 # One flat, path-only convenience file, shared by site and runtime commands.
 _PATH_HELP = {
-    "input_definition": "cli.input_definition_help", "portable": "cli.portable_help",
+    "input_definition": "cli.input_definition_help", "template_dir": "cli.portable_help",
     "site_config": "cli.site_config_help", "connections": "cli.connections_help",
     "runtime_dir": "cli.runtime_dir_help", "input": "cli.input_help",
     "output": "cli.path_output_help", "report": "cli.transform_report_help",
@@ -81,25 +81,26 @@ def resolve_paths(args: argparse.Namespace) -> None:
         if value is not None and not value.strip():
             raise ValueError(message("cli.path_config_key_invalid", key=name))
         resolved = explicit_path(value) if value is not None else values.get(name)
-        if resolved is None and name == "input_definition" and "portable" in values:
+        if resolved is None and name == "input_definition" and "template_dir" in values:
             from .lib.handoff import INPUT_DEFINITION
-            resolved = values["portable"] / INPUT_DEFINITION
+            resolved = values["template_dir"] / INPUT_DEFINITION
         if resolved is None and name in required:
             raise ValueError(message("cli.path_required", flag="--" + name.replace("_", "-")))
         setattr(args, name, resolved)
 
 
-def _bootstrap_output_language(argv: Sequence[str] | None, commands: Sequence[Command]) -> str:
+def _bootstrap_output_language(argv: Sequence[str] | None, *, workspace: bool) -> str:
     values = list(sys.argv[1:] if argv is None else argv)
     bootstrap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    bootstrap.add_argument("--root")
+    if workspace:
+        bootstrap.add_argument("--root")
     bootstrap.add_argument("--output-language")
-    bootstrap.add_argument("command", nargs="?")
     known, _unknown = bootstrap.parse_known_args(values)
-    specification = next((command.workspace for command in commands if command.name == known.command),
-                         known.command is None and (known.root is not None or all(command.workspace for command in commands)))
-    path = Path(known.root or ".").resolve() / "decor2hl7.json"
-    settings = load_json(path) if specification and path.is_file() else None
+    settings = None
+    if workspace:
+        path = Path(known.root or ".").resolve() / "decor2hl7.json"
+        if path.is_file():
+            settings = load_json(path)
     return configured_output_language(settings, known.output_language)
 
 
@@ -109,11 +110,10 @@ class Command:
     help_id: str
     handler: Callable[[argparse.Namespace], int]
     options: Callable[[argparse.ArgumentParser, Translator], None] | None = None
-    workspace: bool = False
 
 
 def command_parser(
-    program: str, commands: Sequence[Command], output_language: str,
+    program: str, commands: Sequence[Command], output_language: str, *, workspace: bool = False,
 ) -> argparse.ArgumentParser:
     translator = Translator(output_language)
     help_text = translator.text
@@ -122,7 +122,7 @@ def command_parser(
         "--version", action="version", version=__version__,
         help=help_text("ui.show_program_s_version_number_and_exit"),
     )
-    if any(command.workspace for command in commands):
+    if workspace:
         parser.add_argument("--root", help=help_text("cli.root_help"))
     parser.add_argument("--output-language", metavar="LANG", help=help_text("cli.output_language_help"))
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -130,26 +130,24 @@ def command_parser(
         subparser = subparsers.add_parser(command.name, help=help_text(command.help_id))
         if command.options is not None:
             command.options(subparser, translator)
-        subparser.set_defaults(func=command.handler, workspace=command.workspace)
+        subparser.set_defaults(func=command.handler)
     return parser
 
 
 def run_cli(
-    program: str, commands: Sequence[Command], argv: Sequence[str] | None = None,
+    program: str, commands: Sequence[Command], argv: Sequence[str] | None = None, *, workspace: bool = False,
 ) -> int:
     try:
-        output_language = _bootstrap_output_language(argv, commands)
+        output_language = _bootstrap_output_language(argv, workspace=workspace)
     except (OSError, ValueError) as error:
         _say(Translator().text("cli.error", message=error))
         return 2
     token = _OUTPUT_LANGUAGE.set(output_language)
     try:
-        args = command_parser(program, commands, output_language).parse_args(argv)
+        args = command_parser(program, commands, output_language, workspace=workspace).parse_args(argv)
         args.output_language = output_language
         translator = Translator(output_language)
         try:
-            if not args.workspace and getattr(args, "root", None) is not None:
-                raise ValueError(translator.text("cli.root_specification_only"))
             if hasattr(args, "path_required"):
                 resolve_paths(args)
             return int(args.func(args))

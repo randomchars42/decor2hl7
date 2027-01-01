@@ -40,7 +40,6 @@ The canonical handoff contract for the stage rewrite is described in
 
 ```text
 src/decor2hl7/
-├── cli.py                    combined CLI, full check and integration setup
 ├── cli_support.py            common parser, locale and exit handling
 ├── specification/           selection, acquisition, compilation and mapping review
 │   ├── cli.py                decor2hl7-spec
@@ -89,6 +88,7 @@ src/decor2hl7/
 │   ├── io.py                  artifact and file primitives
 │   └── values.py, terminology.py, xmlnames.py, site_values.py shared value primitives
 ├── integration/             standalone synthetic integration workspace setup
+│   └── cli.py                decor2hl7-test
 └── i18n.py, locales/         packaged English and German message catalogs
 ```
 
@@ -99,9 +99,11 @@ source or transport configuration. Full formal dataset and CDA verification
 remains in specification. The integration setup orchestrator is intentionally
 outside the three stages; it is packaged because it is an installed CLI command.
 
-Each stage defines its commands once. The combined CLI composes the three
-registries and adds `setup-integration-test`. All entry points ship
-in one distribution and share diagnostics and localization. Only Stage 1 uses a workspace; Stages 2 and 3 share explicit path parsing.
+Each stage defines its own commands and imports no other stage. All entry
+points ship in one distribution and share parsing, diagnostics and localization.
+Only Stage 1 uses a specification workspace; Stages 2 and 3 share explicit
+path parsing. The independent `decor2hl7-test` utility owns
+`setup-integration-test`, not the production command registries.
 The runtime command `check-runtime` uses compiled artifacts and optionally
 checks the configured database connection. `check-cda-mapping` verifies the fetched release manifest and compiled-to-source parity. `check-site` validates authored configuration without source data. `check-input` validates normalized input without constructing CDA.
 
@@ -257,8 +259,8 @@ checks where needed remain shared.
 Formal model, record and CDA validation belongs to the specification workflow.
 Mapping verification invokes the specification and runtime CLIs rather than imports
 of their implementation.
-The combined CLI and the integration-test assembler compose stages when a
-command needs more than one.
+The independent integration-test assembler orchestrates stages only for
+synthetic cross-stage rehearsals.
 
 ## Deployment compilation boundary
 

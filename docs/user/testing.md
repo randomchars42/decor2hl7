@@ -49,7 +49,7 @@ To use the complete [reference scenario](../../src/decor2hl7/specification/scena
 without changing its cases, prepare it by its packaged name:
 
 ```bash
-decor2hl7 setup-test --scenario valid-reference-cases --test-dir test/mapping
+decor2hl7-spec setup-test --scenario valid-reference-cases --test-dir test/mapping
 ```
 
 The installed application selects the exact release and transaction. Packaged
@@ -109,15 +109,15 @@ For custom cases, edit the authored `scenario.json` and `records.json`, then ref
 fixture before testing:
 
 ```bash
-decor2hl7 setup-test --scenario /data/decor2hl7-test-cases --test-dir test/mapping --force
+decor2hl7-spec setup-test --scenario /data/decor2hl7-test-cases --test-dir test/mapping --force
 ```
 
 `--force` deliberately replaces an existing fixture after source or mapping
 changes. For either packaged or custom cases, run:
 
 ```bash
-decor2hl7 check-cda-mapping
-decor2hl7 test-cda-mapping --test-dir test/mapping
+decor2hl7-spec check-cda-mapping
+decor2hl7-spec test-cda-mapping --test-dir test/mapping
 decor2hl7-spec validate-cda test/mapping/out/*.xml --report test/mapping/out/conformance
 ```
 
@@ -166,17 +166,17 @@ timestamps, and multiple child rows for one case. Check the copied mappings. If 
 published in this test workspace, compile them first:
 
 ```bash
-decor2hl7-spec compile-template --output portable
-decor2hl7-site check-site --input-definition portable/input-definition.json --site-config test/site/site.json
-decor2hl7-runtime check-input --input-definition portable/input-definition.json --site-config test/site/site.json --input /data/site-test-input
+decor2hl7-spec compile-template --output compiled
+decor2hl7-site check-site --input-definition compiled/input-definition.json --site-config test/site/site.json
+decor2hl7-runtime check-input --input-definition compiled/input-definition.json --site-config test/site/site.json --input /data/site-test-input
 ```
 
 For database input extract into a fresh directory, then check its snapshot:
 
 ```bash
-decor2hl7-runtime extract-source --input-definition portable/input-definition.json --site-config test/site/site.json --connections test/connections.json \
+decor2hl7-runtime extract-source --input-definition compiled/input-definition.json --site-config test/site/site.json --connections test/connections.json \
   --output test/snapshots/site-1 --since 2026-01-01
-decor2hl7-runtime check-input --input-definition portable/input-definition.json --site-config test/site/site.json --input test/snapshots/site-1
+decor2hl7-runtime check-input --input-definition compiled/input-definition.json --site-config test/site/site.json --input test/snapshots/site-1
 ```
 
 Compare the snapshot manifest's row counts and write timestamp with the test
@@ -193,12 +193,12 @@ guide 1's `/data/decor2hl7-test` also works. The source needs its selected fetch
 specification, compiled models, reviewed CDA mapping, and matching lock.
 
 ```bash
-decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
+decor2hl7-test --root /data/decor2hl7-reference setup-integration-test \
   --output /tmp/decor2hl7-integration
 cd /tmp/decor2hl7-integration
 decor2hl7-site check-site --config config.json
 decor2hl7-runtime extract-source --config config.json --output input/baseline-1 --since 2026-06-01
-decor2hl7 check-input --config config.json --input input/baseline-1
+decor2hl7-runtime check-input --config config.json --input input/baseline-1
 ```
 
 Use a new output directory outside both the source workspace and any custom
@@ -221,7 +221,7 @@ The result separates source data from runtime:
 │   └── baseline-1/            snapshot created by extract-source above
 ├── config.json                path-only CLI config
 ├── connections.json           private test connections
-├── portable/                  compiled execution artifact pair
+├── compiled/                  compiled execution artifact pair
 ├── site/                      authored site policy and SQL
 └── workspace/                 independent specification workspace
     ├── decor2hl7.json
@@ -260,13 +260,13 @@ uses the specification workspace with the explicit XML paths.
 Start with a fresh runtime directory and run the following sequence:
 
 ```bash
-decor2hl7 run-source --config config.json --since 2026-06-01 --dry-run
-decor2hl7 run-source --config config.json --since 2026-06-01
+decor2hl7-runtime run-source --config config.json --since 2026-06-01 --dry-run
+decor2hl7-runtime run-source --config config.json --since 2026-06-01
 decor2hl7-spec --root workspace validate-cda runtime/out/2026.1.2/notaufnahmeregister--60/*.xml \
   --report runtime/validation/conformance
-decor2hl7 send --config config.json
-decor2hl7 status --config config.json
-decor2hl7 run-source --config config.json --since 2026-06-01 --send
+decor2hl7-runtime send --config config.json
+decor2hl7-runtime status --config config.json
+decor2hl7-runtime run-source --config config.json --since 2026-06-01 --send
 ```
 
 | Step | Expected result and where to look |
@@ -300,11 +300,11 @@ should reuse the same pending version and payload checksum. Then validate and
 send the correction:
 
 ```bash
-decor2hl7 run-source --config config.json --since 2026-06-01
+decor2hl7-runtime run-source --config config.json --since 2026-06-01
 decor2hl7-spec --root workspace validate-cda runtime/out/2026.1.2/notaufnahmeregister--60/*-v2.xml \
   --report runtime/validation/correction
-decor2hl7 send --config config.json
-decor2hl7 status --config config.json
+decor2hl7-runtime send --config config.json
+decor2hl7-runtime status --config config.json
 ```
 
 For a rejection test, temporarily replace a valid integer in the test database:
@@ -326,7 +326,7 @@ from the authored case before continuing.
 Prepare a separate environment with the agreed HTTP endpoint:
 
 ```bash
-decor2hl7 --root /data/decor2hl7-reference setup-integration-test \
+decor2hl7-test --root /data/decor2hl7-reference setup-integration-test \
   --output /tmp/decor2hl7-receiver-test \
   --receiver-url http://127.0.0.1:9090/aktin/cda/fhir/Binary
 ```

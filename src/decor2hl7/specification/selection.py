@@ -82,7 +82,7 @@ def cmd_list_versions(args: argparse.Namespace) -> int:
     ]
     _print_table(("KEY", (_msg('ui.selected')), "LABEL", "RELEASE_DATE", (_msg('ui.status'))), table)
     if rows:
-        _say((_msg('ui.select_with') + ' decor2hl7 set-version <KEY>'))
+        _say((_msg('ui.select_with') + ' decor2hl7-spec set-version <KEY>'))
     return 0 if rows else 1
 
 
@@ -96,7 +96,7 @@ def cmd_set_version(args: argparse.Namespace) -> int:
     )
     set_release(root, row)
     _say(f"{_msg('ui.selected_release')} {row['key']} ({row['date']})")
-    _say((_msg('ui.transaction_selection_cleared') + ' run `decor2hl7 list-transactions`'))
+    _say((_msg('ui.transaction_selection_cleared') + ' run `decor2hl7-spec list-transactions`'))
     return 0
 
 
@@ -122,7 +122,7 @@ def cmd_list_transactions(args: argparse.Namespace) -> int:
     ]
     _print_table(("KEY", (_msg('ui.selected')), "VERSION", "EFFECTIVE_DATE", (_msg('ui.status')), "NAME", "OID"), table)
     if rows:
-        _say((_msg('ui.select_with') + ' decor2hl7 set-transaction <KEY>'))
+        _say((_msg('ui.select_with') + ' decor2hl7-spec set-transaction <KEY>'))
     return 0 if rows else 1
 
 

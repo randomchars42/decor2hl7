@@ -18,7 +18,7 @@ def _parse_since(value: str | None) -> dt.date | None:
 
 
 def cmd_transform(args: argparse.Namespace) -> int:
-    return execution.transform_documents(args.runtime_dir, portable=args.portable, site_config=args.site_config,
+    return execution.transform_documents(args.runtime_dir, template_dir=args.template_dir, site_config=args.site_config,
                                          connections=args.connections, input_path=args.input, report_path=args.report)
 
 
@@ -28,7 +28,7 @@ def cmd_send(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    return execution.run_documents(args.runtime_dir, portable=args.portable, site_config=args.site_config,
+    return execution.run_documents(args.runtime_dir, template_dir=args.template_dir, site_config=args.site_config,
                                    connections=args.connections, input_path=args.input, send=args.send)
 
 
@@ -39,7 +39,7 @@ def cmd_extract_source(args: argparse.Namespace) -> int:
 
 
 def cmd_run_source(args: argparse.Namespace) -> int:
-    return execution.run_source(args.runtime_dir, portable=args.portable, site_config=args.site_config,
+    return execution.run_source(args.runtime_dir, template_dir=args.template_dir, site_config=args.site_config,
                                 connections=args.connections, since=_parse_since(args.since), snapshot_output=args.snapshot_output,
                                 limit=args.limit, dry_run=args.dry_run, send=args.send, output_language=args.output_language)
 

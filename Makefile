@@ -38,7 +38,7 @@ mypy-report:
 	@echo "Wrote mypy-output.txt"
 
 testrun:
-	python3 -m decor2hl7 --root "$(REFERENCE_WORKSPACE)" check-cda-mapping && \
-	python3 -m decor2hl7 --root "$(REFERENCE_WORKSPACE)" setup-test --force \
+	python3 -m decor2hl7.specification.cli --root "$(REFERENCE_WORKSPACE)" check-cda-mapping && \
+	python3 -m decor2hl7.specification.cli --root "$(REFERENCE_WORKSPACE)" setup-test --force \
 		--scenario valid-reference-cases && \
-	python3 -m decor2hl7 --root "$(REFERENCE_WORKSPACE)" test-cda-mapping
+	python3 -m decor2hl7.specification.cli --root "$(REFERENCE_WORKSPACE)" test-cda-mapping

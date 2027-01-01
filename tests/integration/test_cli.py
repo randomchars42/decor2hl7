@@ -12,7 +12,8 @@ from unittest.mock import patch
 from decor2hl7.runtime.input import ingest
 from decor2hl7.specification.validation import validate_record
 from decor2hl7.runtime.execution import _prune_absent_pending, _prune_stale_pending
-from decor2hl7.cli import main
+from decor2hl7.specification.cli import main as spec_main
+from decor2hl7.site.cli import main as site_main
 from decor2hl7.specification.mapping.commands import _merge_mapping_configuration_notes
 from decor2hl7.lib.io import load_json, write_json
 from decor2hl7.specification.workspace import (
@@ -55,7 +56,7 @@ class CliTests(unittest.TestCase):
     def test_fetch_fail_on_degraded_is_an_explicit_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             result = {"closure": {
@@ -67,8 +68,8 @@ class CliTests(unittest.TestCase):
             with patch(
                 "decor2hl7.specification.retrieval.fetch.fetch_spec", return_value=result
             ):
-                self.assertEqual(main(["--root", str(root), "fetch"]), 0)
-                self.assertEqual(main([
+                self.assertEqual(spec_main(["--root", str(root), "fetch"]), 0)
+                self.assertEqual(spec_main([
                     "--root", str(root), "fetch", "--fail-on-degraded",
                 ]), 2)
 
@@ -81,7 +82,7 @@ class CliTests(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             model: dict[str, Any] = {"meta": {}, "fields": {}, "groups": {}}
@@ -123,15 +124,15 @@ class CliTests(unittest.TestCase):
                     return_value=diagnostics,
                 ) as write_diagnostics,
             ):
-                self.assertEqual(main([
+                self.assertEqual(spec_main([
                     "--root", str(root), "build", "--fail-on-degraded",
                 ]), 0)
                 diagnostics["status"] = "degraded"
                 diagnostics["build_degraded"] = [{"request_key": "valueset:1.2.3"}]
                 diagnostics["summary"]["build_degraded"] = 1
                 write_diagnostics.return_value = diagnostics
-                self.assertEqual(main(["--root", str(root), "build"]), 0)
-                self.assertEqual(main([
+                self.assertEqual(spec_main(["--root", str(root), "build"]), 0)
+                self.assertEqual(spec_main([
                     "--root", str(root), "build", "--fail-on-degraded",
                 ]), 2)
 
@@ -151,6 +152,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(
                 _merge_mapping_configuration_notes(proposed, current), 1
             )
+            self.assertTrue(current.read_bytes().startswith(b"\xef\xbb\xbf"))
             self.assertEqual(load_json(current)["configuration_notes"], [
                 {"note": "Reviewer note"},
                 {
@@ -162,7 +164,7 @@ class CliTests(unittest.TestCase):
     def test_build_completes_with_reported_auxiliary_gaps(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             source = root / "transaction.source.xml"
@@ -206,7 +208,7 @@ class CliTests(unittest.TestCase):
             }
             stderr = StringIO()
             with patch("decor2hl7.specification.build._compiler_inputs", return_value=inputs), redirect_stderr(stderr):
-                self.assertEqual(main(["--root", str(root), "build"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "build"]), 0)
             model_dir = transaction_model_dir(root)
             diagnostics = load_json(model_dir / "build-diagnostics.json")
             self.assertEqual(diagnostics["status"], "degraded")
@@ -223,14 +225,14 @@ class CliTests(unittest.TestCase):
     def test_symmetric_release_and_transaction_selection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             with patch("decor2hl7.specification.retrieval.catalog.releases", return_value=RELEASES):
-                self.assertEqual(main(["--root", str(root), "set-version", "release-v1"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "set-version", "release-v1"]), 0)
             settings = load_json(root / "decor2hl7.json")
             self.assertEqual(settings["release"]["key"], "release-v1")
             self.assertIsNone(settings["transaction"])
             with patch("decor2hl7.specification.retrieval.catalog.transactions", return_value=TRANSACTIONS):
-                self.assertEqual(main(["--root", str(root), "set-transaction", "example--1"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "set-transaction", "example--1"]), 0)
             settings = load_json(root / "decor2hl7.json")
             self.assertEqual(settings["transaction"]["key"], "example--1")
             # Set commands still have no artifact-directory side effects.
@@ -240,19 +242,19 @@ class CliTests(unittest.TestCase):
     def test_selection_lists_put_key_first_and_use_verb_commands(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             out = StringIO()
             with patch("decor2hl7.specification.retrieval.catalog.releases", return_value=RELEASES), redirect_stdout(out):
-                self.assertEqual(main(["--root", str(root), "list-versions"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "list-versions"]), 0)
             lines = out.getvalue().splitlines()
             self.assertTrue(lines[0].startswith("KEY"))
             self.assertTrue(lines[1].startswith("release-v1"))
 
             with patch("decor2hl7.specification.retrieval.catalog.releases", return_value=RELEASES):
-                self.assertEqual(main(["--root", str(root), "set-version", "release-v1"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "set-version", "release-v1"]), 0)
             out = StringIO()
             with patch("decor2hl7.specification.retrieval.catalog.transactions", return_value=TRANSACTIONS), redirect_stdout(out):
-                self.assertEqual(main(["--root", str(root), "list-transactions"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "list-transactions"]), 0)
             lines = out.getvalue().splitlines()
             self.assertTrue(lines[0].startswith("KEY"))
             self.assertTrue(lines[1].startswith("example--1"))
@@ -260,29 +262,35 @@ class CliTests(unittest.TestCase):
     def test_keyboard_interrupt_exits_130_without_traceback(self) -> None:
         err = StringIO()
         with patch("decor2hl7.specification.selection.init_workspace", side_effect=KeyboardInterrupt), redirect_stderr(err):
-            self.assertEqual(main(["init"]), 130)
+            self.assertEqual(spec_main(["init"]), 130)
         self.assertEqual(err.getvalue().strip(), "aborted by user")
 
     def test_input_commands_accept_external_input_root_and_build_is_uncoupled(self) -> None:
-        from decor2hl7.cli import parser
-        transform = parser().parse_args(["transform", "--input", "/tmp/input"])
+        from decor2hl7.cli_support import command_parser
+        from decor2hl7.specification.cli import COMMANDS as spec_commands
+        from decor2hl7.runtime.cli import COMMANDS as runtime_commands
+        from decor2hl7.site.cli import COMMANDS as site_commands
+        spec = command_parser("decor2hl7-spec", spec_commands, "en", workspace=True)
+        runtime = command_parser("decor2hl7-runtime", runtime_commands, "en")
+        site = command_parser("decor2hl7-site", site_commands, "en")
+        transform = runtime.parse_args(["transform", "--input", "/tmp/input"])
         self.assertEqual(transform.input, "/tmp/input")
-        run = parser().parse_args(["run", "--input", "/tmp/input"])
+        run = runtime.parse_args(["run", "--input", "/tmp/input"])
         self.assertEqual(run.input, "/tmp/input")
-        check_input = parser().parse_args(["check-input", "--input", "/tmp/input"])
+        check_input = runtime.parse_args(["check-input", "--input", "/tmp/input"])
         self.assertEqual(check_input.input, "/tmp/input")
-        build = parser().parse_args(["build"])
+        build = spec.parse_args(["build"])
         self.assertFalse(hasattr(build, "input"))
         self.assertFalse(hasattr(build, "join_column"))
-        check = parser().parse_args(["check-site"])
+        check = site.parse_args(["check-site"])
         self.assertFalse(hasattr(check, "input"))
-        test = parser().parse_args(["test-cda-mapping", "--out", "/tmp/results"])
+        test = spec.parse_args(["test-cda-mapping", "--out", "/tmp/results"])
         self.assertEqual(test.out, "/tmp/results")
         self.assertTrue(hasattr(test, "cda_mapping"))
-        fetch = parser().parse_args(["fetch", "--offline"])
+        fetch = spec.parse_args(["fetch", "--offline"])
         self.assertTrue(fetch.offline)
         self.assertFalse(fetch.retry_missing)
-        conformance = parser().parse_args([
+        conformance = spec.parse_args([
             "validate-cda", "document.xml", "--report", "/tmp/conformance",
         ])
         self.assertEqual(conformance.files, ["document.xml"])
@@ -291,7 +299,7 @@ class CliTests(unittest.TestCase):
     def test_initializers_never_overwrite_user_mappings(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             model = transaction_model_dir(root)
@@ -308,10 +316,11 @@ class CliTests(unittest.TestCase):
             (model / "cda-mapping-trees-extended.md").write_text(
                 "# Extended CDA trees", encoding="utf-8"
             )
-            self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
             config = transaction_mapping_dir(root) / "cda-mapping.json"
+            self.assertTrue(config.read_bytes().startswith(b"\xef\xbb\xbf"))
             config.write_text('{"fields":{"a":null}}')
-            self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
             self.assertEqual(load_json(config), {"fields": {"a": None}})
             mapping_dir = transaction_mapping_dir(root)
             self.assertTrue((mapping_dir / "mapping-lock.json").exists())
@@ -324,7 +333,7 @@ class CliTests(unittest.TestCase):
     def test_init_cda_mapping_reset_replaces_review_and_refreshes_lock(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             model_dir = transaction_model_dir(root)
@@ -346,7 +355,7 @@ class CliTests(unittest.TestCase):
             ):
                 (model_dir / guide).write_text("# guide", encoding="utf-8")
 
-            self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
             mapping_dir = transaction_mapping_dir(root)
             mapping_path = mapping_dir / "cda-mapping.json"
             lock_path = mapping_dir / "mapping-lock.json"
@@ -358,20 +367,21 @@ class CliTests(unittest.TestCase):
                 "groups": {},
             })
 
-            self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
             self.assertEqual(load_json(mapping_path)["fields"]["a"], "reviewed")
             self.assertEqual(load_json(lock_path), old_lock)
 
-            self.assertEqual(main([
+            self.assertEqual(spec_main([
                 "--root", str(root), "init-cda-mapping", "--reset",
             ]), 0)
             self.assertEqual(load_json(mapping_path), proposal)
+            self.assertTrue(mapping_path.read_bytes().startswith(b"\xef\xbb\xbf"))
             self.assertNotEqual(load_json(lock_path)["model_sha256"], old_lock["model_sha256"])
 
     def test_setup_and_run_cda_mapping_test_are_isolated(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             model_dir = transaction_model_dir(root)
@@ -413,23 +423,24 @@ class CliTests(unittest.TestCase):
             (model_dir / "cda-mapping-trees-extended.md").write_text(
                 "# Extended CDA trees", encoding="utf-8"
             )
-            self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
             with patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
             ), patch("decor2hl7.specification.retrieval.cache.verify_manifest", return_value=[]):
-                self.assertEqual(main(["--root", str(root), "check-cda-mapping"]), 0)
+                self.assertEqual(spec_main(["--root", str(root), "check-cda-mapping"]), 0)
             one = root / "authored-one"
             authored_scenario(one, [{"key": "TEST-1", "data": {"case": {"note": "Note"}}, "problems": []}])
-            self.assertEqual(main(["--root", str(root), "setup-test", "--scenario", str(one)]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "setup-test", "--scenario", str(one)]), 0)
             fixture = transaction_test_dir(root)
             self.assertTrue((fixture / "records.json").exists())
             self.assertFalse((fixture / "input").exists())
-            self.assertTrue((fixture / "site.json").exists())
+            self.assertTrue((fixture / "site.json").read_bytes().startswith(b"\xef\xbb\xbf"))
+            self.assertTrue((fixture / "records.json").read_bytes().startswith(b"\xef\xbb\xbf"))
             self.assertTrue((fixture / "expected.json").exists())
             external_out = root / "review-results"
             from decor2hl7.specification.mapping.fixtures import _stage_cli
             with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
-                self.assertEqual(main([
+                self.assertEqual(spec_main([
                     "--root", str(root), "test-cda-mapping", "--out", str(external_out)
                 ]), 0)
             calls = [call.args for call in cli.call_args_list]
@@ -438,7 +449,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(calls[1][3], "construct")
             self.assertEqual(calls[2][3], "validate-transformation")
             self.assertIsNone(calls[1][1])
-            isolated = Path(calls[1][calls[1].index("--portable") + 1]).parent
+            isolated = Path(calls[1][calls[1].index("--template-dir") + 1]).parent
             self.assertFalse(isolated.exists(), "temporary compiled artifacts must be deleted")
             self.assertNotIn("--send", calls[1])
             self.assertTrue((external_out / "test-1.xml").exists())
@@ -476,7 +487,7 @@ class CliTests(unittest.TestCase):
                 ],
             })
             write_json(scenario / "site.json", load_json(one / "site.json"))
-            self.assertEqual(main([
+            self.assertEqual(spec_main([
                 "--root", str(root), "setup-test", "--force",
                 "--scenario", str(scenario),
             ]), 0)
@@ -484,7 +495,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(expected["cases"], ["CASE-A", "CASE-B"])
             self.assertEqual(expected["scenario"]["name"], "two-authored-cases")
             authored_out = root / "authored-results"
-            self.assertEqual(main([
+            self.assertEqual(spec_main([
                 "--root", str(root), "test-cda-mapping", "--out", str(authored_out)
             ]), 0)
             authored = load_json(authored_out / "results.json")
@@ -499,7 +510,7 @@ class CliTests(unittest.TestCase):
             # even if a different field could satisfy the CDA structure.
             expected["case_fields"]["CASE-B"]["absent"] = ["case.note"]
             write_json(fixture / "expected.json", expected)
-            self.assertEqual(main([
+            self.assertEqual(spec_main([
                 "--root", str(root), "test-cda-mapping", "--out", str(authored_out)
             ]), 1)
             self.assertIn("CASE-B: expected model field case.note to be absent",
@@ -508,7 +519,7 @@ class CliTests(unittest.TestCase):
             valid_records = load_json(record_path)
             write_json(record_path, {**valid_records, "records": ["invalid"]})
             with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
-                self.assertEqual(main([
+                self.assertEqual(spec_main([
                     "--root", str(root), "test-cda-mapping", "--out", str(root / "bad-input-results")
                 ]), 1)
             self.assertEqual([call.args[0] for call in cli.call_args_list], ["specification", "runtime"])
@@ -518,7 +529,7 @@ class CliTests(unittest.TestCase):
             lock_path = transaction_mapping_dir(root) / "mapping-lock.json"
             write_json(lock_path, {**load_json(lock_path), "model_sha256": "wrong"})
             with patch("decor2hl7.specification.mapping.fixtures._stage_cli", wraps=_stage_cli) as cli:
-                self.assertEqual(main([
+                self.assertEqual(spec_main([
                     "--root", str(root), "test-cda-mapping", "--out", str(root / "failed-results")
                 ]), 1)
             self.assertEqual([call.args[0] for call in cli.call_args_list], ["specification"])
@@ -530,7 +541,7 @@ class CliTests(unittest.TestCase):
     def test_check_cda_mapping_reports_site_requirement_as_note(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(main(["--root", str(root), "init"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init"]), 0)
             set_release(root, RELEASES[0])
             set_transaction(root, TRANSACTIONS[0])
             model_dir = transaction_model_dir(root)
@@ -582,13 +593,13 @@ class CliTests(unittest.TestCase):
                 "cda-mapping-trees.md", "cda-mapping-trees-extended.md",
             ):
                 (model_dir / guide).write_text("# guide", encoding="utf-8")
-            self.assertEqual(main(["--root", str(root), "init-cda-mapping"]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
 
             output = StringIO()
             with redirect_stdout(output), patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)
             ), patch("decor2hl7.specification.retrieval.cache.verify_manifest", return_value=[]):
-                result = main(["--root", str(root), "check-cda-mapping"])
+                result = spec_main(["--root", str(root), "check-cda-mapping"])
 
             self.assertEqual(result, 0)
             self.assertIn("CDA site requirements: 1", output.getvalue())
@@ -603,7 +614,7 @@ class CliTests(unittest.TestCase):
             # original mapping/lock are needed when compiling locally.
             site_root = root / "independent-site"
             portable = site_root / "portable"
-            self.assertEqual(main(["--root", str(root), "compile-template", "--output", str(portable)]), 0)
+            self.assertEqual(spec_main(["--root", str(root), "compile-template", "--output", str(portable)]), 0)
             self.assertEqual({path.name for path in portable.iterdir()}, {"input-definition.json", "template.json"})
             self.assertEqual({name: row["channel"] for name, row in load_json(portable / "input-definition.json")["site_values"].items()},
                              {"Header.confidentialityCode": "values"})
@@ -615,18 +626,18 @@ class CliTests(unittest.TestCase):
             output = StringIO()
             args = ["check-site", "--site-config", str(site_path), "--input-definition", str(portable / "input-definition.json")]
             with redirect_stderr(output):
-                self.assertEqual(main(args), 2)
+                self.assertEqual(site_main(args), 2)
             self.assertIn("Header.confidentialityCode", output.getvalue())
             site["values"]["Header.confidentialityCode"] = "N"
             site["values"]["Undeclared.target"] = "N"
             write_json(site_path, site)
             output = StringIO()
             with redirect_stderr(output):
-                self.assertEqual(main(args), 2)
+                self.assertEqual(site_main(args), 2)
             self.assertIn("not a declared site requirement", output.getvalue())
             site["values"].pop("Undeclared.target")
             write_json(site_path, site)
-            self.assertEqual(main(args), 0)
+            self.assertEqual(site_main(args), 0)
             self.assertFalse((site_root / "deployment").exists())
             self.assertFalse((site_root / "decor2hl7.json").exists())
 

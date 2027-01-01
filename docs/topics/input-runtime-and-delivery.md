@@ -20,8 +20,14 @@ and deployment policy. Its `input.fields` explicitly maps each dataset path to
 a named source and column, optionally with local aliases or transforms.
 
 Local JSON configuration and extraction SQL accept UTF-8 with an optional
-byte order mark (BOM). `init` writes a UTF-8 BOM in the workspace settings. The query hashes are
-computed from the decoded SQL, so adding a BOM keeps the source baseline.
+byte order mark (BOM). Newly written editable JSON (workspace settings, reviewed
+CDA mapping, local test configuration and authored test records) and generated
+test SQL use UTF-8 with BOM for Windows editors. Existing authored files are
+not rewritten merely to add a marker. Machine-generated compiled products,
+locks and diagnostics remain UTF-8 without BOM; exact source/scenario copies
+retain their original bytes. UTF-8 CSV readers accept both forms; explicitly
+selected non-UTF-8 encodings are respected. Query hashes are computed from the
+decoded SQL, so adding a BOM keeps the source baseline.
 
 Source mappings, local aliases, joins and occurrence identities are supplied by the site. No stage proposes them. `build`, `check-cda-mapping`, and `check-site` never read site CSV input.
 
@@ -67,7 +73,7 @@ Stage 2 does not connect to a database, execute queries, read CSV data, load the
 template, write state, copy files or change the reviewed portable artifacts.
 No packaging, manifest or additional stored representation is needed.
 
-Stage 3 consumes the unchanged compiled artifact pair through `--portable`,
+Stage 3 consumes the unchanged compiled artifact pair through `--template-dir`,
 and `--site-config` directly. Source-only and delivery-only commands require
 `--input-definition` rather than the template directory. Local database and
 transport details belong to an explicit `--connections` file with only
@@ -82,11 +88,11 @@ change detection. Conformance assets never cross into the runtime.
 ### Explicit paths and convenience config
 
 Stages 2 and 3 commands accept `--config PATH`, a flat JSON object of path strings.
-Allowed keys are `portable`, `input_definition`, `site_config`, `connections`,
+Allowed keys are `template_dir`, `input_definition`, `site_config`, `connections`,
 `runtime_dir`, `input`, `output`, `report`, `records`, and `snapshot_output`.
 Relative paths resolve beside the config file; flag paths resolve from the
 current directory. Explicit flags win. An input-definition-only command may
-derive its filename from the config's portable path when no input definition
+derive its filename from the config's `template_dir` path when no input definition
 is specified. Extra valid paths for other commands are ignored; unknown keys,
 empty strings and nonstrings are rejected. No implicit config search or
 policy overrides exist. Only Stage 1 reads its `decor2hl7.json` workspace.
@@ -198,8 +204,7 @@ specification conformance.
 
 `check-runtime` loads the required execution products and restores the prepared plans.
 It checks a configured ODBC or SQLite source by checking the query files and
-opening a connection. Run it as `decor2hl7 check-runtime --config config.json` or
-`decor2hl7-runtime check-runtime --config config.json`. Stage 1 `check-cda-mapping` checks the release cache and compiled-to-source parity. Stage 2 `check-site` checks static site configuration. Runtime `check-input` checks only input normalization, without needing the execution template or opening source connections.
+opening a connection. Run it as `decor2hl7-runtime check-runtime --config config.json`. Stage 1 `check-cda-mapping` checks the release cache and compiled-to-source parity. Stage 2 `check-site` checks static site configuration. Runtime `check-input` checks only input normalization, without needing the execution template or opening source connections.
 
 Loading execution inputs checks the stable shapes of its constraints, mappings,
 site policy and restored plans. The returned bundle has named products; malformed
@@ -348,7 +353,7 @@ exercised without pretending they produced structured target assignments.
 
 ### Independent integration tests
 
-`setup-integration-test --output DIRECTORY` consumes one selected, reviewed
+`decor2hl7-test setup-integration-test --output DIRECTORY` consumes one selected, reviewed
 workspace and an authored scenario. A packaged scenario is selected by exact
 release key, transaction key, and scenario name; its manifest additionally checks
 transaction OID and effective date. An explicit scenario directory uses the same
@@ -361,7 +366,7 @@ compiled models, validator assets, reviewed mapping and lock. It retains exact
 identities and validates the source manifests, closure and mapping admission.
 Its generated SQLite source and site bundle come only from the authored
 scenario, not from the source workspace's site configuration. The output includes
-an independent specification `workspace/`, sibling `portable/`, `site/`, path-only `config.json`, private `connections.json`, producer-side `input/source.sqlite`, mapping fixture,
+an independent specification `workspace/`, sibling `compiled/`, `site/`, path-only `config.json`, private `connections.json`, producer-side `input/source.sqlite`, mapping fixture,
 scenario snapshot, instructions and `integration-test.json` with initial file
 checksums and semantic model/mapping hashes. No source runtime state, pending
 documents or delivery history is copied. Existing destinations and overlapping

@@ -287,7 +287,7 @@ def closure_records(
     closure = load_json(transaction_dir / "closure.json")
     crawl_complete = closure.get("crawl_complete")
     if not crawl_complete or closure.get("interrupted") or closure.get("truncated"):
-        raise ValueError("transaction crawl is incomplete; rerun `decor2hl7 fetch`")
+        raise ValueError("transaction crawl is incomplete; rerun `decor2hl7-spec fetch`")
     manifest = load_json(release_dir / "manifest.json")
     resources = manifest.get("resources", {})
     role_map = closure.get("resource_roles", {})

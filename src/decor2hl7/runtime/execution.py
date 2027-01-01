@@ -355,17 +355,17 @@ def _failure_threshold(site: Mapping[str, Any]) -> int:
 
 
 def transform_documents(
-    root: Path, *, portable: Path, site_config: Path, input_path: Path,
+    root: Path, *, template_dir: Path, site_config: Path, input_path: Path,
     connections: Path | None = None, report_path: Path | None = None,
 ) -> int:
     from . import state
 
-    runtime_bundle = load_execution(portable, site_config, connections)
-    check_runtime_paths(root, portable, runtime_bundle.site, runtime_bundle.release, runtime_bundle.transaction)
+    runtime_bundle = load_execution(template_dir, site_config, connections)
+    check_runtime_paths(root, template_dir, runtime_bundle.site, runtime_bundle.release, runtime_bundle.transaction)
     report = explicit_path(report_path) if report_path is not None else None
     details: list[dict[str, Any]] | None = [] if report is not None else None
     if report is not None:
-        outside_artifacts(report, runtime_bundle.portable)
+        outside_artifacts(report, runtime_bundle.template_dir)
         if report.exists():
             raise ValueError(_msg("ui.transform_report_exists", path=report))
     run_id = _new_run_id()
@@ -503,13 +503,13 @@ def send_documents(
 
 
 def run_documents(
-    root: Path, *, portable: Path, site_config: Path, input_path: Path,
+    root: Path, *, template_dir: Path, site_config: Path, input_path: Path,
     connections: Path | None = None, send: bool = False,
 ) -> int:
     from . import state
 
-    runtime_bundle = load_execution(portable, site_config, connections)
-    check_runtime_paths(root, portable, runtime_bundle.site, runtime_bundle.release, runtime_bundle.transaction)
+    runtime_bundle = load_execution(template_dir, site_config, connections)
+    check_runtime_paths(root, template_dir, runtime_bundle.site, runtime_bundle.release, runtime_bundle.transaction)
     run_id = _new_run_id()
     with state.runtime_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="run")
@@ -572,7 +572,7 @@ def extract_source_snapshot(
 
 
 def run_source(
-    root: Path, *, portable: Path, site_config: Path, connections: Path, since: dt.date | None = None,
+    root: Path, *, template_dir: Path, site_config: Path, connections: Path, since: dt.date | None = None,
     snapshot_output: Path | None = None, limit: int | None = None,
     dry_run: bool = False, send: bool = False, output_language: str = "en",
 ) -> int:
@@ -580,8 +580,8 @@ def run_source(
 
     if dry_run and send:
         raise ValueError(_msg('ui.source_preview_send_conflict'))
-    runtime_bundle = load_execution(portable, site_config, connections, source=True)
-    check_runtime_paths(root, portable, runtime_bundle.site, runtime_bundle.release, runtime_bundle.transaction)
+    runtime_bundle = load_execution(template_dir, site_config, connections, source=True)
+    check_runtime_paths(root, template_dir, runtime_bundle.site, runtime_bundle.release, runtime_bundle.transaction)
     _check_source(runtime_bundle)
     site = runtime_bundle.site
     if send:
@@ -593,7 +593,7 @@ def run_source(
         explicit_path(snapshot_output)
         if snapshot_output else state_dir(root) / "snapshots" / run_id
     )
-    outside_artifacts(snapshot, runtime_bundle.portable)
+    outside_artifacts(snapshot, runtime_bundle.template_dir)
     with state.runtime_lock(state_dir(root)):
         state.start_run(
             state_dir(root), run_id, kind="run-source",
