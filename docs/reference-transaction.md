@@ -18,7 +18,12 @@ The selected transaction and exact reachable templates are authoritative. The
 reviewed recovery overlay in
 [`recovery/2026.1.2-notaufnahmeregister--60-reviewed-cda-overrides.json`](recovery/2026.1.2-notaufnahmeregister--60-reviewed-cda-overrides.json)
 preserves human decisions that the owner-rule proposal correctly declines to
-infer. It is accepted policy only for the model and CDA hashes it records.
+infer. It is accepted policy only for its exact selected identity and recorded
+model, CDA and proposal hash triples. Both the published companion and fresh
+compiler output are pinned because their reviewed execution artifacts are
+identical. Use the [recovery sequence](user/specification-and-mapping.md#rebuild-the-reviewed-reference-from-a-new-workspace)
+to reconstruct the reviewed mapping, including complete transform-only rule
+changes and declaration order.
 
 Release `2026.1.3` has a separate
 [reviewed migration contract](reference-2026.1.3.md). It does not replace this

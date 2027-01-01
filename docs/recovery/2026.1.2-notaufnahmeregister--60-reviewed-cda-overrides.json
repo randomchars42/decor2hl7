@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 2,
   "decision": "DEC-038, DEC-043, DEC-044, DEC-045, DEC-046, DEC-047, DEC-048",
   "release": {
     "key": "2026.1.2",
@@ -10,604 +10,1325 @@
     "id": "2.16.840.1.113883.2.6.60.3.4.60",
     "effective_date": "2026-03-25T00:00:00"
   },
-  "base": "model/<release>/<transaction>/cda-mapping.proposed.json",
-  "merge_semantics": "Shallow-merge field_overrides into fields, including explicit nulls that suspend generated selections and reviewed replacements whose selected target set differs from the generated proposal; merge narrative_overrides into narratives, structure_overrides into structures, field_review_overrides into field_reviews, target_default_overrides into target_defaults, and site_requirement_overrides into site_requirements; preserve all other generated keys.",
-  "expected": {
-    "dataset_fields": 128,
-    "generated_mapped_fields": 90,
-    "reviewed_mapped_fields": 118,
-    "reviewed_narrative_fields": 5,
-    "field_override_count": 41,
-    "narrative_target_count": 2,
-    "structure_override_count": 3,
-    "field_review_override_count": 5,
-    "target_default_override_count": 6,
-    "site_requirement_override_count": 6
-  },
-  "identity": {
-    "model_sha256": "3900674c668a80e1ea98dd1c03b7ad1178b83ec5cec1f4dbc1841d223d106fb8",
-    "cda_sha256": "eb588098b44ad57aa154c96c3e4f3be6aaedbaa43eb4e38b344fc211a4ea1a7d"
-  },
-  "target_alias_migrations": {
-    "CDAEncompassingEncounter.componentOf.encompassingEncounter.effectiveTime.low@20160601": "CDAEncompassingEncounter.low",
-    "CDAEncompassingEncounter.componentOf.encompassingEncounter.effectiveTime.high@20160601": "CDAEncompassingEncounter.high",
-    "CDAEncompassingEncounter.componentOf.encompassingEncounter.dischargeDispositionCode@20160601": "CDAEncompassingEncounter.dischargeDispositionCode",
-    "Problemobservationeddiagnosis.observation.value.originalText@20170213": "Problemobservationeddiagnosis.originalText",
-    "Problemobservationeddiagnosis.observation.value@20170213": "Problemobservationeddiagnosis.observation.value",
-    "Problemobservationeddiagnosis.observation.negationInd@20170213": "Problemobservationeddiagnosis.negationInd",
-    "Problemobservationeddiagnosis.observation.effectiveTime.low@20170213": "Problemobservationeddiagnosis.low",
-    "Problemobservationeddiagnosis.observation.code@20170213": "Problemobservationeddiagnosis.code",
-    "Problemconcernacteddiagnoses.act.entryRelationship.sequenceNumber@20160622": "Problemconcernacteddiagnoses.sequenceNumber",
-    "Problemconcernacteddiagnoses.act.entryRelationship@20160622": "Problemconcernacteddiagnoses.entryRelationship",
-    "Problemconcernacteddiagnoses.act.statusCode@20160622": "Problemconcernacteddiagnoses.statusCode",
-    "Problemconcernacteddiagnoses.act.effectiveTime.low@20160622": "Problemconcernacteddiagnoses.low",
-    "UVMedicationInformationsimple.manufacturedProduct.manufacturedMaterial.code@20210929": "UVMedicationInformationsimple.code",
-    "Isolationindication.observation.value@20240814": "Isolationindication.value",
-    "Referralto.act.code@20251201": "Referralto.act.code",
-    "VitalSignsSection.section.entry@20251201": "VitalSignsSection.entry"
-  },
-  "field_overrides": {
-    "patient.anschrift.postleitzahl": "CDArecordTargetnnar.recordTarget.patientRole.addr.postalCode",
-    "patient.identifikatoren.patienten_id": "PatientIdentifier.id",
-    "hauptkostentrager.kostentrager.name": [
-      "hauptkostentrager.name",
-      "HeaderParticipantKostentraeger.scopingOrganization::OrganizationElements.name"
-    ],
-    "hauptkostentrager.versicherungsverhaltnis.identifikation": "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.associatedEntity.id",
-    "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": "HeaderParticipantKostentraeger.translation",
-    "administrative_aufnahmeinformationen.aufnahmezeitpunkt": [
-      "CDAEncompassingEncounter.low",
-      "CDADocumentationOf.documentationOf.serviceEvent.effectiveTime.low",
-      {
-        "target": "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.time.high",
-        "mode": "if_active",
-        "active_if": "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.associatedEntity.id",
-        "transform": {
-          "type": "quarter_end"
+  "bases": [
+    {
+      "model_sha256": "4e7d756bf942415e6a44f14a3b1fa0920b089c726ef51205fed55496d6692326",
+      "cda_sha256": "d8efa9caaf45f7d87b27020b9ce7d71e44fbce578056527033ad0c2167b7b940",
+      "proposal_sha256": "4b27097c3294bde055f4088e6634e1d899a6bd38b28caf17e360534db2fa3e44"
+    },
+    {
+      "model_sha256": "3900674c668a80e1ea98dd1c03b7ad1178b83ec5cec1f4dbc1841d223d106fb8",
+      "cda_sha256": "eb588098b44ad57aa154c96c3e4f3be6aaedbaa43eb4e38b344fc211a4ea1a7d",
+      "proposal_sha256": "2695b507c6a19ea78527e6396a8f8a9aef4c4dc7ba78411f93982a5624538047"
+    }
+  ],
+  "model_extensions": {
+    "version": 1,
+    "status": "reviewed",
+    "collision_policy": "error",
+    "reason": "AKTIN-reviewed additions for CDA values required by the selected Notaufnahmeregister template but absent from the published dataset.",
+    "fields": {
+      "patient.geschlecht": {
+        "name": "Geschlecht",
+        "description": "Administratives Geschlecht des Patienten",
+        "parent": "patient",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "value_set": {
+          "id": "2.16.840.1.113883.1.11.1",
+          "effective_date": "2016-06-23T00:00:00"
         },
-        "reason": "AKTIN approved deriving the insurance-period quarter end from Aufnahmezeitpunkt; the value is emitted only when another mapping activates the generic Kostenträger participant."
+        "reason": "AKTIN approved supplying the administrative gender required by the CDA recordTarget from site source data although the selected dataset omits the field."
+      },
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": {
+        "name": "Versichertenstatus",
+        "description": "Versichertenstatus des Patienten",
+        "parent": "hauptkostentrager.versicherungsverhaltnis",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "value_set": {
+          "id": "1.2.276.0.76.11.68",
+          "effective_date": "2011-12-19T00:00:00"
+        },
+        "reason": "AKTIN approved adding the missing dataset value needed for the CDA Kostenträger participant."
+      },
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": {
+        "name": "Versichertenstatus GKV",
+        "description": "GKV-Codierung des Versichertenstatus",
+        "parent": "hauptkostentrager.versicherungsverhaltnis",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "value_set": {
+          "id": "1.2.276.0.76.11.162",
+          "effective_date": "2014-01-01T00:00:00"
+        },
+        "reason": "AKTIN approved adding the missing GKV status coding expected by the CDA Kostenträger translation."
+      },
+      "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": {
+        "name": "Weitere Versichertenstatuskodierung",
+        "description": "Weitere lokal konfigurierte Codierung des Versichertenstatus",
+        "parent": "hauptkostentrager.versicherungsverhaltnis",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "reason": "AKTIN approved a configurable additional coding for the repeating CDA Versichertenstatus translation."
+      },
+      "hauptkostentrager.versicherungsverhaltnis.kv_fall": {
+        "name": "Als KV-Fall abgerechnet",
+        "description": "Gibt an, ob der Fall als KV-Fall abgerechnet wird",
+        "parent": "hauptkostentrager.versicherungsverhaltnis",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "value_set": {
+          "id": "1.2.276.0.76.3.1.195.11.19",
+          "effective_date": "2024-08-08T20:33:01"
+        },
+        "reason": "AKTIN approved adding the missing dataset value expected by the CDA Hauptkostenträger template."
+      },
+      "administrative_aufnahmeinformationen.transport.ankunftszeit": {
+        "name": "Ankunftszeit",
+        "description": "Ankunftszeit des Transports",
+        "parent": "administrative_aufnahmeinformationen.transport",
+        "type": "datetime",
+        "min": 0,
+        "max": 1,
+        "reason": "AKTIN approved adding the missing arrival timestamp expected by the CDA Transportmethode template."
+      },
+      "abschlussdiagnosen.abschlussdiagnose.lateralitat": {
+        "name": "Lateralität",
+        "description": "Seitenlokalisation der Abschlussdiagnose",
+        "parent": "abschlussdiagnosen.abschlussdiagnose",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "value_set": {
+          "id": "1.2.276.0.76.11.412",
+          "effective_date": "2017-02-08T00:00:00"
+        },
+        "reason": "AKTIN approved adding the missing diagnosis-scoped laterality value expected by the CDA qualifier."
+      },
+      "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung": {
+        "name": "Aufnehmende Fachabteilung",
+        "description": "Aufnehmende Fachabteilung nach § 301 SGB V",
+        "parent": "administrative_verlegungsentlassungsinformationen",
+        "type": "code",
+        "min": 0,
+        "max": 1,
+        "value_set": {
+          "id": "1.2.276.0.76.3.1.195.11.17",
+          "effective_date": "2024-08-08T13:35:43"
+        },
+        "reason": "AKTIN approved adding the missing receiving-department key expected by the CDA Weiterbehandlung Verlegung template."
+      }
+    }
+  },
+  "cda_extensions": {
+    "format": 1,
+    "attachments": [
+      {
+        "transaction_id": "2.16.840.1.113883.2.6.60.3.4.60",
+        "transaction_effective_date": "2026-03-25T00:00:00",
+        "document_template_id": "1.2.276.0.76.3.1.195.10.93",
+        "document_template_effective_date": "2026-03-25T11:04:07",
+        "parent_template_id": "1.2.276.0.76.3.1.195.10.73",
+        "parent_template_effective_date": "2024-08-15T11:08:15",
+        "parent_element_id": "2.16.840.1.113883.2.6.60.3.9.196",
+        "element_name": "hl7:entry",
+        "template_id": "1.2.276.0.76.3.1.195.10.85",
+        "template_effective_date": "2024-05-24T00:00:00",
+        "minimum_multiplicity": 0,
+        "maximum_multiplicity": 1,
+        "conformance": "R",
+        "reason": "Reviewed placement of Zeit bis zum Export in the open Addendum Dokumentationsinformationen section; the selected source concept has an equal FLN-134 association to this exact entry template."
       },
       {
-        "target": "Allergyconcernact.low",
-        "mode": "fallback_if_active",
-        "reason": "AKTIN confirmed that the emergency-department collection time may populate the Allergy Concern Act start; this reviewed mapping uses Aufnahmezeitpunkt and must not activate an otherwise absent allergy branch."
-      }
-    ],
-    "administrative_aufnahmeinformationen.fallnummer": "CDAEncompassingEncounter.id_1",
-    "administrative_aufnahmeinformationen.episodennummer": "CDAEncompassingEncounter.id_2",
-    "administrative_aufnahmeinformationen.transport.ankunftszeit": "Transportmethod.high",
-    "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": [
-      "zeitpunkt_patient_verlegungs__entlassungsfahig.value",
-      "CDADocumentationOf.documentationOf.serviceEvent.performer.time.high"
-    ],
-    "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": [
-      "zeitpunkt_patient_verlegt__entlassen_nach.value",
-      "CDADocumentationOf.documentationOf.serviceEvent.effectiveTime.high",
-      "CDAEncompassingEncounter.high"
-    ],
-    "administrative_verlegungsentlassungsinformationen.typ_verlegung": {
-      "target": "Referralto.act.code",
-      "transform": {
-        "type": "reviewed_coded_map",
-        "value_set": {
-          "id": "1.2.276.0.76.11.53",
-          "effective_date": "2015-11-17T00:00:00"
-        },
-        "reason": "DEC-042 records a finite target-scoped bridge while the exact 2019 DIVI CodeSystem included by this target ValueSet remains unavailable; this does not complete or alias that terminology artifact.",
-        "source_options": {
-          "intern: OP / Intervention (z.B. Herzkatheter, Endoskopie, ...)": "2.16.840.1.113883.2.6.60.3.2.6.20021.1",
-          "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)": "2.16.840.1.113883.2.6.60.3.2.6.20021.2",
-          "intern: Beobachtungsstation der Notaufnahme/INZ": "2.16.840.1.113883.2.6.60.3.2.6.20021.11",
-          "intern: Normalstation": "2.16.840.1.113883.2.6.60.3.2.6.20021.3",
-          "Verlegung in ein anderes Krankenhaus": "2.16.840.1.113883.2.6.60.3.2.6.20021.10",
-          "Sonstiges": "2.16.840.1.113883.2.6.60.3.2.6.20021.7"
-        },
-        "map": {
-          "2.16.840.1.113883.2.6.60.3.2.6.20021.1": {
-            "value": {
-              "code": "1",
-              "codeSystem": "1.2.276.0.76.3.1.195.5.53",
-              "displayName": "intern: OP / Intervention (z.B. Herzkatheter, Endoskopie, ...)"
-            },
-            "reason": "The exact source option carries the owner terminology association to code 1 in the CodeSystem named by the target ValueSet include."
-          },
-          "2.16.840.1.113883.2.6.60.3.2.6.20021.2": {
-            "value": {
-              "code": "3",
-              "codeSystem": "1.2.276.0.76.3.1.195.5.53",
-              "displayName": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)"
-            },
-            "reason": "The exact source option carries the owner terminology association to code 3 in the CodeSystem named by the target ValueSet include."
-          },
-          "2.16.840.1.113883.2.6.60.3.2.6.20021.11": {
-            "value": {
-              "code": "7",
-              "codeSystem": "1.2.276.0.76.3.1.195.5.53",
-              "displayName": "intern - Beobachtungsstation der Notaufnahme/INZ"
-            },
-            "reason": "Reviewed cross-revision assumption: the selected transaction has this exact 2024 option association and the newer owner referral-actions ValueSet explicitly enumerates code 7, but membership in the unavailable 2019 CodeSystem revision is not claimed."
-          },
-          "2.16.840.1.113883.2.6.60.3.2.6.20021.3": {
-            "value": {
-              "code": "5",
-              "codeSystem": "1.2.276.0.76.3.1.195.5.53",
-              "displayName": "intern: Normalstation"
-            },
-            "reason": "The exact source option carries the owner terminology association to code 5 in the CodeSystem named by the target ValueSet include."
-          },
-          "2.16.840.1.113883.2.6.60.3.2.6.20021.10": {
-            "value": {
-              "nullFlavor": "OTH"
-            },
-            "reason": "The source option is associated with SNOMED CT, but that system is not proven inside the older target binding and no single legacy referral destination can be selected; OTH preserves the exact source wording in originalText."
-          },
-          "2.16.840.1.113883.2.6.60.3.2.6.20021.7": {
-            "value": {
-              "nullFlavor": "OTH"
-            },
-            "reason": "The exact source option carries the owner HL7 NullFlavor OTH association; the reviewed target CE permits nullFlavor and exposes originalText for the source wording."
-          }
-        }
-      }
-    },
-    "notfallanamnese.zeitpunkt_erster_arztkontakt": "CDADocumentationOf.documentationOf.serviceEvent.performer.time.low",
-    "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "Problemconcernactcedis.low",
-    "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Problemobservationeddiagnosis.originalText",
-    "abschlussdiagnosen.abschlussdiagnose.icd10": "Problemobservationeddiagnosis.observation.value",
-    "masnahmen.isolation.isolation_begrundung": [
-      "Isolationindication.value",
+        "transaction_id": "2.16.840.1.113883.2.6.60.3.4.60",
+        "transaction_effective_date": "2026-03-25T00:00:00",
+        "document_template_id": "1.2.276.0.76.3.1.195.10.93",
+        "document_template_effective_date": "2026-03-25T11:04:07",
+        "parent_template_id": "1.2.276.0.76.3.1.195.10.73",
+        "parent_template_effective_date": "2024-08-15T11:08:15",
+        "parent_element_id": "2.16.840.1.113883.2.6.60.3.9.196",
+        "element_name": "hl7:entry",
+        "template_id": "1.2.276.0.76.3.1.195.10.86",
+        "template_effective_date": "2024-05-24T00:00:00",
+        "minimum_multiplicity": 0,
+        "maximum_multiplicity": 1,
+        "conformance": "R",
+        "reason": "Reviewed placement of Name des EDIS in the open Addendum Dokumentationsinformationen section; the selected source concept has an equal FLN-135 association to this exact entry template."
+      },
       {
-        "target": "ProblemobservationMDRO.observation.value",
+        "transaction_id": "2.16.840.1.113883.2.6.60.3.4.60",
+        "transaction_effective_date": "2026-03-25T00:00:00",
+        "document_template_id": "1.2.276.0.76.3.1.195.10.93",
+        "document_template_effective_date": "2026-03-25T11:04:07",
+        "parent_template_id": "1.2.276.0.76.3.1.195.10.73",
+        "parent_template_effective_date": "2024-08-15T11:08:15",
+        "parent_element_id": "2.16.840.1.113883.2.6.60.3.9.196",
+        "element_name": "hl7:entry",
+        "template_id": "1.2.276.0.76.3.1.195.10.87",
+        "template_effective_date": "2024-05-24T00:00:00",
+        "minimum_multiplicity": 0,
+        "maximum_multiplicity": 1,
+        "conformance": "R",
+        "reason": "Reviewed placement of Version des EDIS in the open Addendum Dokumentationsinformationen section; the selected source concept has an equal FLN-136 association to this exact entry template."
+      }
+    ]
+  },
+  "overrides": {
+    "fields": {
+      "patient.geschlecht": "CDArecordTargetnnar.administrativeGenderCode",
+      "patient.anschrift.postleitzahl": "CDArecordTargetnnar.recordTarget.patientRole.addr.postalCode",
+      "patient.identifikatoren.patienten_id": "PatientIdentifier.id",
+      "hauptkostentrager.kostentrager.name": [
+        "hauptkostentrager.name",
+        "HeaderParticipantKostentraeger.scopingOrganization::OrganizationElements.name"
+      ],
+      "hauptkostentrager.versicherungsverhaltnis.identifikation": "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.associatedEntity.id",
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus": "HeaderParticipantKostentraeger.code",
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv": "HeaderParticipantKostentraeger.translation_codeSystem_2.16.840.1.113883.3.7.1.1",
+      "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung": "HeaderParticipantKostentraeger.translation",
+      "hauptkostentrager.versicherungsverhaltnis.kv_fall": "hauptkostentrager.code",
+      "administrative_aufnahmeinformationen.aufnahmezeitpunkt": [
+        "CDAEncompassingEncounter.low",
+        "CDADocumentationOf.documentationOf.serviceEvent.effectiveTime.low",
+        {
+          "target": "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.time.high",
+          "mode": "if_active",
+          "active_if": "HeaderParticipantKostentraeger.participant_templateId_root_1.2.276.0.76.10.2022.associatedEntity.id",
+          "transform": {
+            "type": "quarter_end"
+          },
+          "reason": "AKTIN approved deriving the insurance-period quarter end from Aufnahmezeitpunkt; the value is emitted only when another mapping activates the generic Kostenträger participant."
+        },
+        {
+          "target": "Allergyconcernact.low",
+          "mode": "fallback_if_active",
+          "reason": "AKTIN confirmed that the emergency-department collection time may populate the Allergy Concern Act start; this reviewed mapping uses Aufnahmezeitpunkt and must not activate an otherwise absent allergy branch."
+        }
+      ],
+      "administrative_aufnahmeinformationen.fallnummer": "CDAEncompassingEncounter.id_1",
+      "administrative_aufnahmeinformationen.episodennummer": "CDAEncompassingEncounter.id_2",
+      "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung": "Referralfrom.act.participant.participantRole.code",
+      "administrative_aufnahmeinformationen.transport.transportmittel": "Transportmethod.value",
+      "administrative_aufnahmeinformationen.transport.ankunftszeit": "Transportmethod.high",
+      "administrative_aufnahmeinformationen.transport.medizinische_begleitung": "medizinische-begleitung.code",
+      "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung": {
+        "target": "ersteinschatzung.value",
         "transform": {
           "type": "enum",
           "select": "raw",
           "map": {
-            "multiresistenter Keim": {
-              "code": "AMRO",
-              "codeSystem": "1.2.276.0.76.5.441",
-              "displayName": "Multiresistenter Keim"
+            "rot": {
+              "code": "LA21538-6",
+              "codeSystem": "2.16.840.1.113883.6.1",
+              "displayName": "Resuscitation"
+            },
+            "orange": {
+              "code": "LA19759-2",
+              "codeSystem": "2.16.840.1.113883.6.1",
+              "displayName": "Emergent"
+            },
+            "gelb": {
+              "code": "LA21544-4",
+              "codeSystem": "2.16.840.1.113883.6.1",
+              "displayName": "Urgent"
+            },
+            "grün": {
+              "code": "LA21587-3",
+              "codeSystem": "2.16.840.1.113883.6.1",
+              "displayName": "Less urgent"
+            },
+            "blau": {
+              "code": "LA21545-1",
+              "codeSystem": "2.16.840.1.113883.6.1",
+              "displayName": "Nonurgent"
             }
           }
-        },
-        "reason": "AKTIN approved deriving the generic AMRO assertion only from the exact isolation reason 'multiresistenter Keim'; other isolation reasons do not create an MDRO observation."
-      }
-    ],
-    "masnahmen.medikamentose_therapie.medikation.medikament.chargennummer": "UVMedicationInformationsimple.lotNumberText",
-    "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname": [
-      {
-        "target": "UVMedicationInformationsimple.code",
-        "structure": "compose-medication-product-code"
-      },
-      {
-        "target": "Medikation.text",
-        "structure": "concatenate-medication-narrative",
-        "transform": {
-          "type": "narrative",
-          "prefix": "Arzneimittel: "
-        }
-      }
-    ],
-    "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode": {
-      "target": "UVMedicationInformationsimple.code",
-      "structure": "compose-medication-product-code"
-    },
-    "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform": [
-      {
-        "target": "UVSubordinateadministration.administrationUnitCode",
-        "transform": {
-          "type": "coded_only"
         }
       },
-      {
-        "target": "Medikation.text",
-        "structure": "concatenate-medication-narrative",
+      "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem": "ersteinschatzung.methodCode",
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm": "mts-prasentationsdiagramm.value",
+      "ersteinschatzung.parameter_der_ersteinschatzung.esitriage": {
+        "target": "esi-triage-faktoren.value",
         "transform": {
-          "type": "narrative",
-          "only_if_uncoded": true,
-          "prefix": "Darreichungsform: "
+          "type": "enum",
+          "select": "raw",
+          "map": {
+            "sofortige lebensrettende Maßnahme notwendig": {
+              "code": "1",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "sofortige lebensrettende Maßnahme notwendig",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "sofortige lebensrettende Maßnahme notwendig",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Rot": {
+              "code": "1",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "sofortige lebensrettende Maßnahme notwendig",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "sofortige lebensrettende Maßnahme notwendig",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Hochrisikosituation": {
+              "code": "2",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "Hochrisikosituation",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "Hochrisikosituation",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Orange": {
+              "code": "10",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "Vitalzeichen in der Gefahrenzone",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "Vitalzeichen in der Gefahrenzone",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Verwirrt": {
+              "code": "3",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "verwirrt",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "verwirrt",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "lethargisch": {
+              "code": "4",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "lethargisch",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "lethargisch",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "desorientiert": {
+              "code": "5",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "desorientiert",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "desorientiert",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Starke Schmerzen": {
+              "code": "6",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "starke Schmerzen",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "starke Schmerzen",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Starkes Unwohlsein": {
+              "code": "7",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "starkes Unwohlsein",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "starkes Unwohlsein",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "großes kindliches Leid": {
+              "code": "8",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "großes kindliches Leid",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "großes kindliches Leid",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Vitalzeichen in der Gefahrenzone": {
+              "code": "10",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "Vitalzeichen in der Gefahrenzone",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "Vitalzeichen in der Gefahrenzone",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Vitalzeichen nicht in der Gefahrenzone": {
+              "code": "11",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "Vitalzeichen nicht in der Gefahrenzone",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "Vitalzeichen nicht in der Gefahrenzone",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Gelb": {
+              "code": "11",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "Vitalzeichen nicht in der Gefahrenzone",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "Vitalzeichen nicht in der Gefahrenzone",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "eine Ressource benötigt": {
+              "code": "12",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "eine Ressource benötigt",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "eine Ressource benötigt",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Grün": {
+              "code": "12",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "eine Ressource benötigt",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "eine Ressource benötigt",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "keine Ressourcen benötigt": {
+              "code": "13",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "keine Ressourcen benötigt",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "keine Ressourcen benötigt",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "Blau": {
+              "code": "13",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.103",
+              "displayName": "keine Ressourcen benötigt",
+              "kind": "concept",
+              "designations": [
+                {
+                  "displayName": "keine Ressourcen benötigt",
+                  "language": "de-DE"
+                }
+              ],
+              "valueSet": "1.2.276.0.76.3.1.195.11.20",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            }
+          }
         }
-      }
-    ],
-    "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Wirkstoff: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Wirkstoff-Code: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "enum",
-        "map": {
-          "true": "Arzneilich wirksamer Bestandteil: ja",
-          "false": "Arzneilich wirksamer Bestandteil: nein"
+      },
+      "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt": "Problemconcernactcedis.low",
+      "notfallanamnese.zeitpunkt_erster_arztkontakt": "CDADocumentationOf.documentationOf.serviceEvent.performer.time.low",
+      "notfallanamnese.unfallanamnese.unfallursache": "unfallursache-kinetik.observation.value",
+      "notfallanamnese.unfallanamnese.fahrzeug_des_verunfallten": "unfall-anamnese.act.participant.participantRole.code",
+      "notfallanamnese.unfallanamnese.unfallkinetik": "unfallursache-kinetik.observation.value.qualifier_name.code_67496-0.value",
+      "notfallanamnese.unfallanamnese.unfallart_trauma_register": "unfallart-traumaregister.value",
+      "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq": "substanz-einfluss.value",
+      "klinische_basisdaten_patient.schwangerschaft": {
+        "target": "Pregnancystatus.value",
+        "transform": {
+          "type": "enum",
+          "select": "raw",
+          "map": {
+            "Patient ist schwanger": {
+              "code": "1",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.46",
+              "displayName": "Patient ist schwanger",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.11.46",
+              "valueSetEffectiveDate": "2018-08-22T15:28:25"
+            },
+            "Patient ist nicht schwanger": {
+              "code": "0",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.46",
+              "displayName": "Patient ist nicht schwanger",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.11.46",
+              "valueSetEffectiveDate": "2018-08-22T15:28:25"
+            },
+            "Unbekannt": {
+              "code": "UNK",
+              "codeSystem": "2.16.840.1.113883.5.1008",
+              "displayName": "Unbekannt",
+              "kind": "exception",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.11.46",
+              "valueSetEffectiveDate": "2018-08-22T15:28:25"
+            }
+          }
         }
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Wirkstärke: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.startzeitpunkt_der_anwendung": "UVSubordinateadministration.effectiveTime_value_or_nullFlavor",
-    "masnahmen.medikamentose_therapie.medikation.dosierung.freitext": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative"
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Zusätzlicher Hinweis: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Einnahmeanweisung: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Ereignisoffset: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "enum",
-        "map": {
-          "true": "Einnahme bei Bedarf",
-          "false": null
+      },
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie": {
+        "target": "ct-mr-ds-angiographie.value",
+        "transform": {
+          "type": "enum",
+          "select": "raw",
+          "map": {
+            "nein": {
+              "code": "0",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "nein",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "0": {
+              "code": "0",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "nein",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "vor Aufnahme": {
+              "code": "1",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "vor Aufnahme",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "1": {
+              "code": "1",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "vor Aufnahme",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "direkt im Anschluss an native Bildgebung": {
+              "code": "2",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "direkt im Anschluss an native Bildgebung",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "2": {
+              "code": "2",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "direkt im Anschluss an native Bildgebung",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "nicht direkt im Anschluss an native Bildgebung aber ≤ 24 h": {
+              "code": "3",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "nicht direkt im Anschluss an native Bildgebung aber ≤ 24 h",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "3": {
+              "code": "3",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "nicht direkt im Anschluss an native Bildgebung aber ≤ 24 h",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "nicht direkt im Anschluss an native Bildgebung aber > 24 h": {
+              "code": "4",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "nicht direkt im Anschluss an native Bildgebung aber > 24 h",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            },
+            "4": {
+              "code": "4",
+              "codeSystem": "1.2.276.0.76.3.1.195.5.106",
+              "displayName": "nicht direkt im Anschluss an native Bildgebung aber > 24 h",
+              "kind": "concept",
+              "designations": [],
+              "valueSet": "1.2.276.0.76.3.1.195.11.24",
+              "valueSetEffectiveDate": "2024-07-22T16:51:10"
+            }
+          }
         }
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.korperstelle": {
-      "target": "Medikation.approachSiteCode",
-      "transform": {
-        "type": "coded_or_original_text",
-        "null_flavor": "OTH"
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung": {
-      "target": "Medikation.routeCode",
-      "structure": "coalesce-medication-route",
-      "transform": {
-        "type": "coded_or_original_text",
-        "null_flavor": "OTH"
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung": {
-      "target": "Medikation.routeCode",
-      "structure": "coalesce-medication-route",
-      "transform": {
-        "type": "coded_or_original_text",
-        "null_flavor": "OTH"
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.dosismenge_und_einheit": "UVSubordinateadministration.doseQuantity",
-    "masnahmen.medikamentose_therapie.medikation.dosierung.kontinuierliche_gabe_rate": "UVSubordinateadministration.rateQuantity",
-    "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Begründung: "
-      }
-    },
-    "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung": {
-      "target": "Medikation.text",
-      "structure": "concatenate-medication-narrative",
-      "transform": {
-        "type": "narrative",
-        "prefix": "Kodierte Begründung: "
-      }
-    },
-    "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": null,
-    "dokumentationsinformationen.datenbereitstellung.name_des_edis": null,
-    "dokumentationsinformationen.datenbereitstellung.version_des_edis": null
-  },
-  "narrative_overrides": {
-    "Relevantdiagnostictestsorlaboratorydata.text": {
-      "blocks": [
+      },
+      "masnahmen.isolation.isolation_begrundung": [
+        "Isolationindication.value",
         {
-          "type": "fact",
-          "source": "diagnostik.bildgebende_diagnostik.magnetresonanztomographie.untersuchungsregion",
-          "label": "MRT – Untersuchungsregion",
-          "reason": "Preserve the reviewed MRI examination-region wording in the Diagnostics section narrative; no structured imaging-region code target or crosswalk is asserted.",
-          "decision": "DEC-044",
-          "reviewed_at": "2026-09-15"
+          "target": "ProblemobservationMDRO.observation.value",
+          "transform": {
+            "type": "enum",
+            "select": "raw",
+            "map": {
+              "multiresistenter Keim": {
+                "code": "AMRO",
+                "codeSystem": "1.2.276.0.76.5.441",
+                "displayName": "Multiresistenter Keim"
+              }
+            }
+          },
+          "reason": "AKTIN approved deriving the generic AMRO assertion only from the exact isolation reason 'multiresistenter Keim'; other isolation reasons do not create an MDRO observation."
+        }
+      ],
+      "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose": "Problemobservationeddiagnosis.originalText",
+      "abschlussdiagnosen.abschlussdiagnose.icd10": "Problemobservationeddiagnosis.observation.value",
+      "abschlussdiagnosen.abschlussdiagnose.lateralitat": "Laterality.value",
+      "administrative_verlegungsentlassungsinformationen.typ_verlegung": {
+        "target": "Referralto.act.code",
+        "transform": {
+          "type": "reviewed_coded_map",
+          "value_set": {
+            "id": "1.2.276.0.76.11.53",
+            "effective_date": "2015-11-17T00:00:00"
+          },
+          "reason": "DEC-042 records a finite target-scoped bridge while the exact 2019 DIVI CodeSystem included by this target ValueSet remains unavailable; this does not complete or alias that terminology artifact.",
+          "source_options": {
+            "intern: OP / Intervention (z.B. Herzkatheter, Endoskopie, ...)": "2.16.840.1.113883.2.6.60.3.2.6.20021.1",
+            "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)": "2.16.840.1.113883.2.6.60.3.2.6.20021.2",
+            "intern: Beobachtungsstation der Notaufnahme/INZ": "2.16.840.1.113883.2.6.60.3.2.6.20021.11",
+            "intern: Normalstation": "2.16.840.1.113883.2.6.60.3.2.6.20021.3",
+            "Verlegung in ein anderes Krankenhaus": "2.16.840.1.113883.2.6.60.3.2.6.20021.10",
+            "Sonstiges": "2.16.840.1.113883.2.6.60.3.2.6.20021.7"
+          },
+          "map": {
+            "2.16.840.1.113883.2.6.60.3.2.6.20021.1": {
+              "value": {
+                "code": "1",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+                "displayName": "intern: OP / Intervention (z.B. Herzkatheter, Endoskopie, ...)"
+              },
+              "reason": "The exact source option carries the owner terminology association to code 1 in the CodeSystem named by the target ValueSet include."
+            },
+            "2.16.840.1.113883.2.6.60.3.2.6.20021.2": {
+              "value": {
+                "code": "3",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+                "displayName": "intern: Überwachung (ICU / IMC / Chest-Pain-Unit / Stroke)"
+              },
+              "reason": "The exact source option carries the owner terminology association to code 3 in the CodeSystem named by the target ValueSet include."
+            },
+            "2.16.840.1.113883.2.6.60.3.2.6.20021.11": {
+              "value": {
+                "code": "7",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+                "displayName": "intern - Beobachtungsstation der Notaufnahme/INZ"
+              },
+              "reason": "Reviewed cross-revision assumption: the selected transaction has this exact 2024 option association and the newer owner referral-actions ValueSet explicitly enumerates code 7, but membership in the unavailable 2019 CodeSystem revision is not claimed."
+            },
+            "2.16.840.1.113883.2.6.60.3.2.6.20021.3": {
+              "value": {
+                "code": "5",
+                "codeSystem": "1.2.276.0.76.3.1.195.5.53",
+                "displayName": "intern: Normalstation"
+              },
+              "reason": "The exact source option carries the owner terminology association to code 5 in the CodeSystem named by the target ValueSet include."
+            },
+            "2.16.840.1.113883.2.6.60.3.2.6.20021.10": {
+              "value": {
+                "nullFlavor": "OTH"
+              },
+              "reason": "The source option is associated with SNOMED CT, but that system is not proven inside the older target binding and no single legacy referral destination can be selected; OTH preserves the exact source wording in originalText."
+            },
+            "2.16.840.1.113883.2.6.60.3.2.6.20021.7": {
+              "value": {
+                "nullFlavor": "OTH"
+              },
+              "reason": "The exact source option carries the owner HL7 NullFlavor OTH association; the reviewed target CE permits nullFlavor and exposes originalText for the source wording."
+            }
+          }
+        }
+      },
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig": [
+        "zeitpunkt_patient_verlegungs__entlassungsfahig.value",
+        "CDADocumentationOf.documentationOf.serviceEvent.performer.time.high"
+      ],
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach": [
+        "zeitpunkt_patient_verlegt__entlassen_nach.value",
+        "CDADocumentationOf.documentationOf.serviceEvent.effectiveTime.high",
+        "CDAEncompassingEncounter.high"
+      ],
+      "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung": "Referralto.act.participant.participantRole.code",
+      "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export": null,
+      "dokumentationsinformationen.datenbereitstellung.name_des_edis": null,
+      "dokumentationsinformationen.datenbereitstellung.version_des_edis": null,
+      "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname": [
+        {
+          "target": "UVMedicationInformationsimple.code",
+          "structure": "compose-medication-product-code"
         },
         {
-          "type": "for_each",
-          "source_repeat": "diagnostik.bildgebende_diagnostik.rontgen",
-          "source": "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion",
-          "label": "Röntgen – Untersuchungsregion",
-          "reason": "Preserve each reviewed X-ray examination-region occurrence in the Diagnostics section narrative without joining occurrences or coalescing them with structured diagnostic entries.",
-          "decision": "DEC-044",
-          "reviewed_at": "2026-09-15"
-        }
-      ]
-    },
-    "addendum-dokumentationsinformationen.text": {
-      "blocks": [
-        {
-          "type": "fact",
-          "source": "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export",
-          "label": "Zeit bis zum Export",
-          "reason": "Preserve this EDIS datum in the Addendum narrative while its rejected structured mapping is suspended pending AKTIN clarification; see the identity-pinned suspended CDA mappings list.",
-          "decision": "DEC-048",
-          "reviewed_at": "2026-11-03"
-        },
-        {
-          "type": "fact",
-          "source": "dokumentationsinformationen.datenbereitstellung.name_des_edis",
-          "label": "Name des EDIS",
-          "reason": "Preserve this EDIS datum in the Addendum narrative while its rejected structured mapping is suspended pending AKTIN clarification; see the identity-pinned suspended CDA mappings list.",
-          "decision": "DEC-048",
-          "reviewed_at": "2026-11-03"
-        },
-        {
-          "type": "fact",
-          "source": "dokumentationsinformationen.datenbereitstellung.version_des_edis",
-          "label": "Version des EDIS",
-          "reason": "Preserve this EDIS datum in the Addendum narrative while its rejected structured mapping is suspended pending AKTIN clarification; see the identity-pinned suspended CDA mappings list.",
-          "decision": "DEC-048",
-          "reviewed_at": "2026-11-03"
-        }
-      ]
-    }
-  },
-  "structure_overrides": {
-    "concatenate-medication-narrative": {
-      "type": "concatenate",
-      "target": "Medikation.text",
-      "separator": "; ",
-      "reason": "Preserve the medication name, ingredient wording, dosage and patient instructions, PRN, reason and uncoded administration-form wording in the one available medication narrative slot; DEC-045 does not claim structured ingredient or instruction semantics.",
-      "sources": [
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname",
+          "target": "Medikation.text",
+          "structure": "concatenate-medication-narrative",
           "transform": {
             "type": "narrative",
             "prefix": "Arzneimittel: "
           }
-        },
+        }
+      ],
+      "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode": {
+        "target": "UVMedicationInformationsimple.code",
+        "structure": "compose-medication-product-code"
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform": [
         {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname",
+          "target": "UVSubordinateadministration.administrationUnitCode",
           "transform": {
-            "type": "narrative",
-            "prefix": "Wirkstoff: "
+            "type": "coded_only"
           }
         },
         {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Wirkstoff-Code: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq",
-          "transform": {
-            "type": "enum",
-            "map": {
-              "true": "Arzneilich wirksamer Bestandteil: ja",
-              "false": "Arzneilich wirksamer Bestandteil: nein"
-            }
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Wirkstärke: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.dosierung.freitext",
-          "transform": {
-            "type": "narrative"
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Zusätzlicher Hinweis: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Einnahmeanweisung: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Ereignisoffset: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf",
-          "transform": {
-            "type": "enum",
-            "map": {
-              "true": "Einnahme bei Bedarf",
-              "false": null
-            }
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Begründung: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung",
-          "transform": {
-            "type": "narrative",
-            "prefix": "Kodierte Begründung: "
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform",
+          "target": "Medikation.text",
+          "structure": "concatenate-medication-narrative",
           "transform": {
             "type": "narrative",
             "only_if_uncoded": true,
             "prefix": "Darreichungsform: "
           }
         }
-      ]
-    },
-    "compose-medication-product-code": {
-      "type": "compose_coded",
-      "target": "UVMedicationInformationsimple.code",
-      "null_flavor": "NA",
-      "reason": "The selected AKTIN simple medication-information template represents the medicinal product in manufacturedMaterial/code. Combine Arzneimittel-Code with Arzneimittel-Name as code plus displayName; when only the name is available, use the template-mandated NA null flavor and preserve the name in originalText.",
-      "sources": [
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode",
-          "role": "code",
-          "transform": {
-            "type": "code_system",
-            "code_system": "1.2.276.0.76.4.6"
-          }
-        },
-        {
-          "source": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname",
-          "role": "display_name",
-          "transform": {
-            "type": "narrative"
+      ],
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Wirkstoff: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Wirkstoff-Code: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "enum",
+          "map": {
+            "true": "Arzneilich wirksamer Bestandteil: ja",
+            "false": "Arzneilich wirksamer Bestandteil: nein"
           }
         }
-      ]
-    },
-    "coalesce-medication-route": {
-      "type": "coalesce",
-      "target": "Medikation.routeCode",
-      "sources": [
-        "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung",
-        "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung"
-      ],
-      "policy": "prefer_first_warn_if_different",
-      "transform": {
-        "type": "coded_or_original_text",
-        "null_flavor": "OTH"
       },
-      "reason": "Use Art der Anwendung when present, otherwise Methode der Anwendung; warn when both present wordings differ. Preserve uncoded wording as originalText."
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Wirkstärke: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.medikament.chargennummer": "UVMedicationInformationsimple.lotNumberText",
+      "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.startzeitpunkt_der_anwendung": "UVSubordinateadministration.effectiveTime_value_or_nullFlavor",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.freitext": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative"
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Zusätzlicher Hinweis: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Einnahmeanweisung: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Ereignisoffset: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "enum",
+          "map": {
+            "true": "Einnahme bei Bedarf",
+            "false": null
+          }
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.korperstelle": {
+        "target": "Medikation.approachSiteCode",
+        "transform": {
+          "type": "coded_or_original_text",
+          "null_flavor": "OTH"
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung": {
+        "target": "Medikation.routeCode",
+        "structure": "coalesce-medication-route",
+        "transform": {
+          "type": "coded_or_original_text",
+          "null_flavor": "OTH"
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung": {
+        "target": "Medikation.routeCode",
+        "structure": "coalesce-medication-route",
+        "transform": {
+          "type": "coded_or_original_text",
+          "null_flavor": "OTH"
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.dosismenge_und_einheit": "UVSubordinateadministration.doseQuantity",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.kontinuierliche_gabe_rate": "UVSubordinateadministration.rateQuantity",
+      "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Begründung: "
+        }
+      },
+      "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung": {
+        "target": "Medikation.text",
+        "structure": "concatenate-medication-narrative",
+        "transform": {
+          "type": "narrative",
+          "prefix": "Kodierte Begründung: "
+        }
+      }
+    },
+    "structures": {
+      "concatenate-medication-narrative": {
+        "type": "concatenate",
+        "target": "Medikation.text",
+        "separator": "; ",
+        "reason": "Preserve the medication name, ingredient wording, dosage and patient instructions, PRN, reason and uncoded administration-form wording in the one available medication narrative slot; DEC-045 does not claim structured ingredient or instruction semantics.",
+        "sources": [
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Arzneimittel: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Wirkstoff: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Wirkstoff-Code: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq",
+            "transform": {
+              "type": "enum",
+              "map": {
+                "true": "Arzneilich wirksamer Bestandteil: ja",
+                "false": "Arzneilich wirksamer Bestandteil: nein"
+              }
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Wirkstärke: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.dosierung.freitext",
+            "transform": {
+              "type": "narrative"
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Zusätzlicher Hinweis: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Einnahmeanweisung: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Ereignisoffset: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf",
+            "transform": {
+              "type": "enum",
+              "map": {
+                "true": "Einnahme bei Bedarf",
+                "false": null
+              }
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Begründung: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung",
+            "transform": {
+              "type": "narrative",
+              "prefix": "Kodierte Begründung: "
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform",
+            "transform": {
+              "type": "narrative",
+              "only_if_uncoded": true,
+              "prefix": "Darreichungsform: "
+            }
+          }
+        ]
+      },
+      "compose-medication-product-code": {
+        "type": "compose_coded",
+        "target": "UVMedicationInformationsimple.code",
+        "null_flavor": "NA",
+        "reason": "The selected AKTIN simple medication-information template represents the medicinal product in manufacturedMaterial/code. Combine Arzneimittel-Code with Arzneimittel-Name as code plus displayName; when only the name is available, use the template-mandated NA null flavor and preserve the name in originalText.",
+        "sources": [
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode",
+            "role": "code",
+            "transform": {
+              "type": "code_system",
+              "code_system": "1.2.276.0.76.4.6"
+            }
+          },
+          {
+            "source": "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname",
+            "role": "display_name",
+            "transform": {
+              "type": "narrative"
+            }
+          }
+        ]
+      },
+      "coalesce-medication-route": {
+        "type": "coalesce",
+        "target": "Medikation.routeCode",
+        "sources": [
+          "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung",
+          "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung"
+        ],
+        "policy": "prefer_first_warn_if_different",
+        "transform": {
+          "type": "coded_or_original_text",
+          "null_flavor": "OTH"
+        },
+        "reason": "Use Art der Anwendung when present, otherwise Methode der Anwendung; warn when both present wordings differ. Preserve uncoded wording as originalText."
+      }
+    },
+    "narratives": {
+      "Relevantdiagnostictestsorlaboratorydata.text": {
+        "blocks": [
+          {
+            "type": "fact",
+            "source": "diagnostik.bildgebende_diagnostik.magnetresonanztomographie.untersuchungsregion",
+            "label": "MRT – Untersuchungsregion",
+            "reason": "Preserve the reviewed MRI examination-region wording in the Diagnostics section narrative; no structured imaging-region code target or crosswalk is asserted.",
+            "decision": "DEC-044",
+            "reviewed_at": "2026-09-15"
+          },
+          {
+            "type": "for_each",
+            "source_repeat": "diagnostik.bildgebende_diagnostik.rontgen",
+            "source": "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion",
+            "label": "Röntgen – Untersuchungsregion",
+            "reason": "Preserve each reviewed X-ray examination-region occurrence in the Diagnostics section narrative without joining occurrences or coalescing them with structured diagnostic entries.",
+            "decision": "DEC-044",
+            "reviewed_at": "2026-09-15"
+          }
+        ]
+      },
+      "addendum-dokumentationsinformationen.text": {
+        "blocks": [
+          {
+            "type": "fact",
+            "source": "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export",
+            "label": "Zeit bis zum Export",
+            "reason": "Preserve this EDIS datum in the Addendum narrative while its rejected structured mapping is suspended pending AKTIN clarification; see the identity-pinned suspended CDA mappings list.",
+            "decision": "DEC-048",
+            "reviewed_at": "2026-11-03"
+          },
+          {
+            "type": "fact",
+            "source": "dokumentationsinformationen.datenbereitstellung.name_des_edis",
+            "label": "Name des EDIS",
+            "reason": "Preserve this EDIS datum in the Addendum narrative while its rejected structured mapping is suspended pending AKTIN clarification; see the identity-pinned suspended CDA mappings list.",
+            "decision": "DEC-048",
+            "reviewed_at": "2026-11-03"
+          },
+          {
+            "type": "fact",
+            "source": "dokumentationsinformationen.datenbereitstellung.version_des_edis",
+            "label": "Version des EDIS",
+            "reason": "Preserve this EDIS datum in the Addendum narrative while its rejected structured mapping is suspended pending AKTIN clarification; see the identity-pinned suspended CDA mappings list.",
+            "decision": "DEC-048",
+            "reviewed_at": "2026-11-03"
+          }
+        ]
+      }
+    },
+    "field_reviews": {
+      "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": {
+        "status": "intentionally_unmapped",
+        "reason": "AKTIN explicitly states that secondary ICD-10 is not transmitted in the current transaction.",
+        "decision": "DEC-043",
+        "reviewed_at": "2026-09-14"
+      },
+      "dokumentationsinformationen.beginn_patientenbezogene_dokumentation.zeitpunkt_beginn_patientenbezogene_dokumentation": {
+        "status": "intentionally_unmapped",
+        "reason": "AKTIN states that this retained dataset concept is not used by any current template and is not transmitted separately.",
+        "decision": "DEC-043",
+        "reviewed_at": "2026-09-14"
+      },
+      "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.stoppzeitpunkt_der_anwendung": {
+        "status": "intentionally_unmapped",
+        "reason": "The reviewed rule maps only the application start to the atomic subordinate TS; the active target offers no separate stop slot.",
+        "decision": "DEC-043",
+        "reviewed_at": "2026-09-14"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.zeitpunkt": {
+        "status": "intentionally_unmapped",
+        "reason": "Current AKTIN scope documents medication given via the application start; structured dosage timing is deferred.",
+        "decision": "DEC-043",
+        "reviewed_at": "2026-09-14"
+      },
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.ereignis": {
+        "status": "intentionally_unmapped",
+        "reason": "Event-relative repeat timing is outside the current AKTIN medication-given scope and is retained for later review.",
+        "decision": "DEC-043",
+        "reviewed_at": "2026-09-14"
+      }
+    },
+    "target_defaults": {
+      "Allergyintoleranceobservation.effectiveTime": {
+        "nullFlavor": "UNK",
+        "reason": "The host transaction does not provide the allergy onset; AKTIN confirmed that the required Allergy Intolerance Observation effectiveTime may therefore carry nullFlavor UNK."
+      },
+      "Allergyintoleranceobservation.statusCode": {
+        "value": "completed",
+        "reason": "This is the status of the Allergy Intolerance Observation assertion, not whether the allergy or concern has ended. The active template examples consistently represent the completed assertion with ActStatus completed."
+      },
+      "Problemconcernactcedis.statusCode": {
+        "value": "active",
+        "reason": "The presenting complaint is represented as an actively tracked concern; completed requires explicit closure evidence and a corresponding concern effectiveTime.high."
+      },
+      "Problemconcernacteddiagnoses.statusCode": {
+        "value": "active",
+        "reason": "The final-diagnosis Concern Act represents diagnoses that remain clinically relevant for handoff. The transaction contains no concern-closure datum; completed requires explicit evidence that tracking ended and a corresponding concern effectiveTime.high."
+      },
+      "Problemconcernacteddiagnoses.low": {
+        "nullFlavor": "UNK",
+        "reason": "The transaction does not provide when the final-diagnosis concern became active; the applicable concern-start time exists but is unknown."
+      },
+      "Problemobservationeddiagnosis.code": {
+        "value": "29308-4",
+        "reason": "This element identifies the statement as a diagnosis observation. The template explicitly prefers LOINC 29308-4 over 75324-4."
+      }
+    },
+    "site_requirements": {
+      "CDAauthor.assignedPerson::PersonElements.name": {
+        "channel": "fallback_if_active",
+        "reason": "The document author identity is deployment configuration and completes the active author participation."
+      },
+      "CDAconfidentialityCode.confidentialityCode": {
+        "channel": "values",
+        "reason": "Document confidentiality is deployment policy and must be supplied by the site."
+      },
+      "CDAlanguageCode.languageCode": {
+        "channel": "values",
+        "reason": "Document language is deployment configuration and must be supplied by the site."
+      },
+      "Medikation.moodCode": {
+        "channel": "fallback_if_active",
+        "reason": "Medication mood depends on the local source and export semantics and must be supplied for each active medication entry."
+      },
+      "UVSubordinateadministration.moodCode": {
+        "channel": "fallback_if_active",
+        "reason": "Subordinate-administration mood depends on the local source and export semantics and must be supplied for each active entry."
+      },
+      "UVSubordinateadministration.statusCode": {
+        "channel": "fallback_if_active",
+        "reason": "Subordinate-administration lifecycle status depends on local export semantics and must be supplied for each active entry."
+      }
     }
   },
-  "field_review_overrides": {
-    "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose": {
-      "status": "intentionally_unmapped",
-      "reason": "AKTIN explicitly states that secondary ICD-10 is not transmitted in the current transaction.",
-      "decision": "DEC-043",
-      "reviewed_at": "2026-09-14"
-    },
-    "dokumentationsinformationen.beginn_patientenbezogene_dokumentation.zeitpunkt_beginn_patientenbezogene_dokumentation": {
-      "status": "intentionally_unmapped",
-      "reason": "AKTIN states that this retained dataset concept is not used by any current template and is not transmitted separately.",
-      "decision": "DEC-043",
-      "reviewed_at": "2026-09-14"
-    },
-    "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.stoppzeitpunkt_der_anwendung": {
-      "status": "intentionally_unmapped",
-      "reason": "The reviewed rule maps only the application start to the atomic subordinate TS; the active target offers no separate stop slot.",
-      "decision": "DEC-043",
-      "reviewed_at": "2026-09-14"
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.zeitpunkt": {
-      "status": "intentionally_unmapped",
-      "reason": "Current AKTIN scope documents medication given via the application start; structured dosage timing is deferred.",
-      "decision": "DEC-043",
-      "reviewed_at": "2026-09-14"
-    },
-    "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.ereignis": {
-      "status": "intentionally_unmapped",
-      "reason": "Event-relative repeat timing is outside the current AKTIN medication-given scope and is retained for later review.",
-      "decision": "DEC-043",
-      "reviewed_at": "2026-09-14"
-    }
-  },
-  "target_default_overrides": {
-    "Allergyintoleranceobservation.effectiveTime": {
-      "nullFlavor": "UNK",
-      "reason": "The host transaction does not provide the allergy onset; AKTIN confirmed that the required Allergy Intolerance Observation effectiveTime may therefore carry nullFlavor UNK."
-    },
-    "Allergyintoleranceobservation.statusCode": {
-      "value": "completed",
-      "reason": "This is the status of the Allergy Intolerance Observation assertion, not whether the allergy or concern has ended. The active template examples consistently represent the completed assertion with ActStatus completed."
-    },
-    "Problemconcernactcedis.statusCode": {
-      "value": "active",
-      "reason": "The presenting complaint is represented as an actively tracked concern; completed requires explicit closure evidence and a corresponding concern effectiveTime.high."
-    },
-    "Problemconcernacteddiagnoses.statusCode": {
-      "value": "active",
-      "reason": "The final-diagnosis Concern Act represents diagnoses that remain clinically relevant for handoff. The transaction contains no concern-closure datum; completed requires explicit evidence that tracking ended and a corresponding concern effectiveTime.high."
-    },
-    "Problemconcernacteddiagnoses.low": {
-      "nullFlavor": "UNK",
-      "reason": "The transaction does not provide when the final-diagnosis concern became active; the applicable concern-start time exists but is unknown."
-    },
-    "Problemobservationeddiagnosis.code": {
-      "value": "29308-4",
-      "reason": "This element identifies the statement as a diagnosis observation. The template explicitly prefers LOINC 29308-4 over 75324-4."
-    }
-  },
-  "site_requirement_overrides": {
-    "CDAauthor.assignedPerson::PersonElements.name": {
-      "channel": "fallback_if_active",
-      "reason": "The document author identity is deployment configuration and completes the active author participation."
-    },
-    "CDAconfidentialityCode.confidentialityCode": {
-      "channel": "values",
-      "reason": "Document confidentiality is deployment policy and must be supplied by the site."
-    },
-    "CDAlanguageCode.languageCode": {
-      "channel": "values",
-      "reason": "Document language is deployment configuration and must be supplied by the site."
-    },
-    "Medikation.moodCode": {
-      "channel": "fallback_if_active",
-      "reason": "Medication mood depends on the local source and export semantics and must be supplied for each active medication entry."
-    },
-    "UVSubordinateadministration.moodCode": {
-      "channel": "fallback_if_active",
-      "reason": "Subordinate-administration mood depends on the local source and export semantics and must be supplied for each active entry."
-    },
-    "UVSubordinateadministration.statusCode": {
-      "channel": "fallback_if_active",
-      "reason": "Subordinate-administration lifecycle status depends on local export semantics and must be supplied for each active entry."
-    }
+  "order": {
+    "fields": [
+      "patient.geschlecht",
+      "patient.anschrift.postleitzahl",
+      "patient.identifikatoren.patienten_id",
+      "hauptkostentrager.kostentrager.name",
+      "hauptkostentrager.versicherungsverhaltnis.identifikation",
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus",
+      "hauptkostentrager.versicherungsverhaltnis.versichertenstatus_gkv",
+      "hauptkostentrager.versicherungsverhaltnis.weitere_versichertenstatuskodierung",
+      "hauptkostentrager.versicherungsverhaltnis.kv_fall",
+      "administrative_aufnahmeinformationen.aufnahmezeitpunkt",
+      "administrative_aufnahmeinformationen.fallnummer",
+      "administrative_aufnahmeinformationen.episodennummer",
+      "administrative_aufnahmeinformationen.zuweisung_zur_notaufnahme.zuweisung",
+      "administrative_aufnahmeinformationen.transport.transportmittel",
+      "administrative_aufnahmeinformationen.transport.ankunftszeit",
+      "administrative_aufnahmeinformationen.transport.medizinische_begleitung",
+      "ersteinschatzung.direkter_arztkontakt",
+      "ersteinschatzung.parameter_der_ersteinschatzung.ergebnis_der_ersteinschatzung",
+      "ersteinschatzung.parameter_der_ersteinschatzung.zeitpunkt_der_ersteinschatzung",
+      "ersteinschatzung.parameter_der_ersteinschatzung.verwendetes_ersteinschatzungssystem",
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsprasentationsdiagramm",
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_rot",
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_orange",
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_gelb",
+      "ersteinschatzung.parameter_der_ersteinschatzung.manchester_triage_system.mtsindikator.mtsindikatoren_grun",
+      "ersteinschatzung.parameter_der_ersteinschatzung.esitriage",
+      "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_freitext",
+      "notfallanamnese.beschwerden_bei_vorstellung.beschwerden_bei_vorstellung_cedis",
+      "notfallanamnese.beschwerden_bei_vorstellung.ereigniseintritt",
+      "notfallanamnese.zeitpunkt_erster_arztkontakt",
+      "notfallanamnese.notfallanamnese_des_patienten",
+      "notfallanamnese.unfallanamnese.unfallursache",
+      "notfallanamnese.unfallanamnese.fahrzeug_des_verunfallten",
+      "notfallanamnese.unfallanamnese.unfallkinetik",
+      "notfallanamnese.unfallanamnese.unfallart_trauma_register",
+      "notfallanamnese.verdacht_auf_alkohol_drogen_medikamenteneinflussq",
+      "klinische_basisdaten_patient.allergien.allergie_beschreibung",
+      "klinische_basisdaten_patient.allergien.agens",
+      "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.antibiotikaallergie",
+      "klinische_basisdaten_patient.allergien.abgeleitete_informationen_zur_weitergabe.kontrastmittelallergie",
+      "klinische_basisdaten_patient.schwangerschaft",
+      "klinische_basisdaten_patient.tetanusschutz",
+      "vitalparameter.zeitpunkt",
+      "vitalparameter.atemfrequenz",
+      "vitalparameter.pulsoximetrische_sauerstoffsattigung",
+      "vitalparameter.blutdruck.systolischer_blutdruck",
+      "vitalparameter.blutdruck.diastolischer_blutdruck",
+      "vitalparameter.herzfrequenz",
+      "vitalparameter.puls.pulsfrequenz",
+      "vitalparameter.pupillenweite.pupillenweite_rechts",
+      "vitalparameter.pupillenweite.pupillenweite_links",
+      "vitalparameter.pupillenreaktion.pupillenreaktion_rechts",
+      "vitalparameter.pupillenreaktion.pupillenreaktion_links",
+      "vitalparameter.korperkerntemperatur.korperkerntemperatur",
+      "scores.glasgow_coma_scale_gcs.gcs_augenoffnen",
+      "scores.glasgow_coma_scale_gcs.gcs_verbale_antwort",
+      "scores.glasgow_coma_scale_gcs.gcs_motorische_antwort",
+      "scores.glasgow_coma_scale_gcs.gcs_summe",
+      "scores.modified_rankin_skala_score",
+      "scores.schmerzmessung.numerischen_rating_skala",
+      "diagnostik.bildgebende_diagnostik.magnetresonanztomographie.untersuchungsregion",
+      "diagnostik.bildgebende_diagnostik.rontgen.untersuchungsregion",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.mikrobiologie_angefordert",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.bga_angefordert",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ekg_angefordert",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.sonographie_angefordert",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_angefordert",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenthorax_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenbecken_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.rontgenwirbelsaule_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_kopf_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_hws_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_thorax_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_abdomen_durchgefuhrt",
+      "diagnostik.abgeleitete_informationen_uber_diagnostik_zur_weitergabe.ct_bzw_mr_bzw_dsangiographie",
+      "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitpunkt",
+      "diagnostik.wildcard_diagnostik.klinisch_relevante_zeitangaben.zeitraum",
+      "diagnostik.wildcard_diagnostik.code",
+      "diagnostik.wildcard_diagnostik.wert",
+      "diagnostik.wildcard_diagnostik.definitorischer_link",
+      "masnahmen.isolation.isolation",
+      "masnahmen.isolation.isolation_begrundung",
+      "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitpunkt",
+      "masnahmen.wildcard_therapie.klinisch_relevante_zeitangaben.zeitraum",
+      "masnahmen.wildcard_therapie.code",
+      "masnahmen.wildcard_therapie.definitorischer_link",
+      "abschlussdiagnosen.abschlussdiagnose.freitext_abschlussdiagnose",
+      "abschlussdiagnosen.abschlussdiagnose.icd10",
+      "abschlussdiagnosen.abschlussdiagnose.lateralitat",
+      "abschlussdiagnosen.abschlussdiagnose.icd10_sekundardiagnose",
+      "abschlussdiagnosen.abschlussdiagnose.zusatzkennzeichen",
+      "abschlussdiagnosen.abschlussdiagnose.fuhrende_abschlussdiagnoseq_sequenznummer",
+      "weiteres_procedere_therapieempfehlung_weiterbehandler.procedere",
+      "administrative_verlegungsentlassungsinformationen.typ_verlegung",
+      "administrative_verlegungsentlassungsinformationen.typ_entlassung",
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_entscheidung_zur_verlegung_entlassung",
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegungs_entlassungsfahig",
+      "administrative_verlegungsentlassungsinformationen.zeitpunkt_patient_verlegt_entlassen_nach",
+      "administrative_verlegungsentlassungsinformationen.aufnehmende_fachabteilung",
+      "dokumentationsinformationen.beginn_patientenbezogene_dokumentation.zeitpunkt_beginn_patientenbezogene_dokumentation",
+      "dokumentationsinformationen.berechnete_zeitintervalle.zeit_bis_zum_export",
+      "dokumentationsinformationen.datenbereitstellung.name_des_edis",
+      "dokumentationsinformationen.datenbereitstellung.version_des_edis",
+      "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelname",
+      "masnahmen.medikamentose_therapie.medikation.medikament.arzneimittel.arzneimittelcode",
+      "masnahmen.medikamentose_therapie.medikation.medikament.darreichungsform",
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffname",
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstoffcode",
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.arzneilich_wirksamer_bestandteilq",
+      "masnahmen.medikamentose_therapie.medikation.medikament.wirkstoff.wirkstarke",
+      "masnahmen.medikamentose_therapie.medikation.medikament.chargennummer",
+      "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.startzeitpunkt_der_anwendung",
+      "masnahmen.medikamentose_therapie.medikation.anwendungszeiten.stoppzeitpunkt_der_anwendung",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.sequenznummer",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.freitext",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zusatzliche_hinweise",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.anweisungen_zur_einnahme",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.zeitpunkt",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.ereignis",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.zeitangabe.ereignisbezogene_wiederholung.offset",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.einnahme_bei_bedarf",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.korperstelle",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.art_der_anwendung",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.methode_der_anwendung",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.dosismenge_und_einheit",
+      "masnahmen.medikamentose_therapie.medikation.dosierung.kontinuierliche_gabe_rate",
+      "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.begrundungstext",
+      "masnahmen.medikamentose_therapie.medikation.grund_der_medikation.kodierte_begrundung"
+    ],
+    "structures": [
+      "concatenate-medication-narrative",
+      "compose-medication-product-code",
+      "coalesce-medication-route",
+      "repeat-by-discriminator-pupilsize-value",
+      "repeat-by-discriminator-pupilreaction-value",
+      "for-each-vitalparameter",
+      "for-each-diagnostik-wildcard-diagnostik",
+      "for-each-masnahmen-medikamentose-therapie",
+      "for-each-masnahmen-wildcard-therapie",
+      "for-each-abschlussdiagnosen-abschlussdiagnose",
+      "repeat-by-example-discriminator-allergyintoleranceobservation-negationind"
+    ],
+    "target_defaults": [
+      "Allergyintoleranceobservation.effectiveTime",
+      "Allergyintoleranceobservation.statusCode",
+      "Problemconcernactcedis.statusCode",
+      "Problemconcernacteddiagnoses.statusCode",
+      "Problemconcernacteddiagnoses.low",
+      "Problemobservationeddiagnosis.code",
+      "Problemobservationeddiagnosis.low"
+    ]
   }
 }

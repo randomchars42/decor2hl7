@@ -1,8 +1,7 @@
 # Operate document generation
 
 Process an approved source snapshot, inspect the generated documents, then
-deliver them. Run the operation commands through `decor2hl7` or the equivalent
-`decor2hl7-runtime` entry point.
+deliver them. Run the operation commands through `decor2hl7-runtime`.
 
 ## Explicit runtime paths
 

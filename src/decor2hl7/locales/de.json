@@ -467,5 +467,10 @@
   "markdown.catalogue.type_decimal": "Dezimalzahl",
   "markdown.catalogue.type_integer": "Ganzzahl",
   "markdown.catalogue.type_ordinal": "Ordinalwert",
-  "markdown.catalogue.type_duration": "Dauer"
+  "markdown.catalogue.type_duration": "Dauer",
+  "cli.recovery_init_help": "Neuen workspace mit der exakten Auswahl und geprüften Abrufkonfiguration aus einer Wiederherstellungsdatei initialisieren",
+  "cli.recovery_mapping_help": "Geprüfte mapping-Regeln aus einer Wiederherstellungsdatei in ein neues mapping-Bundle übernehmen",
+  "ui.recovery_mismatch": "Wiederherstellung stimmt nicht mit der erforderlichen Identität oder dem Format überein: {part}",
+  "ui.recovery_output_exists": "Wiederherstellung erfordert ein neues Ziel; bereits vorhanden: {path}",
+  "ui.recovery_restored": "Geprüftes mapping wiederhergestellt: {path}"
 }

@@ -245,10 +245,14 @@ rendered from the reviewed mapping and contains only decisions that remain open;
 reviewed mappings, intentional nulls, and narrative-only decisions remain in
 the headline, details, and exhaustive trees but not in that work queue.
 
-`init-cda-mapping --reset` explicitly replaces reviewed state. Target names
-are not automatically migrated; changed targets require explicit review.
-Structure type names are not aliased. Runtime and setup checks share the same
-exact mapping-lock admission.
+`init-cda-mapping --reset` explicitly replaces reviewed state. For a new
+workspace, `init --recovery PATH` and, after fetch/build,
+`init-cda-mapping --recovery PATH` restore a reviewed, exact identity-pinned
+configuration without overwriting existing decisions. See
+[recovery admission](topics/retrieval-and-artifacts.md#reproducibility-and-recovery).
+Target names are not automatically migrated; changed targets require explicit
+review. Structure type names are not aliased. Specification-side checks and
+template compilation share the same exact mapping-lock admission.
 
 `check-cda-mapping` validates compiled targets, structural rules, completion
 policy, intentional nulls, site requirement contracts, and the mapping lock

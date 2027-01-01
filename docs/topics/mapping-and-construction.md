@@ -241,7 +241,12 @@ The canonical generated products are:
 
 `init-cda-mapping` creates or refreshes the portable mapping bundle without
 overwriting reviewer choices. `--reset` explicitly replaces reviewed state with
-the current proposal. Reviewed target names are never migrated automatically;
+the current proposal. For a new bundle, `--recovery PATH` instead restores
+reviewed whole rules (including transform-only differences and explicit nulls),
+removes named obsolete selections, reapplies documented rule ordering, checks
+the resulting mapping and creates a fresh lock and guides. It uses the exact
+[recovery admission](retrieval-and-artifacts.md#reproducibility-and-recovery)
+and cannot be combined with `--reset`. Reviewed target names are never migrated automatically;
 a renamed or removed target requires an explicit reviewed mapping change.
 Structure type names are neither aliased nor translated. `mapping-lock.json`
 pins the exact release, transaction, model and CDA identity and records the

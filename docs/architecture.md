@@ -57,6 +57,7 @@ src/decor2hl7/
 │   ├── template.py           portable template compilation and serialization
 │   ├── catalogue.py          optional localized input definition report
 │   ├── contracts.py, bundle.py reviewed mapping and lock admission
+│   ├── recovery.py           explicit reviewed configuration restoration
 │   ├── cda_contracts.py, dataset_contract.py specification model contracts
 │   ├── handoff.py            canonical execution and input-definition compiler
 │   ├── mapping/              evidence, candidate generation, admission, audit, guides and authored tests

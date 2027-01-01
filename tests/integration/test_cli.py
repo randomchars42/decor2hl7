@@ -595,6 +595,36 @@ class CliTests(unittest.TestCase):
                 (model_dir / guide).write_text("# guide", encoding="utf-8")
             self.assertEqual(spec_main(["--root", str(root), "init-cda-mapping"]), 0)
 
+            from decor2hl7.lib.io import json_digest
+            recovery = root / "recovery.json"
+            recovered = root / "recovered"
+            overlay: dict[str, Any] = {
+                "version": 2,
+                "release": {key: RELEASES[0][key] for key in ("key", "date")},
+                "transaction": {key: TRANSACTIONS[0][key] for key in ("key", "id", "effective_date")},
+                "bases": [{"model_sha256": json_digest(load_json(model_dir / "model.json")),
+                           "cda_sha256": json_digest(load_json(model_dir / "cda.json")),
+                           "proposal_sha256": "0" * 64}],
+                "overrides": {"site_requirements": {"Header.confidentialityCode": {
+                    "channel": "values", "reason": "Reviewed policy.",
+                }}},
+            }
+            write_json(recovery, overlay)
+            args_recover = ["--root", str(root), "init-cda-mapping", "--recovery", str(recovery),
+                            "--cda-mapping", str(recovered)]
+            self.assertEqual(spec_main(args_recover), 2)
+            self.assertFalse(recovered.exists())
+            overlay["bases"][0]["proposal_sha256"] = json_digest(mapping)
+            write_json(recovery, overlay)
+            self.assertEqual(spec_main(args_recover), 0)
+            restored_file = recovered / "cda-mapping.json"
+            self.assertTrue(restored_file.read_bytes().startswith(b"\xef\xbb\xbf"))
+            self.assertEqual(load_json(restored_file)["site_requirements"], overlay["overrides"]["site_requirements"])
+            self.assertTrue((recovered / "mapping-lock.json").is_file())
+            original = restored_file.read_bytes()
+            self.assertEqual(spec_main(args_recover), 2)
+            self.assertEqual(restored_file.read_bytes(), original)
+
             output = StringIO()
             with redirect_stdout(output), patch(
                 "decor2hl7.specification.mapping.commands._verify_compiled_sources", return_value=([], None)

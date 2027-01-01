@@ -531,8 +531,12 @@ class ReferenceClosureTests(unittest.TestCase):
         self.assertEqual(current_counts["no_target_datapoints"], 34)
 
     def test_reviewed_recovery_overlay_matches_authoritative_mapping(self) -> None:
+        from decor2hl7.specification.recovery import init_recovery_workspace, read_recovery, restore_mapping, SECTIONS
+        from decor2hl7.specification.handoff import compile_handoff
+        from decor2hl7.specification.validation import check_mapping
+
         repository = Path(__file__).resolve().parents[2]
-        recovery = self._load(
+        recovery = read_recovery(
             repository / "docs" / "recovery"
             / "2026.1.2-notaufnahmeregister--60-reviewed-cda-overrides.json"
         )
@@ -543,68 +547,43 @@ class ReferenceClosureTests(unittest.TestCase):
         )
         model = self._load(self.model_dir / "model.json")
         cda = self._load(self.model_dir / "cda.json")
+        settings = self._load(self.workspace / "decor2hl7.json")
+        release, transaction = settings["release"], settings["transaction"]
+        self.assertIn({"model_sha256": json_digest(model), "cda_sha256": json_digest(cda),
+                       "proposal_sha256": json_digest(proposal)}, recovery["bases"])
 
-        proposal_overridden_by_review = {
-            path: value for path, value in reviewed["fields"].items()
-            if (
-                value is None and proposal["fields"].get(path) is not None
-            ) or (
-                value is not None and (
-                    proposal["fields"].get(path) is None or [
-                        cda_target_name(rule) for rule in mapping_rules(value)
-                    ] != [
-                        cda_target_name(rule) for rule in mapping_rules(
-                            proposal["fields"].get(path)
-                        )
-                    ]
-                )
-            )
-        }
-        reviewed_only_defaults = {
-            path: value for path, value in reviewed["target_defaults"].items()
-            if path not in proposal.get("target_defaults", {})
-        }
-        self.assertEqual(
-            recovery["field_overrides"], proposal_overridden_by_review,
-        )
-        self.assertEqual(
-            recovery["narrative_overrides"], reviewed.get("narratives", {}),
-        )
-        reviewed_only_structures = {
-            name: value for name, value in reviewed["structures"].items()
-            if proposal.get("structures", {}).get(name) != value
-        }
-        self.assertEqual(
-            recovery["structure_overrides"], reviewed_only_structures,
-        )
-        self.assertEqual(
-            recovery["field_review_overrides"],
-            reviewed.get("field_reviews", {}),
-        )
-        self.assertEqual(
-            recovery["target_default_overrides"], reviewed_only_defaults,
-        )
-        self.assertEqual(
-            recovery["site_requirement_overrides"],
-            reviewed.get("site_requirements", {}),
-        )
-        self.assertEqual(
-            recovery["expected"],
-            {
-                "dataset_fields": 128,
-                "generated_mapped_fields": 90,
-                "reviewed_mapped_fields": 118,
-                "reviewed_narrative_fields": 5,
-                "field_override_count": 41,
-                "narrative_target_count": 2,
-                "structure_override_count": 3,
-                "field_review_override_count": 5,
-                "target_default_override_count": 6,
-                "site_requirement_override_count": 6,
-            },
-        )
-        self.assertEqual(recovery["identity"]["model_sha256"], json_digest(model))
-        self.assertEqual(recovery["identity"]["cda_sha256"], json_digest(cda))
+        # Verify the full rule objects rather than comparing only their target names.
+        for section in SECTIONS:
+            generated = proposal.get(section, {})
+            expected = reviewed.get(section, {})
+            overrides = recovery["overrides"].get(section, {})
+            self.assertEqual(overrides, {key: expected[key] for key in overrides})
+            self.assertEqual({key: overrides[key] for key in expected
+                              if key not in generated or generated[key] != expected[key]},
+                             {key: value for key, value in expected.items()
+                              if key not in generated or generated[key] != value})
+            self.assertEqual(recovery.get("removals", {}).get(section, []), [
+                key for key in generated if key not in expected
+            ])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_recovery_workspace(root, recovery, settings["prefix"], settings["language"], "de")
+            actual = self._load(root / "decor2hl7.json")
+            for name in ("release", "transaction"):
+                self.assertEqual(actual[name], {key: settings[name][key] for key in actual[name]})
+            self.assertEqual(actual["model_extensions"], settings["model_extensions"])
+            self.assertEqual(self._load(root / "config/cda-extensions.json"),
+                             self._load(self.workspace / "config/cda-extensions.json"))
+
+        restored = restore_mapping(recovery, release, transaction, model, cda, proposal)
+        self.assertEqual(check_mapping(model, cda, restored), [])
+        for section in SECTIONS:
+            self.assertEqual(restored.get(section, {}), reviewed.get(section, {}))
+            self.assertEqual(list(restored.get(section, {})), list(reviewed.get(section, {})))
+        self.assertEqual(compile_handoff(release, transaction, model, cda, restored),
+                         compile_handoff(release, transaction, model, cda, reviewed))
+
         product_name = (
             "masnahmen.medikamentose_therapie.medikation.medikament."
             "arzneimittel.arzneimittelname"
@@ -728,7 +707,9 @@ class ReferenceClosureTests(unittest.TestCase):
         attachments = self._load(
             self.workspace / "config" / "cda-extensions.json"
         )["attachments"]
-        self.assertEqual(suspended["identity"], recovery["identity"])
+        self.assertIn(suspended["identity"], [
+            {key: base[key] for key in ("model_sha256", "cda_sha256")} for base in recovery["bases"]
+        ])
         entries = suspended["mappings"]
         self.assertEqual(
             {entry["original_target_identity"]["template_id"] for entry in entries},
@@ -736,7 +717,7 @@ class ReferenceClosureTests(unittest.TestCase):
         )
         self.assertEqual(len(entries), 3)
         restored = dict(proposal["fields"])
-        restored.update(recovery["field_overrides"])
+        restored.update(recovery["overrides"]["fields"])
         blocks = reviewed["narratives"][
             suspended["current_behavior"]["narrative_target"]
         ]["blocks"]

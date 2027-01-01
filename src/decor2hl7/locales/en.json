@@ -467,5 +467,10 @@
   "markdown.catalogue.type_decimal": "Decimal number",
   "markdown.catalogue.type_integer": "Integer",
   "markdown.catalogue.type_ordinal": "Ordinal",
-  "markdown.catalogue.type_duration": "Duration"
+  "markdown.catalogue.type_duration": "Duration",
+  "cli.recovery_init_help": "Initialize a new workspace with the exact selection and reviewed acquisition configuration from a recovery file",
+  "cli.recovery_mapping_help": "Restore reviewed mapping rules from a recovery file into a new mapping bundle",
+  "ui.recovery_mismatch": "Recovery does not match the required identity or format: {part}",
+  "ui.recovery_output_exists": "Recovery requires a new destination; already exists: {path}",
+  "ui.recovery_restored": "Restored reviewed mapping: {path}"
 }

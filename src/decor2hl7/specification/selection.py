@@ -31,9 +31,16 @@ def _network(root: Path, ipv6_override: bool = False) -> tuple[str, str, bool, s
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    path = init_workspace(
-        workspace_root(args), args.prefix, args.language, args.output_language
-    )
+    if args.recovery:
+        from .recovery import init_recovery_workspace, read_recovery
+        path = init_recovery_workspace(
+            workspace_root(args), read_recovery(Path(args.recovery).expanduser()),
+            args.prefix, args.language, args.output_language,
+        )
+    else:
+        path = init_workspace(
+            workspace_root(args), args.prefix, args.language, args.output_language
+        )
     _say(Translator(args.output_language).text(
         "cli.workspace_initialized", path=path
     ))
