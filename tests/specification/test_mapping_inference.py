@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.input_helpers import data_from_paths
 
 import json
 import tempfile
@@ -453,7 +454,7 @@ class MappingInferenceTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {"key": "1", "values": {}}, {"fields": {}}, compiled,
+                {'key': '1', 'data': {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {"missing_required": "NI"}},
             )
             self.assertEqual(problems, [])
@@ -619,7 +620,7 @@ class MappingInferenceTests(unittest.TestCase):
         }
         complete_fixture_value_targets(cda_model)
         assignments, problems = build_assignments(
-            {"values": {"pupil.right": "3", "pupil.left": "2"}, "instances": {}},
+            {'data': {'pupil': {'right': '3', 'left': '2'}}},
             model, cda_model, mapping_cfg, {},
         )
         self.assertEqual(assignments["Pupil.value"], ["3", "2"])
@@ -1215,8 +1216,8 @@ class MappingInferenceTests(unittest.TestCase):
         mapping_cfg = {"fields": {"contact": {
             "target": "Contact.observation", "mode": "presence",
         }}}
-        true_record = {"key": "P1", "values": {"contact": True}, "instances": {}}
-        false_record = {"key": "P2", "values": {"contact": False}, "instances": {}}
+        true_record = {'key': 'P1', 'data': {'contact': True}}
+        false_record = {'key': 'P2', 'data': {'contact': False}}
         true_xml, _ = emit(true_record, model, compiled, mapping_cfg, {})
         false_xml, _ = emit(false_record, model, compiled, mapping_cfg, {})
         true_root = ET.fromstring(true_xml)
@@ -1407,17 +1408,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "target_repeat": "MedicationSection.entry",
             }},
         }
-        record = {
-            "key": "P1", "values": {},
-            "instances": {"therapy": [
-                {"values": {"therapy.medication.code": {
-                    "code": "A", "codeSystem": "1.2.3",
-                }}},
-                {"values": {"therapy.medication.code": {
-                    "code": "B", "codeSystem": "1.2.3",
-                }}},
-            ]},
-        }
+        record = {'key': 'P1', 'data': {'therapy': [{'key': 'fixture-1', 'data': {'medication': {'code': {'code': 'A', 'codeSystem': '1.2.3'}}}}, {'key': 'fixture-2', 'data': {'medication': {'code': {'code': 'B', 'codeSystem': '1.2.3'}}}}]}}
         complete_fixture_value_targets(compiled)
         assignments, problems = build_assignments(
             record, model, compiled, mapping_cfg, {}
@@ -1588,12 +1579,7 @@ class MappingInferenceTests(unittest.TestCase):
                 },
             })
             self.assertIn("STATIC_ASSOC", report)
-            record = {
-                "key": "P1", "values": {
-                    "drug.name": "Example drug",
-                    "drug.code": {"nullFlavor": "OTH", "raw": "01234567"},
-                }, "instances": {},
-            }
+            record = {'key': 'P1', 'data': {'drug': {'name': 'Example drug', 'code': {'nullFlavor': 'OTH', 'raw': '01234567'}}}}
             payload, problems = emit(record, model, compiled, proposal, {})
             self.assertEqual(problems, [])
             root = ET.fromstring(payload)
@@ -1994,11 +1980,7 @@ class MappingInferenceTests(unittest.TestCase):
                 "code": "ANTIBIOTIC", "codeSystem": "9.8.7",
                 "displayName": "Antibiotic",
             }
-            record = {"key": "P1", "values": {
-                agent: agent_code,
-                antibiotic: True,
-                contrast: False,
-            }, "instances": {}}
+            record = {'key': 'P1', 'data': data_from_paths({agent: agent_code, antibiotic: True, contrast: False})}
             assignments, problems = build_assignments(
                 record, model, cda_model, cda_mapping, {}
             )
@@ -2012,7 +1994,7 @@ class MappingInferenceTests(unittest.TestCase):
                 validate_structures(model, cda_model, cda_mapping), []
             )
             agent_only, problems = build_assignments(
-                {"key": "P1", "values": {agent: agent_code}},
+                {'key': 'P1', 'data': data_from_paths({agent: agent_code})},
                 model, cda_model, cda_mapping, {},
             )
             self.assertEqual(problems, [])

@@ -24,14 +24,12 @@ class SQLiteFixtureTests(unittest.TestCase):
             "name": "authored-source-test", "release": "release-v1",
             "transaction": {"id": "1.2.3.4.1", "key": "example--1", "effective_date": "2024-01-01T00:00:00"},
         }
-        site = synthetic_site({"key": manifest["release"]}, {}, {})
-        site["input"]["sources"] = {
-            "cases": {"file": "cases.csv", "cardinality": "1:1"},
-            "diagnoses": {"file": "diagnoses.csv", "cardinality": "1:n", "occurrence_keys": {"diagnosis": "rank"}},
-        }
+        site = synthetic_site({}, {})
+        site["input"] = {"adapter": "csv", "record_key": "case_id", "case_source": "cases", "fields": {}, "sources": {
+            "cases": {"path": "cases.csv", "cardinality": "1:1"},
+            "diagnoses": {"path": "diagnoses.csv", "cardinality": "1:n", "occurrences": {"diagnosis": "rank"}},
+        }}
         write_json(fixture / "config/site.json", site)
-        write_json(fixture / "config/csv-mapping.json", {"fields": {}})
-        write_json(fixture / "config/codes-mapping.json", {"fields": {}})
         write_json(fixture / "expected.json", {"scenario": manifest, "cases": ["A", "B"]})
         return fixture
 
@@ -43,8 +41,9 @@ class SQLiteFixtureTests(unittest.TestCase):
             result = create_source(fixture, bundle, written_at="2026-05-03T12:00:00+02:00")
             self.assertEqual(result["written_at"], "2026-05-03T10:00:00+00:00")
             site = json.loads((bundle / "site.json").read_text(encoding="utf-8"))
-            self.assertEqual(site["source"]["database"], "source.sqlite")
-            self.assertFalse(site["source"]["require_snapshot_advance"])
+            self.assertEqual(json.loads((bundle / "connections.json").read_text())["source"]["database"], "source.sqlite")
+            self.assertFalse(site["input"]["extraction"]["require_snapshot_advance"])
+            site["source"] = json.loads((bundle / "connections.json").read_text())["source"]
             # This fixture has no reviewed CDA model. Test the source adapter
             # directly; deployed CLI extraction is covered in runtime/closure tests.
             source.extract(site, bundle, root / "snapshot", since=dt.date(2026, 1, 1))

@@ -163,9 +163,9 @@ class NarrativeTests(unittest.TestCase):
         }]
 
         titles, narratives = build_section_narratives(
-            {"values": {"note": True}}, model, cda, mapping,
+            {'data': {'note': True}}, model, cda, mapping,
             assignments={}, explicit_names=set(),
-            site={"cda": {"values": {"document.languageCode": "de-DE"}}},
+            site={"values": {'document.languageCode': 'de-DE'}},
         )
         self.assertEqual(titles, {"section.title": "Example section"})
         narrative = narratives["section.text"]
@@ -174,11 +174,11 @@ class NarrativeTests(unittest.TestCase):
             "source": "note", "label": "Note", "value": "Ja"
         }])
         plan = compile_narratives(model, cda, mapping)
-        _, other = execute_narratives({"values": {"note": False}}, plan, {}, set(), "de-DE")
+        _, other = execute_narratives({'data': {'note': False}}, plan, {}, set(), "de-DE")
         self.assertEqual(other["section.text"]["facts"], [{
             "source": "note", "label": "Note", "value": "Nein",
         }])
-        self.assertEqual(execute_narratives({}, plan, {}, set(), "en"), ({}, {}))
+        self.assertEqual(execute_narratives({"key": "empty", "data": {}, "problems": []}, plan, {}, set(), "en"), ({}, {}))
 
 
     def test_prepared_narratives_preserve_section_and_sparse_local_occurrences(self) -> None:
@@ -216,16 +216,7 @@ class NarrativeTests(unittest.TestCase):
         }}
         original = copy.deepcopy((model, cda, mapping))
         plan = compile_narratives(model, cda, mapping)
-        record = {"instances": {"visits": [
-            {"values": {"visits.note": "First visit"}, "instances": {"items": [
-                {"values": {"items.a": "B", "items.b": "A"}},
-                {"values": {}},
-                {"values": {"items.a": "C"}},
-            ]}},
-            {"values": {"visits.note": "Second visit"}, "instances": {"items": [
-                {"values": {"items.b": "D"}},
-            ]}},
-        ]}}
+        record = {'data': {'visits': [{'key': 'fixture-1', 'data': {'note': 'First visit', 'items': [{'key': 'fixture-1', 'data': {'a': 'B', 'b': 'A'}}, {'key': 'fixture-2', 'data': {}}, {'key': 'fixture-3', 'data': {'a': 'C'}}]}}, {'key': 'fixture-2', 'data': {'note': 'Second visit', 'items': [{'key': 'fixture-1', 'data': {'b': 'D'}}]}}]}}
         assignments = {"text": ["First visit", "Second visit"], "value": [["A", None, "C"], ["D"]]}
         with (
             patch("decor2hl7.specification.narrative._section_index", side_effect=AssertionError),
@@ -245,7 +236,7 @@ class NarrativeTests(unittest.TestCase):
             self.assertEqual(second["repeated_facts"], [
                 {"source": "items.b", "occurrence": [0], "repeat_chain": ["items"], "label": "B", "value": "D"},
             ])
-            self.assertEqual(execute_narratives({}, plan, {}, set(), "en"), ({}, {}))
+            self.assertEqual(execute_narratives({"key": "empty", "data": {}, "problems": []}, plan, {}, set(), "en"), ({}, {}))
             self.assertEqual(execute_narratives(record, plan, assignments, set(assignments), "en"), (titles, narratives))
         self.assertEqual((model, cda, mapping), original)
 

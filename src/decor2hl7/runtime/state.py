@@ -107,29 +107,7 @@ def _opened(state_dir: Path) -> Iterator[sqlite3.Connection]:
 
 def fingerprint(record: Mapping[str, Any], context: Mapping[str, Any] | None = None) -> str:
     """Fingerprint normalized document semantics and transformation context."""
-    if "values" in record or "instances" in record:
-        def semantic_instances(raw: Any) -> dict[str, list[Any]]:
-            result: dict[str, list[Any]] = {}
-            if not isinstance(raw, Mapping):
-                return result
-            for repeat, rows in raw.items():
-                if not isinstance(rows, list):
-                    continue
-                result[str(repeat)] = [
-                    {
-                        "key": row.get("key"),
-                        "values": dict(row.get("values", {})),
-                        "instances": semantic_instances(row.get("instances", {})),
-                    } if isinstance(row, Mapping) else {}
-                    for row in rows
-                ]
-            return result
-        value: Any = {
-            "values": record.get("values", {}),
-            "instances": semantic_instances(record.get("instances", {})),
-        }
-    else:
-        value = record
+    value: Any = record['data']
     if context is not None:
         value = {"record": value, "transformation": context}
     return json_digest(value)

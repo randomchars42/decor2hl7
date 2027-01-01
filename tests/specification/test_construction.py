@@ -88,14 +88,8 @@ class ConstructionTests(unittest.TestCase):
                                     "sources": ["other", "alternate"]},
                    }}
         plan = compile_bindings(model, compiled, mapping)
-        first = {"instances": {"group": [
-            {"values": {"group.note": "A"}},
-            {"values": {}},
-            {"values": {"group.note": "C"}},
-        ]}, "values": {"other": "first"}}
-        second = {"instances": {"group": [
-            {"values": {"group.note": "D"}},
-        ]}, "values": {"alternate": "second"}}
+        first = {'data': {'other': 'first', 'group': [{'key': 'fixture-1', 'data': {'note': 'A'}}, {'key': 'fixture-2', 'data': {}}, {'key': 'fixture-3', 'data': {'note': 'C'}}]}}
+        second = {'data': {'alternate': 'second', 'group': [{'key': 'fixture-1', 'data': {'note': 'D'}}]}}
         # Execution must not re-read/re-resolve the editable mapping or
         # defaults, and sparse repeats must not shift between records.
         with (
@@ -110,7 +104,7 @@ class ConstructionTests(unittest.TestCase):
             self.assertEqual(execute_bindings(second, plan, {}), (
                 {"note": [["D"]], "combined": "second"}, [],
             ))
-            self.assertEqual(execute_bindings({"values": {}}, plan, {}), ({}, []))
+            self.assertEqual(execute_bindings({'data': {}}, plan, {}), ({}, []))
 
     def test_quarter_end_transform(self) -> None:
         self.assertEqual(
@@ -157,14 +151,14 @@ class ConstructionTests(unittest.TestCase):
         }}
 
         assignments, problems = build_assignments(
-            {"values": {"admission": "2026-02-01", "payer_id": "A"}},
+            {'data': {'admission': '2026-02-01', 'payer_id': 'A'}},
             model, compiled, mapping, {},
         )
         self.assertEqual(problems, [])
         self.assertEqual(assignments["Payer.time.high"], "2026-03-31")
 
         assignments, problems = build_assignments(
-            {"values": {"admission": "2026-02-01"}},
+            {'data': {'admission': '2026-02-01'}},
             model, compiled, mapping, {},
         )
         self.assertEqual(problems, [])
@@ -197,7 +191,7 @@ class ConstructionTests(unittest.TestCase):
             ValueError, "resolves to 'Finding.value'.*specifies 'Other.value'",
         ):
             build_assignments(
-                {"values": {"finding": "present"}},
+                {'data': {'finding': 'present'}},
                 model,
                 compiled,
                 mapping,
@@ -214,7 +208,7 @@ class ConstructionTests(unittest.TestCase):
                     "targets": ["Doc.value"], "target": "Doc.value"}]}],
         }
         complete_fixture_value_targets(compiled)
-        payload, problems = emit({"key": "1", "values": {"foo": "hello"}}, {"fields": {"foo": {}}}, compiled,
+        payload, problems = emit({'key': '1', 'data': {'foo': 'hello'}}, {"fields": {"foo": {}}}, compiled,
                                      {"fields": {"foo": "Doc.value"}}, {"null_flavor": {"missing_required": "NI"}})
         root = ET.fromstring(payload)
         self.assertEqual(root[0].text, "hello")
@@ -254,9 +248,9 @@ class ConstructionTests(unittest.TestCase):
             "version": 1,
         }
         payload, problems = emit(
-            {"key": "CASE", "values": {}}, {"fields": {}}, compiled,
+            {'key': 'CASE', 'data': {}}, {"fields": {}}, compiled,
             {"fields": {}},
-            {"identifiers": {"document_root": "1.2.3"}, "cda": {}},
+            {"identifiers": {"document_root": "1.2.3"}, "values": {}},
             document_version=2, previous_document=previous,
         )
         self.assertEqual(problems, [])
@@ -283,9 +277,9 @@ class ConstructionTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "direct predecessor"):
             emit(
-                {"key": "CASE", "values": {}}, {"fields": {}}, compiled,
+                {'key': 'CASE', 'data': {}}, {"fields": {}}, compiled,
                 {"fields": {}},
-                {"identifiers": {"document_root": "1.2.3"}, "cda": {}},
+                {"identifiers": {"document_root": "1.2.3"}, "values": {}},
                 document_version=3, previous_document=previous,
             )
 
@@ -311,20 +305,17 @@ class ConstructionTests(unittest.TestCase):
         }
         value = "2026-08-28T10:15:00+02:00"
         assignments, _ = build_assignments(
-            {"values": {"encounter.admission": value, "encounter.documentation_start": value}},
+            {'data': {'encounter': {'admission': value, 'documentation_start': value}}},
             model, cda_model, mapping_cfg, {},
         )
         self.assertEqual(assignments["Encounter.time"], value)
         one, _ = build_assignments(
-            {"values": {"encounter.admission": value}}, model, cda_model, mapping_cfg, {},
+            {'data': {'encounter': {'admission': value}}}, model, cda_model, mapping_cfg, {},
         )
         self.assertEqual(one["Encounter.time"], value)
         with self.assertRaisesRegex(ValueError, "differing values"):
             build_assignments(
-                {"values": {
-                    "encounter.admission": value,
-                    "encounter.documentation_start": "2026-08-28T10:16:00+02:00",
-                }},
+                {'data': {'encounter': {'admission': value, 'documentation_start': '2026-08-28T10:16:00+02:00'}}},
                 model, cda_model, mapping_cfg, {},
             )
 
@@ -367,18 +358,7 @@ class ConstructionTests(unittest.TestCase):
             ],
             "diagnoses.end": "Diagnosis.high",
         }}
-        record = {"values": {}, "instances": {"diagnoses": [
-            {"values": {
-                "diagnoses.certainty": {"raw": "A", "canonical": "Ausgeschlossen", "code": "A"},
-            }},
-            {"values": {
-                "diagnoses.certainty": {"raw": "Z", "canonical": "Zustand nach", "code": "Z"},
-            }},
-            {"values": {
-                "diagnoses.certainty": {"raw": "Z", "canonical": "Zustand nach", "code": "Z"},
-                "diagnoses.end": "2026-08-28T12:00:00+02:00",
-            }},
-        ]}}
+        record = {'data': {'diagnoses': [{'key': 'fixture-1', 'data': {'certainty': {'raw': 'A', 'canonical': 'Ausgeschlossen', 'code': 'A'}}}, {'key': 'fixture-2', 'data': {'certainty': {'raw': 'Z', 'canonical': 'Zustand nach', 'code': 'Z'}}}, {'key': 'fixture-3', 'data': {'certainty': {'raw': 'Z', 'canonical': 'Zustand nach', 'code': 'Z'}, 'end': '2026-08-28T12:00:00+02:00'}}]}}
         cda_model: dict[str, object] = {"targets": targets}
         complete_fixture_value_targets(cda_model)
         assignments, _ = build_assignments(record, {"fields": fields}, cda_model, mapping_cfg, {})
@@ -508,16 +488,14 @@ class ConstructionTests(unittest.TestCase):
 
         admission = "2026-09-09T10:15:00+02:00"
         empty, problems = emit(
-            {"key": "P1", "values": {"encounter.admission": admission}},
+            {'key': 'P1', 'data': {'encounter': {'admission': admission}}},
             model, compiled, mapping, {},
         )
         self.assertEqual(problems, [])
         self.assertIsNone(ET.fromstring(empty).find("{urn:hl7-org:v3}component"))
 
         payload, problems = emit(
-            {"key": "P1", "values": {
-                "encounter.admission": admission, "allergy.agent": "Penicillin",
-            }},
+            {'key': 'P1', 'data': {'encounter': {'admission': admission}, 'allergy': {'agent': 'Penicillin'}}},
             model, compiled, mapping, {},
         )
         self.assertEqual(problems, [])
@@ -538,7 +516,7 @@ class ConstructionTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "mandatory CDA element"):
             emit(
-                {"key": "P1", "values": {"allergy.agent": "Penicillin"}},
+                {'key': 'P1', 'data': {'allergy': {'agent': 'Penicillin'}}},
                 model, compiled, mapping, {},
             )
 
@@ -686,14 +664,7 @@ class ConstructionTests(unittest.TestCase):
                 },
             },
         }
-        record = {"key": "P1", "values": {}, "instances": {"diagnoses": [
-            {"values": {
-                "diagnoses.value": "A",
-                "diagnoses.onset": "2026-01-01",
-                "diagnoses.mood": "INT",
-            }},
-            {"values": {"diagnoses.value": "B"}},
-        ]}}
+        record = {'key': 'P1', 'data': {'diagnoses': [{'key': 'fixture-1', 'data': {'value': 'A', 'onset': '2026-01-01', 'mood': 'INT'}}, {'key': 'fixture-2', 'data': {'value': 'B'}}]}}
         complete_fixture_value_targets(compiled)
         errors = validate.check_mapping(model, compiled, mapping)
         self.assertEqual(errors, [])
@@ -750,7 +721,8 @@ class ConstructionTests(unittest.TestCase):
                 if name not in site_fallbacks
             },
         }
-        site = {"cda": {"fallback_if_active": site_fallbacks}}
+        site_mapping["site_requirements"] = {name: {"channel": "fallback_if_active", "reason": "Fixture delegation"} for name in site_fallbacks}
+        site = {"values": site_fallbacks}
         payload, problems = emit(record, model, compiled, site_mapping, site)
         self.assertEqual(problems, [])
         observations = list(ET.fromstring(payload))
@@ -758,7 +730,7 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual([node[3].get("code") for node in observations], ["active", "active"])
 
         payload, problems = emit(
-            {"key": "P1", "values": {}, "instances": {}},
+            {'key': 'P1', 'data': {}},
             model, compiled, site_mapping, site,
         )
         self.assertEqual(problems, [])
@@ -836,15 +808,9 @@ class ConstructionTests(unittest.TestCase):
             "site_values": {"Act.statusCode": {**dict(compiled["targets"]["Act.statusCode"]), "channel": "fallback_if_active"}},
             "domains": compiled.get("terminology_constraints", {}), "identifier_roots": [],
         }
-        valid = construction_configuration_errors({"cda": {
-                "values": {},
-                "fallback_if_active": {"Act.statusCode": "completed"},
-            }}, definition)
+        valid = construction_configuration_errors({"values": {'Act.statusCode': 'completed'}}, definition)
         self.assertEqual(valid, [])
-        invalid = construction_configuration_errors({"cda": {
-                "values": {},
-                "fallback_if_active": {"Act.statusCode": "active"},
-            }}, definition)
+        invalid = construction_configuration_errors({"values": {'Act.statusCode': 'active'}}, definition)
         self.assertTrue(any(
             "outside required ART-DECOR binding" in error for error in invalid
         ))
@@ -978,7 +944,7 @@ class ConstructionTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, message):
                 emit(
-                    {"key": "1", "values": {}}, {"fields": {}}, compiled,
+                    {'key': '1', 'data': {}}, {"fields": {}}, compiled,
                     mapping, {},
                 )
 
@@ -1014,13 +980,7 @@ class ConstructionTests(unittest.TestCase):
         model = {"fields": {
             "med.drug": {"repeat": "med"}, "med.route": {"repeat": "med"},
         }}
-        record = {
-            "key": "P1", "values": {},
-            "instances": {"med": [
-                {"values": {"med.drug": "A", "med.route": None}},
-                {"values": {"med.drug": "B", "med.route": "oral"}},
-            ]},
-        }
+        record = {'key': 'P1', 'data': {'med': [{'key': 'fixture-1', 'data': {'drug': 'A'}}, {'key': 'fixture-2', 'data': {'drug': 'B', 'route': 'oral'}}]}}
         complete_fixture_value_targets(compiled)
         mapping = {"fields": {"med.drug": "Drug.value", "med.route": "Route.value"}}
         site = {"null_flavor": {"missing_required": "NI"}}
@@ -1040,7 +1000,7 @@ class ConstructionTests(unittest.TestCase):
             )
             self.assertEqual((payload, problems), expected)
             empty, empty_problems = emit(
-                {"key": "P2", "values": {}, "instances": {}},
+                {'key': 'P2', 'data': {}},
                 model, compiled, mapping, site, binding_plan=bindings, tree_plan=tree,
             )
             self.assertEqual(list(ET.fromstring(empty)), [])
@@ -1076,7 +1036,7 @@ class ConstructionTests(unittest.TestCase):
             forbidden = [t for t in compiled["targets"].values() if t.get("element_id") == "forbidden"][0]
             self.assertTrue(forbidden["prohibited"])
             self.assertFalse(forbidden["renderable"])
-            payload, problems = emit({"key": "1", "values": {}}, {"fields": {}}, compiled, {"fields": {}}, {"null_flavor": {"missing_required": "NI"}})
+            payload, problems = emit({'key': '1', 'data': {}}, {"fields": {}}, compiled, {"fields": {}}, {"null_flavor": {"missing_required": "NI"}})
             root = ET.fromstring(payload)
             self.assertEqual(root[0].text, "Fixed title")
             self.assertEqual(len(root), 1)
@@ -1101,7 +1061,7 @@ class ConstructionTests(unittest.TestCase):
         model = {"fields": {"patient": {"type": "identifier"}}}
         complete_fixture_value_targets(compiled)
         mapping = {"fields": {"patient": "PatientIdentifier.id"}}
-        record = {"key": "P1", "values": {"patient": "123"}, "instances": {}}
+        record = {'key': 'P1', 'data': {'patient': '123'}}
         with self.assertRaisesRegex(ValueError, "no fixed/configured root"):
             emit(record, model, compiled, mapping, {"identifiers": {}, "null_flavor": {}})
         payload, _ = emit(
@@ -1120,7 +1080,7 @@ class ConstructionTests(unittest.TestCase):
         }]}
         with self.assertRaisesRegex(ValueError, "required CDA attribute"):
             emit(
-                {"key": "x", "values": {}, "instances": {}}, {"fields": {}}, compiled,
+                {'key': 'x', 'data': {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {}},
             )
 
@@ -1204,19 +1164,7 @@ class ConstructionTests(unittest.TestCase):
             },
         }
         assignments, problems = build_assignments(
-            {"values": {
-                "art": {"raw": "oral"},
-                "methode": "oral",
-                "product_name": "Ramipril",
-                "ingredient_name": "Ramipril",
-                "ingredient_code": {"raw": "C09AA05"},
-                "ingredient_active": True,
-                "ingredient_strength": "5 mg pro Tablette",
-                "freitext": "2 Tabletten",
-                "additional_instruction": {"raw": "Kann Schwindel verursachen"},
-                "patient_instruction": "Mit Wasser einnehmen",
-                "prn": True,
-            }},
+            {'data': {'art': {'raw': 'oral'}, 'methode': 'oral', 'product_name': 'Ramipril', 'ingredient_name': 'Ramipril', 'ingredient_code': {'raw': 'C09AA05'}, 'ingredient_active': True, 'ingredient_strength': '5 mg pro Tablette', 'freitext': '2 Tabletten', 'additional_instruction': {'raw': 'Kann Schwindel verursachen'}, 'patient_instruction': 'Mit Wasser einnehmen', 'prn': True}},
             model, cda_model, mapping, {},
         )
         self.assertEqual(problems, [])
@@ -1234,7 +1182,7 @@ class ConstructionTests(unittest.TestCase):
         )
 
         assignments, problems = build_assignments(
-            {"values": {"ingredient_active": False}},
+            {'data': {'ingredient_active': False}},
             model, cda_model, mapping, {},
         )
         self.assertEqual(problems, [])
@@ -1244,13 +1192,13 @@ class ConstructionTests(unittest.TestCase):
         )
 
         assignments, problems = build_assignments(
-            {"values": {}}, model, cda_model, mapping, {},
+            {'data': {}}, model, cda_model, mapping, {},
         )
         self.assertEqual(problems, [])
         self.assertNotIn("Medication.text", assignments)
 
         assignments, problems = build_assignments(
-            {"values": {"art": {"raw": "oral"}, "methode": "intravenös"}},
+            {'data': {'art': {'raw': 'oral'}, 'methode': 'intravenös'}},
             model, cda_model, mapping, {},
         )
         self.assertEqual(assignments["Medication.route"]["raw"], "oral")
@@ -1339,7 +1287,7 @@ class ConstructionTests(unittest.TestCase):
             ],
             "rank": {"target": "Rank.value", "transform": {"type": "ordinal", "map": {"Rankin 2": 2}}},
         }}
-        record = {"key": "P1", "values": {"iso": {"canonical": "unknown"}, "rank": {"canonical": "Rankin 2"}}, "instances": {}}
+        record = {'key': 'P1', 'data': {'iso': {'canonical': 'unknown'}, 'rank': {'canonical': 'Rankin 2'}}}
         payload, _ = emit(record, model, compiled, mapping_cfg, {"null_flavor": {}})
         xml = ET.fromstring(payload)
         procedure = list(xml)[0]
@@ -1373,17 +1321,7 @@ class ConstructionTests(unittest.TestCase):
                 if str(target.get("path") or "").endswith("hl7:observation/hl7:value")
             )
             self.assertEqual(len(compiled["targets"][target_name]["repeat_ancestors"]), 2)
-            record = {"key": "P1", "values": {}, "instances": {
-                "outer": [
-                    {"key": "o1", "values": {}, "instances": {"outer.inner": [
-                        {"key": "i1", "values": {"outer.inner.value": 1}, "instances": {}},
-                        {"key": "i2", "values": {"outer.inner.value": 2}, "instances": {}},
-                    ]}},
-                    {"key": "o2", "values": {}, "instances": {"outer.inner": [
-                        {"key": "i3", "values": {"outer.inner.value": 3}, "instances": {}},
-                    ]}},
-                ]
-            }}
+            record = {'key': 'P1', 'data': {'outer': [{'key': 'o1', 'data': {'inner': [{'key': 'i1', 'data': {'value': 1}}, {'key': 'i2', 'data': {'value': 2}}]}}, {'key': 'o2', 'data': {'inner': [{'key': 'i3', 'data': {'value': 3}}]}}]}}
             payload, _ = emit(record, model, compiled, {"fields": {"outer.inner.value": target_name}}, {"null_flavor": {}})
             root = ET.fromstring(payload)
             ns = {"h": "urn:hl7-org:v3"}

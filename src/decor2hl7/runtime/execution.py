@@ -10,9 +10,8 @@ from typing import Any, Mapping, Sequence
 from .. import __version__
 from ..lib.io import json_digest as _json_digest
 from .pending import DocumentIdentity, read_pending
-from ..lib.contracts import SiteConfig
 from ..i18n import message as _msg, Translator, OUTPUT_LANGUAGE as _OUTPUT_LANGUAGE
-from ..lib.transport_config import configuration_error, configured_name
+from .transport_config import configuration_error, configured_name
 from ..ui import say as _say
 from ..lib.io import explicit_path
 from ..lib.handoff import read_input_definition
@@ -94,7 +93,7 @@ def _transformation_context(
     relevant_site = {
         "identifiers": site.get("identifiers", {}),
         "null_flavor": site.get("null_flavor", {}),
-        "cda": site.get("cda", {}),
+        "values": site.get("values", {}),
     }
     return {
         "decor2hl7": __version__,
@@ -206,11 +205,10 @@ def _transform(
     release, transaction = runtime_bundle.release, runtime_bundle.transaction
     bundle = runtime_bundle.compiled
     model = bundle.model
-    csv_mapping, codes_mapping = bundle.csv_mapping, bundle.codes_mapping
     site = runtime_bundle.site
     template = bundle.template
-    source_root = input_dir(root, input_override, required=True)
-    records = ingest(source_root, model, csv_mapping, codes_mapping, site)
+    source_root = input_dir(runtime_bundle.connection_dir, input_override, runtime_bundle.input_directory)
+    records = ingest(source_root, model, bundle.site)
     if limit is not None:
         if limit < 0:
             raise ValueError("limit must be non-negative")
@@ -357,7 +355,7 @@ def _new_run_id() -> str:
     )
 
 
-def _failure_threshold(site: SiteConfig) -> int:
+def _failure_threshold(site: Mapping[str, Any]) -> int:
     operation = site.get("operation") or {}
     return operation.get("failure_threshold") or 0
 
@@ -365,12 +363,12 @@ def _failure_threshold(site: SiteConfig) -> int:
 def transform_documents(
     root: Path, *, input_override: str | Path | None = None,
     deployment_override: str | Path | None = None,
-    site_config_override: str | Path | None = None,
+    connection_override: str | Path | None = None,
     report_path: str | Path | None = None,
 ) -> int:
     from . import state
 
-    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    runtime_bundle = admit_deployment(root, deployment_override, connection_override)
     report = explicit_path(report_path) if report_path is not None else None
     details: list[dict[str, Any]] | None = [] if report is not None else None
     if report is not None:
@@ -487,11 +485,11 @@ def _send_paths(
 def send_documents(
     root: Path, *, files: Sequence[str] = (),
     deployment_override: str | Path | None = None,
-    site_config_override: str | Path | None = None,
+    connection_override: str | Path | None = None,
 ) -> int:
     from . import state
 
-    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    runtime_bundle = admit_deployment(root, deployment_override, connection_override)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="send")
@@ -516,11 +514,11 @@ def send_documents(
 def run_documents(
     root: Path, *, input_override: str | Path | None = None,
     deployment_override: str | Path | None = None,
-    site_config_override: str | Path | None = None, send: bool = False,
+    connection_override: str | Path | None = None, send: bool = False,
 ) -> int:
     from . import state
 
-    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    runtime_bundle = admit_deployment(root, deployment_override, connection_override)
     run_id = _new_run_id()
     with state.workspace_lock(state_dir(root)):
         state.start_run(state_dir(root), run_id, kind="run")
@@ -568,11 +566,11 @@ def _check_source(runtime_bundle: RuntimeDeployment) -> None:
 def extract_source_snapshot(
     root: Path, *, output_path: str | Path, since: dt.date | None = None,
     deployment_override: str | Path | None = None,
-    site_config_override: str | Path | None = None, output_language: str = "en",
+    connection_override: str | Path | None = None, output_language: str = "en",
 ) -> int:
     from . import source, state
 
-    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    runtime_bundle = admit_deployment(root, deployment_override, connection_override)
     _check_source(runtime_bundle)
     output = explicit_path(output_path)
     outside_deployment(output, runtime_bundle.directory)
@@ -609,14 +607,14 @@ def run_source(
     root: Path, *, since: dt.date | None = None,
     snapshot_output: str | Path | None = None,
     deployment_override: str | Path | None = None,
-    site_config_override: str | Path | None = None, limit: int | None = None,
+    connection_override: str | Path | None = None, limit: int | None = None,
     dry_run: bool = False, send: bool = False, output_language: str = "en",
 ) -> int:
     from . import source, state
 
     if dry_run and send:
         raise ValueError(_msg('ui.source_preview_send_conflict'))
-    runtime_bundle = admit_deployment(root, deployment_override, site_config_override)
+    runtime_bundle = admit_deployment(root, deployment_override, connection_override)
     _check_source(runtime_bundle)
     site = runtime_bundle.site
     if send:
@@ -641,7 +639,7 @@ def run_source(
                 site, runtime_bundle.directory, snapshot, since=since,
                 config_dir=runtime_bundle.connection_dir, output_language=output_language,
             )
-            source_config = site.get("source", {})
+            source_config = site["input"].get("extraction", {})
             require_advance = (
                 bool(source_config.get("require_snapshot_advance", True))
                 if isinstance(source_config, Mapping) else True

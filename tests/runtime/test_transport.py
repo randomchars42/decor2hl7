@@ -3,9 +3,10 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
-from decor2hl7.lib.transport_config import adapter_names
+from decor2hl7.runtime.transport_config import adapter_names
 from decor2hl7.runtime import transport
 
 
@@ -90,12 +91,12 @@ class TransportTests(unittest.TestCase):
             self.assertTrue((root / "spool/2024-12/case-v1/case-v1.xml").is_file())
             self.assertEqual(len(list((root / "spool").glob("*/*"))), 1)
 
-    def test_legacy_configuration_defaults_to_http_post(self) -> None:
+    def test_explicit_http_post_adapter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             document = Path(tmp) / "document.xml"
             document.write_bytes(b"<ClinicalDocument/>")
             site = {"transport": {
-                "url": "http://receiver.example/cda", "timeout": 60, "headers": {},
+                "adapter": "http-post", "url": "http://receiver.example/cda", "timeout": 60, "headers": {},
             }}
             with patch(
                 "decor2hl7.runtime.transport.urllib.request.urlopen",
@@ -107,7 +108,7 @@ class TransportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             document = Path(tmp) / "document.xml"
             document.write_bytes(b"<ClinicalDocument/>")
-            site = {"transport": {"url": "https://receiver.example/cda"}}
+            site = {"transport": {"adapter": "http-post", "url": "https://receiver.example/cda"}}
 
             with patch(
                 "decor2hl7.runtime.transport.urllib.request.urlopen",
@@ -128,6 +129,7 @@ class TransportTests(unittest.TestCase):
     def test_http_post_defaults_are_normalized_before_dispatch(self) -> None:
         adapter, config, error = transport._configured_adapter({
             "transport": {
+                "adapter": "http-post",
                 "url": "https://receiver.example/cda",
                 "headers": {"X-Retry": 2, "X-Enabled": True},
             }
@@ -166,7 +168,7 @@ class TransportTests(unittest.TestCase):
         urlopen.assert_not_called()
 
     def test_http_post_configuration_is_validated_before_io(self) -> None:
-        cases = [
+        cases: list[tuple[dict[str, Any], str]] = [
             ({}, "transport.url is not configured"),
             ({"url": "file:///tmp/out"}, "absolute HTTP or HTTPS URL"),
             ({"url": "https://[invalid"}, "absolute HTTP or HTTPS URL"),
@@ -182,7 +184,7 @@ class TransportTests(unittest.TestCase):
             with self.subTest(config=config):
                 with patch("decor2hl7.runtime.transport.urllib.request.urlopen") as urlopen:
                     ok, message = transport.send(
-                        Path("does-not-exist.xml"), {"transport": config}
+                        Path("does-not-exist.xml"), {"transport": {"adapter": "http-post", **config}}
                     )
                 self.assertFalse(ok)
                 self.assertIn(expected, message)

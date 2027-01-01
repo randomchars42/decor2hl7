@@ -2,8 +2,7 @@
 
 For the canonical handoff contract and the common, explicitly authored CSV/SQL
 mapping interface, see [Canonical stage handoffs](handoff-contracts.md). The
-following describes the currently operational pipeline; the site and record
-shape cutovers are separate from the canonical execution-template cutover.
+following describes the operational pipeline.
 
 Site input configuration, portable target mapping, and runtime operation have
 different owners. Runtime consumes a checked compiled deployment and local connection settings;
@@ -17,8 +16,8 @@ DEC-041, and DEC-044.
 The producer owns the external input directory. One command invocation treats
 it as one coherent snapshot. `site.json` defines logical sources, relative
 filenames, joins, cardinality, occurrence keys, timezone, local identifiers,
-and deployment policy. `csv-mapping.json` maps columns into the target-neutral
-model; `codes-mapping.json` normalizes local representations.
+and deployment policy. Its `input.fields` explicitly maps each dataset path to
+a named source and column, optionally with local aliases or transforms.
 
 Local JSON configuration and extraction SQL accept UTF-8 with an optional
 byte order mark (BOM). `init` writes a UTF-8 BOM in the workspace settings. The query hashes are
@@ -32,15 +31,14 @@ This also applies when an input transform returns a code/system object: it must
 identify one exact admitted source member. Canonical labels and display names
 come from that member, not from the transform.
 
-Both concise `SOURCE:COLUMN` locators and locator objects are current syntax.
-Only explicit `null` means unmapped; malformed entries, empty mapping lists,
+Only locator objects are supported. Omit unmapped fields. Malformed entries,
 unknown executable keys and invalid transforms fail configuration admission.
 CSV headers must be non-empty and unique, and every row must have exactly the
 header width. Integer parsing preserves exact values and rejects fractions;
 all numeric input must be finite. An invalid scalar quarantines its record.
-Runtime and authored integration scenarios share the same strict CSV parser. The parser and value primitives are shared
-under `lib/`; ingesting rows and applying local source transforms is runtime
-code. Stage 2 validates the authored configuration in `site/validation.py`
+Runtime owns the strict CSV parser, ingestion and local source transforms. The
+integration fixture tools use that parser for their test inputs. Stage 2 uses
+`lib/site_config.py` to validate the authored configuration
 without importing runtime. CDA construction-only checks in `lib/site_values.py`
 are shared by Stage 2 and the runtime construction diagnostic.
 
@@ -79,7 +77,7 @@ The combined entry point exposes the same command. It accepts `--portable`
 and `--site-config` overrides. Stage 1 checks the selected mapping lock and
 portable model/mapping. Stage 2 checks site-owned input/configuration and
 required placeholder values without compiling the CDA. Local CDA values or
-fallbacks for undeclared targets (or the wrong declared channel) are rejected. This
+fallbacks for undeclared targets are rejected. Stage 1 determines activation; the site uses one values object. This
 is a static operation: it does not connect to a database, execute SQL, inspect
 a patient snapshot, send documents or touch state. Query files for an active
 ODBC or SQLite adapter must exist and be valid UTF-8 (with or without BOM).
@@ -92,8 +90,6 @@ new directory, rather than editing the generated products:
 DEPLOYMENT/
 ├── input-definition.json     identity, dataset, domains and declared site requirements
 ├── template.json        prepared element, binding and narrative plans
-├── csv-mapping.json     query/CSV columns to dataset paths
-├── codes-mapping.json   source values to dataset values
 ├── site.json            frozen input, CDA and operation policy, without connection settings
 └── sql/                 configured active SQL files, copied byte-for-byte
 ```
@@ -124,7 +120,7 @@ CLIs explicitly.
 
 Private connection fields (ODBC DSN/server/driver/database/login and
 environment-variable selector, SQLite database filename, HTTP URL/headers,
-and spool destination) remain in the local original site configuration; no
+and spool destination) belong to runtime-only `connections.json`; no
 credential file, connection-setting digest or source database is generated.
 The artifact still contains local identifiers, site data mappings and SQL, so
 keep it access-controlled and do not embed credentials in those fields or SQL.
@@ -134,10 +130,9 @@ workspace. They are never copied into the runtime deployment.
 Runtime consumes this contract directly. Put it at `ROOT/deployment` or pass
 `--deployment PATH` to each runtime command. The identity in `input-definition.json`
 determines the release and transaction independently of workspace selection. Runtime
-`--site-config PATH` reads only local database connection and receiver
-destination settings; without an override it reads `site/<release>/site.json`
-if present. A standalone connection JSON can contain only `source` and
-`transport` objects. For SQLite, relative database paths are resolved beside
+`--connections PATH` selects local database connection and receiver
+destination settings; without an override it reads `ROOT/connections.json`
+if present. It can contain `source`, `transport` and optional `input_directory`. For SQLite, relative database paths are resolved beside
 that JSON; relative spool paths are anchored at the operational root. Source
 and transport adapters and all other policy are compiled. Changing policy,
 SQL or mappings requires compiling a new deployment; changing connection
@@ -146,14 +141,14 @@ constraints and template; there is no migration of prior fingerprints.
 
 ### Optional database source stage
 
-An ODBC or SQLite deployment configures `site.json:source` and one reviewed SQL
+An ODBC or SQLite deployment configures `site.json:input.adapter`, `input.extraction` and one reviewed SQL
 file per declared `input.sources` entry. Every query receives exactly one positional
 lower-bound date. The case source must return its configured join column and
-`source.written_at_column`; each other query must return its global or
+`input.extraction.written_at_column`; each other query must return its global or
 source-specific join column plus configured occurrence/primary columns. An ODBC
 connection can use the DSN or connection string from the environment variable
 named by `source.dsn_env`. For a SQL Server login, set `source.username` and
-`source.password` in the deployed `site.json` and specify either `source.dsn`
+`source.password` in the private `connections.json` and specify either `source.dsn`
 or the pair `source.server` and `source.database`. A direct connection uses
 `source.driver` or defaults to `ODBC Driver 18 for SQL Server`. Only one
 connection mode may be configured. The local login password is excluded from
@@ -162,18 +157,17 @@ reported without raw connection diagnostics.
 
 `extract-source` executes all queries through one connection and publishes one
 new directory by a same-filesystem rename. The target must not already exist.
-It contains the configured CSV filenames plus
+It contains one `<source>.csv` per named SQL source plus
 `.decor2hl7-snapshot.json`, which records the window, row counts, maximum case
 write timestamp, query hashes, and relevant configuration hash. Database
 scalars receive only stable serialization; opaque ODBC binary values such as
 `VARBINARY` hashes are written as lowercase hexadecimal text. Null, datetime,
-terminology, unit, and clinical normalization remain owned by `data.ingest`.
+terminology, unit, and clinical normalization remain owned by `runtime.input.ingest`.
 
-Native SQLite uses `source.adapter: sqlite` and a non-empty `source.database`
+Native SQLite uses `input.adapter: sqlite` and a non-empty `source.database`
 filename. Absolute filenames are accepted; relative filenames resolve beside
-the actual `site.json`, including the default release-wide site file and
-`--site-config` overrides. SQL paths still resolve against the transaction
-bundle. SQLite never imports `pyodbc` and needs no ODBC driver. ODBC installation
+the actual `connections.json`, including `--connections` overrides.
+SQL paths resolve against the deployed site bundle. SQLite never imports `pyodbc` and needs no ODBC driver. ODBC installation
 uses the optional `odbc` package extra.
 
 The SQLite file must already exist and contain a valid database. The adapter

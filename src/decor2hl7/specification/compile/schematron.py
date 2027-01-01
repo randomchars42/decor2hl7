@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..cda_contracts import cda_model
-from ...lib.contracts import json_object
+from ...lib.json_types import json_object
 
 from collections import Counter
 from itertools import product

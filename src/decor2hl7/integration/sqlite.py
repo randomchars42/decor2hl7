@@ -6,7 +6,6 @@ import csv
 import datetime as dt
 import json
 from pathlib import Path
-import shutil
 import sqlite3
 import tempfile
 from typing import Any
@@ -33,7 +32,7 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
         raise ValueError(_msg("cli.sqlite_fixture_authored_required"))
     config = site["input"]
     sources = config["sources"]
-    case_source, join = config["case_source"], config["join_column"]
+    case_source, join = config["case_source"], config["record_key"]
     written_column = "_decor2hl7_written_at"
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f".{output.name}-", dir=output.parent) as tmp:
@@ -44,7 +43,7 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
         with closing(sqlite3.connect(staging / "source.sqlite")) as connection:
             with connection:
                 for name, spec in sources.items():
-                    filename = spec if isinstance(spec, str) else spec["file"]
+                    filename = spec["path"]
                     relative = Path(filename)
                     if relative.is_absolute() or ".." in relative.parts:
                         raise ValueError(_msg("cli.sqlite_fixture_relative_file", path=filename))
@@ -71,7 +70,7 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
                             f"WHERE {_quote(written_column)} >= ?\n"
                         )
                     else:
-                        source_join = (spec.get("join_column") or join) if isinstance(spec, dict) else join
+                        source_join = spec.get("record_key", join)
                         query = (
                             f"SELECT s.* FROM {_quote(name)} AS s "
                             f"JOIN {_quote(case_source)} AS c "
@@ -84,17 +83,16 @@ def create_source(fixture: Path, output: Path, *, written_at: str) -> dict[str, 
                     (staging / query_file).write_text(query, encoding="utf-8")
                     queries[name] = query_file
                     counts[name] = len(rows)
-        site["source"] = {
-            "adapter": "sqlite", "database": "source.sqlite",
-            "written_at_column": written_column, "window_days": 90,
-            "queries": queries, "require_snapshot_advance": False,
-        }
-        site["transport"] = {"adapter": "spool", "directory": str(output / "spool")}
-        (staging / "site.json").write_text(
-            json.dumps(site, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
-        )
-        for name in ("csv-mapping.json", "codes-mapping.json"):
-            shutil.copyfile(fixture / "config" / name, staging / name)
+        config["adapter"] = "sqlite"
+        config["extraction"] = {"written_at_column": written_column, "window_days": 90,
+                                "require_snapshot_advance": False}
+        for name, query in queries.items():
+            sources[name]["path"] = query
+        site["transport"] = {"adapter": "spool"}
+        (staging / "site.json").write_text(json.dumps(site, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        (staging / "connections.json").write_text(json.dumps({
+            "source": {"database": "source.sqlite"}, "transport": {"directory": str(output / "spool")},
+        }, indent=2) + "\n", encoding="utf-8")
         evidence = {
             "scenario": expected["scenario"], "cases": expected["cases"],
             "written_at": stamp, "row_counts": counts,

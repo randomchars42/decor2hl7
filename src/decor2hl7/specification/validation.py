@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
-from ..lib.contracts import NormalizedRecord
+from ..lib.records import NormalizedRecord
 from ..lib.domain import accepted_values, admitted_logical_values
 from ..i18n import Translator, message as _msg
 
@@ -24,9 +24,9 @@ from .bindings import (
     validate_structures,
     validate_target_defaults,
 )
-from ..lib.records import field_required_in_scope
+from ..lib.records import field_required_in_scope, occurrence_scopes, repeat_chain, relative_path, get_field
 from ..lib.occurrences import present, value_at
-from ..lib.mapping import model_mapping_errors
+from .mapping.identity import model_mapping_errors
 from .cooccurrence import (
     cooccurrence_problem_message, datatype_cooccurrence_problems,
     unavoidable_targets_problems,
@@ -484,28 +484,10 @@ def _problem(severity: str, path: str, message: str) -> dict[str, str]:
 def _occurrence_values(
     record: Mapping[str, Any], path: str, field: Mapping[str, Any],
 ) -> list[tuple[str, Any, Mapping[str, Any]]]:
-    chain = list(field.get("repeat_chain") or ([] if not field.get("repeat") else [field.get("repeat")]))
-    if not chain:
-        scope = record.get("values", {})
-        return [(path, scope.get(path), scope)]
-    out: list[tuple[str, Any, Mapping[str, Any]]] = []
-    def walk(instances: Mapping[str, Any], depth: int, coords: tuple[int, ...]) -> None:
-        rows = instances.get(str(chain[depth]), []) if isinstance(instances, Mapping) else []
-        for index, row in enumerate(rows if isinstance(rows, list) else []):
-            current = coords + (index,)
-            if not isinstance(row, Mapping):
-                out.append((path + "".join(f"[{i}]" for i in current), None, {}))
-                continue
-            if depth == len(chain) - 1:
-                scope = row.get("values", {})
-                out.append((
-                    path + "".join(f"[{i}]" for i in current),
-                    scope.get(path), scope,
-                ))
-            else:
-                walk(row.get("instances", {}), depth + 1, current)
-    walk(record.get("instances", {}), 0, ())
-    return out
+    chain = repeat_chain(field)
+    relative = relative_path(path, chain[-1] if chain else '')
+    return [(path + ''.join(f'[{i}]' for i in coords), get_field(scope, relative), scope)
+            for scope, coords in occurrence_scopes(record, chain)]
 
 
 def _group_problems(
@@ -534,26 +516,28 @@ def _group_problems(
         if cyclic:
             continue
 
-        def check_group(scope: Mapping[str, Any], depth: int, coordinates: str) -> None:
-            instances = scope.get("instances", {})
-            if depth < len(ancestors):
-                for index, row in enumerate(instances.get(ancestors[depth], [])):
-                    check_group(row, depth + 1, coordinates + f"[{index}]")
-                return
-            rows = instances.get(group_path, [])
+        prefix = ancestors[-1] if ancestors else ''
+        for scope, coords in occurrence_scopes(record, tuple(ancestors)):
+            coordinates = ''.join(f'[{i}]' for i in coords)
+            rows = get_field(scope, relative_path(group_path, prefix))
+            if rows is None:
+                rows = []
+            inactive = False
             if not isinstance(rows, list) or not all(isinstance(row, Mapping) for row in rows):
                 problems.append(_problem("error", group_path + coordinates, _msg('ui.group_occurrences_type')))
-                return
+                continue
             # Non-repeated optional ancestors activate only when their subtree
             # contains data or occurrences in this parent scope.
             parent_path = str(group.get("parent") or "")
             while parent_path and parent_path not in ancestors:
                 ancestor = groups.get(parent_path, {})
                 if not ancestor.get("min"):
-                    prefix = parent_path + "."
-                    if not any(str(key).startswith(prefix) and value is not None for key, value in scope.get("values", {}).items()) and not any(str(key).startswith(prefix) and value for key, value in instances.items()):
-                        return
+                    if not get_field(scope, relative_path(parent_path, prefix)):
+                        inactive = True
+                        break
                 parent_path = str(ancestor.get("parent") or "")
+            if inactive:
+                continue
             count = len(rows)
             minimum, maximum = int(group.get("min") or 0), group.get("max")
             if count < minimum:
@@ -561,7 +545,6 @@ def _group_problems(
             if maximum is not None and count > int(maximum):
                 problems.append(_problem("error", group_path + coordinates, _msg('ui.group_maximum', count=count, maximum=maximum)))
 
-        check_group(record, 0, "")
 
     return problems
 

@@ -175,7 +175,7 @@ be completed by site configuration.
 
 For a reviewed mapping, `check-cda-mapping` lists every valid
 `site_requirements` declaration with its exact
-`cda.values`/`cda.fallback_if_active` channel. Such a declaration removes `▲`
+`values`/`fallback_if_active` compiled channel (both supplied in `site.values`). Such a declaration removes `▲`
 and adds `◆` only when a tree is rendered from that reviewed mapping, because it
 establishes explicit construction ownership; it does not claim that a concrete
 site value was checked. Invalid declarations remain errors and retain the

@@ -5,12 +5,13 @@ import argparse
 from typing import Any, Mapping
 
 from ..lib.io import explicit_path
+from ..lib.site_config import check_site_shape
 from ..cli_support import workspace_root
-from ..lib.contracts import normalized_record, site_config, input_mapping, code_mapping
+from ..lib.records import normalized_record, check_record_shape
 from .input import ingest
 from ..lib.records import field_value
 from ..lib.occurrences import present
-from ..lib.handoff import portable_directory, read_input_definition, input_model, TEMPLATE
+from ..lib.handoff import portable_directory, read_input_definition, input_index, TEMPLATE
 from .input import input_dir
 from ..lib.io import load_json, write_bytes, write_json
 from ..i18n import message as _msg
@@ -46,11 +47,13 @@ def cmd_check_input(args: argparse.Namespace) -> int:
     root = workspace_root(args)
     directory = deployment_directory(root, args.deployment)
     definition = read_input_definition(directory)
-    model = input_model(definition)
-    source = input_dir(root, args.input, required=True)
-    records = ingest(source, model, input_mapping(load_json(directory / "csv-mapping.json")),
-                     code_mapping(load_json(directory / "codes-mapping.json")),
-                     site_config(load_json(directory / "site.json")))
+    model = input_index(definition)
+    site = load_json(directory / "site.json")
+    check_site_shape(site, definition, model["fields"])
+    connection_path = explicit_path(args.connections) if args.connections else root / "connections.json"
+    local = load_json(connection_path) if connection_path.exists() or args.connections else {}
+    source = input_dir(connection_path.parent, args.input, local.get("input_directory"))
+    records = ingest(source, model, site)
     rows = [_row(record, model) for record in records]
     summary = _summary(rows)
     if args.report:
@@ -74,9 +77,9 @@ def cmd_construct(args: argparse.Namespace) -> int:
 
     portable = portable_directory(workspace_root(args), args.portable)
     definition = read_input_definition(portable)
-    model = input_model(definition)
-    template = read_template(definition, load_json(portable / TEMPLATE))
-    site = site_config(load_json(explicit_path(args.site_config)))
+    model = input_index(definition)
+    template = read_template(definition, load_json(portable / TEMPLATE), model)
+    site = load_json(explicit_path(args.site_config))
     errors = construction_configuration_errors(site, definition)
     if errors:
         raise ValueError("\n".join(errors))
@@ -86,6 +89,8 @@ def cmd_construct(args: argparse.Namespace) -> int:
     raw_records = source.get("records")
     if not isinstance(raw_records, list) or not raw_records:
         raise ValueError(_msg("ui.validation_report_invalid"))
+    for record in raw_records:
+        check_record_shape(record, definition)
     records = [normalized_record(record) for record in raw_records]
     if len({record["key"] for record in records}) != len(records):
         raise ValueError(_msg("ui.validation_report_invalid"))

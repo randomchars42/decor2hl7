@@ -173,7 +173,7 @@ class MappingAnalysisTests(unittest.TestCase):
         errors = validate.check_mapping({"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}})
         self.assertTrue(any("physical locations" in error for error in errors))
         with self.assertRaises(ValueError):
-            emit({"key": "1", "values": {"a": "x"}}, {"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}}, {})
+            emit({'key': '1', 'data': {'a': 'x'}}, {"fields": {"a": {}}}, compiled, {"fields": {"a": "T.value"}}, {})
 
     def test_possible_targets_are_contextual_typed_and_claim_aware(self) -> None:
         def target(**values: Any) -> dict[str, Any]:
@@ -647,10 +647,7 @@ class MappingAnalysisTests(unittest.TestCase):
                 "Latex", field, {},
                 {"null_flavor": {"unmapped_code": "UNK"}},
             )
-            record = {
-                "key": "P1", "values": {"allergies.agent": raw},
-                "instances": {},
-            }
+            record = {'key': 'P1', 'data': {'allergies': {'agent': raw}}}
             payload, problems = emit(
                 record, model, compiled, proposal,
                 {"null_flavor": {"unmapped_code": "UNK"}},
@@ -797,7 +794,7 @@ class MappingAnalysisTests(unittest.TestCase):
             field = model["fields"]["referral"]
             internal = normalize_value("Internal", field, {}, {})
             payload, problems = emit(
-                {"key": "P1", "values": {"referral": internal}, "instances": {}},
+                {'key': 'P1', 'data': {'referral': internal}},
                 model, compiled, mapping_cfg, {},
             )
             self.assertEqual(problems, [])
@@ -810,7 +807,7 @@ class MappingAnalysisTests(unittest.TestCase):
             other = normalize_value("Other", field, {}, {})
             evidence: dict[str, Any] = {}
             payload, problems = emit(
-                {"key": "P2", "values": {"referral": other}, "instances": {}},
+                {'key': 'P2', 'data': {'referral': other}},
                 model, compiled, mapping_cfg, {}, validation_evidence=evidence,
             )
             self.assertEqual(problems, [])
@@ -860,11 +857,7 @@ class MappingAnalysisTests(unittest.TestCase):
                 ValueError, "required ART-DECOR binding membership is unavailable",
             ):
                 emit(
-                    {
-                        "key": "P3",
-                        "values": {"referral": internal},
-                        "instances": {},
-                    },
+                    {'key': 'P3', 'data': {'referral': internal}},
                     model, compiled, ordinary_mapping, {},
                 )
 
@@ -986,10 +979,7 @@ class MappingAnalysisTests(unittest.TestCase):
 
     def test_quantity_range_requires_compiled_bound_targets(self) -> None:
         assignments, problems = build_assignments(
-            {"values": {"dose": {
-                "low": {"value": 1, "unit": "mg"},
-                "high": {"value": 2, "unit": "mg"},
-            }}},
+            {'data': {'dose': {'low': {'value': 1, 'unit': 'mg'}, 'high': {'value': 2, 'unit': 'mg'}}}},
             {"fields": {"dose": {"type": "quantity", "repeat_chain": []}}},
             {"targets": {"Dose.value": {
                 "writable": True, "renderable": True, "prohibited": False,

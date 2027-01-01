@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...lib.contracts import DatasetModel, dataset_model
+from ..dataset_contract import DatasetModel, dataset_model
 
 from collections import Counter
 import hashlib

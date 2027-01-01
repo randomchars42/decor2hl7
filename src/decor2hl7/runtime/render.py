@@ -524,7 +524,7 @@ def _active_target_locations(
     tree: TreePlan, assignments: Mapping[str, Any]
 ) -> set[tuple[int, ...]]:
     active: set[tuple[int, ...]] = set()
-    targets = tree.cda.get("targets", {})
+    targets = tree.targets
     for name, value in assignments.items():
         target = targets.get(name, {})
         if (
@@ -888,7 +888,7 @@ def _render_node(
 
 
 def _render_attributes(
-    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, cda: Mapping[str, Any],
+    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, tree: TreePlan,
     assignments: Mapping[str, Any], target_defaults: Mapping[str, Any],
     occurrence: tuple[int, ...], node_identity: str,
 ) -> None:
@@ -932,7 +932,7 @@ def _render_attributes(
         if value is not None:
             representation = None
             if target_name is not None:
-                representation = cda.get("targets", {}).get(target_name, {}).get(
+                representation = tree.targets.get(target_name, {}).get(
                     "value_representation"
                 )
             if (
@@ -945,7 +945,7 @@ def _render_attributes(
 
 
 def _complete_required_value(
-    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, cda: Mapping[str, Any], *,
+    element: ET.Element, node: Mapping[str, Any], prepared: PreparedNode, tree: TreePlan, *,
     required: bool, assigned: Any, default: Any, child_count: int,
     null_flavor: str, node_identity: str, problems: list[str],
 ) -> None:
@@ -982,7 +982,7 @@ def _complete_required_value(
                 completion_target,
                 node,
                 problems,
-                cda.get("terminology_constraints", {}),
+                tree.domains,
             )
 
     if (
@@ -1011,7 +1011,7 @@ def _complete_required_value(
             _write_value(
                 element, {"nullFlavor": selected_flavor}, target, node,
                 problems,
-                cda.get("terminology_constraints", {}),
+                tree.domains,
             )
         else:
             element.set("nullFlavor", null_flavor)
@@ -1028,7 +1028,6 @@ def _render_node_once(
 ) -> list[ET.Element]:
     required = has_required_content(node)
     prepared = tree.nodes[location]
-    cda = tree.cda
     node_identity = prepared.identity
     element = (
         ET.Element(prepared.qname) if parent is None
@@ -1041,7 +1040,7 @@ def _render_node_once(
         assertion_contexts.append((element, location))
 
     _render_attributes(
-        element, node, prepared, cda, assignments, target_defaults, occurrence, node_identity,
+        element, node, prepared, tree, assignments, target_defaults, occurrence, node_identity,
     )
     if node.get("fixed_text") is not None:
         element.text = str(node.get("fixed_text"))
@@ -1051,7 +1050,7 @@ def _render_node_once(
     if target_name is None and location in physical_values:
         assigned, physical_target = physical_values[location]
     if target_name is not None:
-        target = cda.get("targets", {}).get(str(target_name), {})
+        target = tree.targets.get(str(target_name), {})
         if (
             target.get("system_value") == "generated_identifier"
             and isinstance(assigned, Mapping)
@@ -1075,15 +1074,15 @@ def _render_node_once(
         None,
     )
     if assigned is not None:
-        target = physical_target or cda.get("targets", {}).get(str(target_name), {})
+        target = physical_target or tree.targets.get(str(target_name), {})
         _write_value(
             element, assigned, target, node, problems,
-            cda.get("terminology_constraints", {}),
+            tree.domains,
         )
     elif prepared.fixed_code is not None:
         _write_value(
             element, prepared.fixed_code, prepared.representation_target or {}, node,
-            problems, cda.get("terminology_constraints", {}),
+            problems, tree.domains,
         )
     elif default is not None:
         default_name = next(
@@ -1091,9 +1090,9 @@ def _render_node_once(
             "",
         )
         _write_value(
-            element, default, cda.get("targets", {}).get(default_name, {}),
+            element, default, tree.targets.get(default_name, {}),
             node, problems,
-            cda.get("terminology_constraints", {}),
+            tree.domains,
         )
     for attr, qname in zip(node.get("attributes", []), prepared.attribute_qnames):
         name = str(attr.get("name") or "")
@@ -1117,7 +1116,7 @@ def _render_node_once(
         )
 
     _complete_required_value(
-        element, node, prepared, cda, required=required, assigned=assigned, default=default,
+        element, node, prepared, tree, required=required, assigned=assigned, default=default,
         child_count=child_count, null_flavor=null_flavor,
         node_identity=node_identity, problems=problems,
     )
@@ -1132,7 +1131,7 @@ def _inject_document_replacement(
     document_version: int,
 ) -> None:
     """Render CDA RPLC lineage through the compiled, owner-admitted slot."""
-    if len(tree.cda.get("document", [])) != 1:
+    if len(tree.document) != 1:
         raise ValueError("compiled CDA model has no unique document root")
     following_names = tree.replacement_following_names
     if following_names is None:
@@ -1195,7 +1194,6 @@ def emit(
 ) -> tuple[bytes, list[str]]:
     """Render a record using only prepared plans; optionally collect binding evidence."""
     plan, tree, narrative = binding_plan, tree_plan, narrative_plan
-    cda = tree.cda
     targets = plan.targets
     assignments, problems = execute_bindings(record, plan, site)
     target_defaults = plan.target_defaults
@@ -1231,30 +1229,15 @@ def emit(
 
     variables = {"key": record.get("key"), "document_version": document_version}
 
-    for name, value in site.get("cda", {}).get("values", {}).items():
-        if name in targets and targets[name].get("renderable") and len(targets[name].get("locations", [])) == 1:
-            assignments.setdefault(name, _format_site(value, variables))
-        else:
-            problems.append(f"site configuration references unknown, prohibited or ambiguous CDA target {name!r}")
-
-    for name, value in site.get("cda", {}).get(
-        "fallback_if_active", {}
-    ).items():
-        if (
-            name in targets and targets[name].get("renderable")
-            and len(targets[name].get("locations", [])) == 1
-        ):
-            assignments.setdefault(
-                name,
-                fallback_if_active_value(
-                    _format_site(value, variables), each_active_occurrence=True,
-                ),
-            )
-        else:
-            problems.append(
-                "site configuration references unknown, prohibited or "
-                f"ambiguous CDA fallback target {name!r}"
-            )
+    for name, value in site.get("values", {}).items():
+        channel = plan.site_requirements.get(name)
+        if channel is None or name not in targets or not targets[name].get("renderable") or len(targets[name].get("locations", [])) != 1:
+            problems.append(f"site value {name!r} is not a declared, unambiguous target")
+            continue
+        formatted = _format_site(value, variables)
+        if channel == "fallback_if_active":
+            formatted = fallback_if_active_value(formatted, each_active_occurrence=True)
+        assignments.setdefault(name, formatted)
 
     identifier_root = str(
         site.get("identifiers", {}).get("document_root") or ""
@@ -1268,7 +1251,7 @@ def emit(
                 "document_version": document_version,
             })
 
-    document = cda.get("document", [])
+    document = tree.document
     _register_compiled_namespaces(tree.namespaces)
     physical_values = {
         location: (system_values[role], target)

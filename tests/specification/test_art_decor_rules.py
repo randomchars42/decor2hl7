@@ -111,7 +111,7 @@ class ArtDecorRuleInventoryTests(unittest.TestCase):
             )
 
             payload, _ = emit(
-                {"key": "one", "values": {}}, {"fields": {}}, compiled,
+                {'key': 'one', 'data': {}}, {"fields": {}}, compiled,
                 {"fields": {}}, {"null_flavor": {"missing_required": "NI"}},
             )
             document = ET.fromstring(payload)

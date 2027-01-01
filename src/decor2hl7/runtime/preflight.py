@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from ..cli_support import workspace_root
-from ..lib.contracts import SiteConfig
 from ..i18n import Translator, message as _msg
 from ..ui import out as _out
 from .configuration import admit_deployment
@@ -15,7 +14,7 @@ from . import source
 
 
 def configured_source_errors(
-    site: SiteConfig,
+    site: Mapping[str, Any],
     query_dir: Path,
     config_dir: Path,
     *,
@@ -23,7 +22,7 @@ def configured_source_errors(
     connection_allowed: bool = True,
 ) -> list[str]:
     errors: list[str] = []
-    source_config = site.get("source", {})
+    source_config = site.get("input", {})
     if isinstance(source_config, Mapping) and source_config.get("adapter") in ("odbc", "sqlite"):
         query_problems = source.query_errors(site, query_dir)
         errors.extend(query_problems)
@@ -52,7 +51,7 @@ def report_configuration(errors: Sequence[str]) -> int:
 
 def cmd_check_deployment(args: argparse.Namespace) -> int:
     root = workspace_root(args)
-    runtime = admit_deployment(root, args.deployment, args.site_config)
+    runtime = admit_deployment(root, args.deployment, args.connections)
     bundle = runtime.compiled
     errors = configured_source_errors(
         runtime.site, runtime.directory, runtime.connection_dir,
@@ -60,7 +59,7 @@ def cmd_check_deployment(args: argparse.Namespace) -> int:
     )
     _out(f"{runtime.release['key']} / {runtime.transaction['key']}")
     _out(f"{_msg('ui.model_datapoints')} {len(bundle.model.get('fields', {}))}")
-    _out(f"CSV mapped: {sum(value is not None for value in bundle.csv_mapping.get('fields', {}).values())}")
+    _out(f"Input mapped: {len(bundle.site['input']['fields'])}")
     bindings = bundle.template.bindings
     _out(f"{_msg('ui.deployment_field_bindings')} {len(bindings.fields)}")
     _out(f"{_msg('ui.deployment_structure_bindings')} {len(bindings.structures)}")

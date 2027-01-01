@@ -220,7 +220,7 @@ def compile_tree(cda: Mapping[str, Any]) -> TreePlan:
                 local_name(str(node.get("name") or "")) for node in children[slots[0] + 1:]
             )
     return TreePlan(
-        cda, nodes, target_locations,
+        list(cda.get("document", [])), targets, cda.get("terminology_constraints", {}), nodes, target_locations,
         {location: tuple(sources) for location, sources in repeat_sources.items()},
         tuple(sorted(namespaces)), tuple(system_targets), tuple(physical_roles),
         tuple(companions), following_names,

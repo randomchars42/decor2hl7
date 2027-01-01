@@ -13,7 +13,8 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 from decor2hl7.runtime import source
-from decor2hl7.site.validation import check_site
+from decor2hl7.runtime.source_config import odbc_config_error
+from decor2hl7.i18n import Translator
 
 
 class _Cursor:
@@ -53,33 +54,14 @@ class _Connection:
 
 def _site() -> dict[str, Any]:
     return {
-        "input": {
-            "case_source": "cases",
-            "join_column": "case_id",
-            "encoding": "utf-8",
-            "delimiter": ";",
-            # Deliberately child-first: extraction must still establish the
-            # case key set before checking child rows.
-            "sources": {
-                "diagnoses": {
-                    "file": "diagnoses.csv", "cardinality": "1:n",
-                    "occurrence_keys": {"diagnosis": "rank"},
-                    "order_by": ["rank"],
-                },
-                "cases": {"file": "cases.csv", "cardinality": "1:1"},
-            },
-        },
-        "source": {
-            "adapter": "odbc",
-            "dsn_env": "TEST_DSN",
-            "written_at_column": "written_at",
-            "window_days": 90,
-            "queries": {
-                "cases": "sql/cases.sql", "diagnoses": "sql/diagnoses.sql",
-            },
-            "require_snapshot_advance": True,
-        },
+        "input": {"adapter": "odbc", "record_key": "case_id", "case_source": "cases",
+                  "encoding": "utf-8", "delimiter": ";", "fields": {},
+                  "sources": {"diagnoses": {"path": "sql/diagnoses.sql", "cardinality": "1:n", "occurrences": {"diagnosis": "rank"}, "order_by": ["rank"]},
+                              "cases": {"path": "sql/cases.sql", "cardinality": "1:1"}},
+                  "extraction": {"written_at_column": "written_at", "window_days": 90, "require_snapshot_advance": True}},
+        "source": {"dsn_env": "TEST_DSN"},
     }
+
 
 
 class SourceTests(unittest.TestCase):
@@ -88,31 +70,24 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(source._stable_scalar(bytearray(b"\x80\x01")), "8001")
         self.assertEqual(source._stable_scalar(memoryview(b"\xde\xad")), "dead")
 
-    def test_site_validation_rejects_incomplete_or_unknown_source_contract(self) -> None:
-        site = _site()
-        site["source"]["window_days"] = 0
-        site["source"]["queries"] = {"unknown": "sql/unknown.sql"}
-        site["operation"] = {"failure_threshold": -1}
-        errors = check_site(site)
-        self.assertTrue(any("positive integer" in error for error in errors))
-        self.assertTrue(any("missing 'cases'" in error for error in errors))
-        self.assertTrue(any("unknown input source" in error for error in errors))
-        self.assertTrue(any("non-negative integer" in error for error in errors))
+    def test_query_errors_report_missing_sql_without_connecting(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(len(source.query_errors(_site(), Path(tmp))), 2)
 
     def test_odbc_local_login_requires_all_fields_and_excludes_dsn_env(self) -> None:
         site = _site()
         config = site["source"]
         config.update(dsn="Test DSN", username="test user", password="test password")
-        self.assertIn("source.dsn_env cannot be combined", check_site(site)[0])
+        self.assertIn("source.dsn_env cannot be combined", (odbc_config_error(site["source"], Translator()) or ""))
         del config["dsn_env"]
-        self.assertEqual(check_site(site), [])
+        self.assertIsNone(odbc_config_error(site["source"], Translator()))
         for field in ("dsn", "username", "password"):
             with self.subTest(field=field):
                 value = config.pop(field)
-                self.assertIn(f"source.{field}", check_site(site)[0])
+                self.assertIn(f"source.{field}", (odbc_config_error(site["source"], Translator()) or ""))
                 config[field] = value
         config["password"] = "test\0password"
-        self.assertIn("source.password", check_site(site)[0])
+        self.assertIn("source.password", (odbc_config_error(site["source"], Translator()) or ""))
 
     def test_odbc_local_login_quotes_values_and_hides_driver_error_details(self) -> None:
         site = _site()
@@ -136,16 +111,16 @@ class SourceTests(unittest.TestCase):
         site = _site()
         config = site["source"]
         config.update(server="sql.example.org", username="test user", password="test password")
-        self.assertIn("source.dsn_env cannot be combined", check_site(site)[0])
+        self.assertIn("source.dsn_env cannot be combined", (odbc_config_error(site["source"], Translator()) or ""))
         del config["dsn_env"]
-        self.assertIn("source.database", check_site(site)[0])
+        self.assertIn("source.database", (odbc_config_error(site["source"], Translator()) or ""))
         config["database"] = "test database"
-        self.assertEqual(check_site(site), [])
+        self.assertIsNone(odbc_config_error(site["source"], Translator()))
         config["dsn"] = "Test DSN"
-        self.assertIn("source.dsn cannot be combined", check_site(site)[0])
+        self.assertIn("source.dsn cannot be combined", (odbc_config_error(site["source"], Translator()) or ""))
         del config["dsn"]
         config["driver"] = ""
-        self.assertIn("source.driver", check_site(site)[0])
+        self.assertIn("source.driver", (odbc_config_error(site["source"], Translator()) or ""))
 
     def test_odbc_server_login_uses_the_configured_or_default_driver(self) -> None:
         site = _site()
@@ -287,7 +262,8 @@ class SQLiteSourceTests(unittest.TestCase):
     @staticmethod
     def prepare(root: Path) -> dict[str, Any]:
         site = _site()
-        site["source"].update({"adapter": "sqlite", "database": "source #1?.sqlite"})
+        site["input"]["adapter"] = "sqlite"
+        site["source"]["database"] = "source #1?.sqlite"
         site["source"].pop("dsn_env")
         (root / "sql").mkdir()
         (root / "sql/cases.sql").write_text(
@@ -342,8 +318,8 @@ class SQLiteSourceTests(unittest.TestCase):
             site = self.prepare(root)
             first = source.extract(site, root, root / "first", since=dt.date(2026, 1, 1))
             site["source"]["database"] = str((root / site["source"]["database"]).resolve())
-            site["source"]["window_days"] = 365
-            site["source"]["require_snapshot_advance"] = False
+            site["input"]["extraction"]["window_days"] = 365
+            site["input"]["extraction"]["require_snapshot_advance"] = False
             query = root / "sql/cases.sql"
             sql = query.read_text(encoding="utf-8")
             query.write_text(sql, encoding="utf-8-sig")
@@ -443,15 +419,14 @@ class SQLiteSourceTests(unittest.TestCase):
 
     def test_sqlite_configuration_requires_a_filename_but_not_a_dsn(self) -> None:
         site = _site()
-        site["source"]["adapter"] = "sqlite"
+        site["input"]["adapter"] = "sqlite"
         site["source"].pop("dsn_env")
-        self.assertEqual(check_site(site), [])
         with self.assertRaisesRegex(ValueError, "source.database"):
             source.check_connection(site, Path("."))
         site["source"]["database"] = "source.sqlite"
-        self.assertEqual(check_site(site), [])
         site["source"]["database"] = []
-        self.assertTrue(any("source.database" in error for error in check_site(site)))
+        with self.assertRaisesRegex(ValueError, "source.database"):
+            source.check_connection(site, Path("."))
 
 
 if __name__ == "__main__":

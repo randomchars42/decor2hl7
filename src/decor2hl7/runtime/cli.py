@@ -17,7 +17,7 @@ from .diagnostics import cmd_check_input, cmd_construct
 def _deployment_options(parser: argparse.ArgumentParser, translator: Translator, *, connection: bool = True) -> None:
     parser.add_argument("--deployment", help=translator.text("cli.deployment_help"))
     if connection:
-        parser.add_argument("--site-config", help=translator.text("cli.runtime_site_config_help"))
+        parser.add_argument("--connections", help=translator.text("cli.connections_help"))
 
 
 def _status_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
@@ -41,7 +41,7 @@ def _transform_options(parser: argparse.ArgumentParser, translator: Translator) 
 def _check_input_options(parser: argparse.ArgumentParser, translator: Translator) -> None:
     parser.add_argument("--input", help=translator.text("cli.input_help"))
     parser.add_argument("--report", help=translator.text("cli.transform_report_help"))
-    _deployment_options(parser, translator, connection=False)
+    _deployment_options(parser, translator)
 
 
 def _construct_options(parser: argparse.ArgumentParser, translator: Translator) -> None:

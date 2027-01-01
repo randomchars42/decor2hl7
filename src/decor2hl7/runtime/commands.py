@@ -22,21 +22,21 @@ def _parse_since(value: str | None) -> dt.date | None:
 def cmd_transform(args: argparse.Namespace) -> int:
     return execution.transform_documents(
         workspace_root(args), input_override=args.input,
-        deployment_override=args.deployment, site_config_override=args.site_config,
+        deployment_override=args.deployment, connection_override=args.connections,
         report_path=args.report,
     )
 
 
 def cmd_send(args: argparse.Namespace) -> int:
     return execution.send_documents(
-        workspace_root(args), files=args.files, deployment_override=args.deployment, site_config_override=args.site_config
+        workspace_root(args), files=args.files, deployment_override=args.deployment, connection_override=args.connections
     )
 
 
 def cmd_run(args: argparse.Namespace) -> int:
     return execution.run_documents(
         workspace_root(args), input_override=args.input,
-        deployment_override=args.deployment, site_config_override=args.site_config,
+        deployment_override=args.deployment, connection_override=args.connections,
         send=args.send,
     )
 
@@ -44,7 +44,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_extract_source(args: argparse.Namespace) -> int:
     return execution.extract_source_snapshot(
         workspace_root(args), output_path=args.output, since=_parse_since(args.since),
-        deployment_override=args.deployment, site_config_override=args.site_config, output_language=args.output_language,
+        deployment_override=args.deployment, connection_override=args.connections, output_language=args.output_language,
     )
 
 
@@ -52,7 +52,7 @@ def cmd_run_source(args: argparse.Namespace) -> int:
     return execution.run_source(
         workspace_root(args), since=_parse_since(args.since),
         snapshot_output=args.snapshot_output, deployment_override=args.deployment,
-        site_config_override=args.site_config, limit=args.limit,
+        connection_override=args.connections, limit=args.limit,
         dry_run=args.dry_run, send=args.send, output_language=args.output_language,
     )
 

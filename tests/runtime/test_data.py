@@ -5,9 +5,10 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from decor2hl7.lib.records import _ensure_occurrence
+from decor2hl7.lib.records import ensure_occurrence
 from decor2hl7.runtime.normalize import normalize_input_value
-from decor2hl7.site.validation import input_mapping_errors
+from decor2hl7.lib.site_config import check_aliases
+from tests.input_helpers import csv_site
 from decor2hl7.lib.records import field_value
 from decor2hl7.lib.input_values import normalize_value
 from decor2hl7.runtime import input as data
@@ -18,10 +19,10 @@ from decor2hl7.lib.transforms import OMIT, apply_transform
 
 class DataPipelineTests(unittest.TestCase):
     def test_occurrence_builder_rejects_invalid_internal_shape(self) -> None:
-        with self.assertRaisesRegex(ValueError, "at least one repeat"):
-            _ensure_occurrence({}, [], [], "records", 1)
         with self.assertRaisesRegex(ValueError, "keys must match"):
-            _ensure_occurrence({}, ["encounters"], [], "records", 1)
+            ensure_occurrence({}, (), [])
+        with self.assertRaisesRegex(ValueError, "keys must match"):
+            ensure_occurrence({}, ("encounters",), [])
 
     def test_quantity_unit_accepts_german_hour_label_for_ucum_h(self) -> None:
         field = {"type": "quantity", "unit": "Stunden"}
@@ -145,7 +146,7 @@ class DataPipelineTests(unittest.TestCase):
                     },
                 },
             }
-            csv_mapping = {"join": {"column": "case_id"}, "fields": {
+            csv_mapping: dict[str, Any] = {"join": {"column": "case_id"}, "fields": {
                 "diagnoses.sequence": {
                     "source": "diagnoses", "column": "leading", "parse_as": "boolean",
                     "transform": {
@@ -153,20 +154,20 @@ class DataPipelineTests(unittest.TestCase):
                         "map": {"true": 1, "false": None},
                     },
                 },
-                "diagnoses.icd": "diagnoses:icd",
-                "diagnoses.text": "diagnoses:text",
+                "diagnoses.icd": {"source": "diagnoses", "column": "icd"},
+                "diagnoses.text": {"source": "diagnoses", "column": "text"},
             }}
             site = {"input": {
                 "case_source": "cases",
                 "sources": {
-                    "cases": {"file": "cases.csv", "cardinality": "1:1"},
+                    "cases": {"path": "cases.csv", "cardinality": "1:1"},
                     "diagnoses": {
-                        "file": "diagnoses.csv", "cardinality": "1:n",
+                        "path": "diagnoses.csv", "cardinality": "1:n", "occurrences": {"diagnoses": "icd"},
                         "primary": {"column": "leading", "required": False},
                     },
                 },
             }}
-            record = data.ingest(raw, model, csv_mapping, {"fields": {}}, site)[0]
+            record = data.ingest(raw, model, csv_site(site, csv_mapping["fields"], csv_mapping["join"]["column"]))[0]
             self.assertEqual(
                 field_value(record, "diagnoses.sequence", model["fields"]["diagnoses.sequence"]),
                 [1, None],
@@ -178,8 +179,9 @@ class DataPipelineTests(unittest.TestCase):
             self.assertFalse(record["problems"])
 
     def test_codes_mapping_must_resolve_to_canonical_value(self) -> None:
-        errors = input_mapping_errors({"fields": {"status": {"accepted_values": {"active": {"code": "A"}}}}}, {"fields": {"status": None}}, {"fields": {"status": {"1": "typo"}}})
-        self.assertTrue(any("unknown canonical value" in error for error in errors))
+        with self.assertRaisesRegex(ValueError, "unknown canonical value"):
+            check_aliases("status", {"1": "typo"}, {"accepted_values": {"active": {"code": "A"}}})
+
 
     def test_unbound_code_accepts_explicit_site_code_identity(self) -> None:
         field = {"type": "code", "accepted_values": {}}
@@ -190,8 +192,7 @@ class DataPipelineTests(unittest.TestCase):
                 "displayName": "Local procedure",
             },
         }
-        errors = input_mapping_errors({"fields": {"procedure": field}}, {"fields": {"procedure": None}}, {"fields": {"procedure": translation}})
-        self.assertEqual(errors, [])
+        check_aliases("procedure", translation, field)
         value = normalize_value("LOCAL", field, translation, {})
         self.assertEqual(value["code"], "LOCAL")
         self.assertEqual(
@@ -207,9 +208,7 @@ class DataPipelineTests(unittest.TestCase):
                 data.ingest(
                     raw,
                     {"fields": {"x": {"type": "text"}}},
-                    {"join": {"column": "patient_id"}, "fields": {"x": "cases:value"}},
-                    {"fields": {}},
-                    {"input": {"case_source": "cases", "sources": {"cases": {"file": "cases.csv", "cardinality": "1:1"}}}},
+                    {"input": {"adapter": "csv", "record_key": "patient_id", "fields": {"x": {"source": "cases", "column": "value"}}, "case_source": "cases", "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}}}},
                 )
 
     def test_csv_duplicate_one_to_one_key_is_fatal(self) -> None:
@@ -220,9 +219,7 @@ class DataPipelineTests(unittest.TestCase):
                 data.ingest(
                     raw,
                     {"fields": {"x": {"type": "text"}}},
-                    {"join": {"column": "patient_id"}, "fields": {"x": "cases:value"}},
-                    {"fields": {}},
-                    {"input": {"case_source": "cases", "sources": {"cases": {"file": "cases.csv", "cardinality": "1:1"}}}},
+                    {"input": {"adapter": "csv", "record_key": "patient_id", "fields": {"x": {"source": "cases", "column": "value"}}, "case_source": "cases", "sources": {"cases": {"path": "cases.csv", "cardinality": "1:1"}}}},
                 )
 
     def test_csv_orphan_detail_key_is_fatal(self) -> None:
@@ -231,13 +228,13 @@ class DataPipelineTests(unittest.TestCase):
             (raw / "cases.csv").write_text("patient_id,value\nP1,a\n", encoding="utf-8")
             (raw / "detail.csv").write_text("patient_id,item\nP2,x\n", encoding="utf-8")
             model = {"fields": {"x": {"type": "text"}, "d": {"type": "text", "repeat": "g"}}}
-            mapping = {"join": {"column": "patient_id"}, "fields": {"x": "cases:value", "d": "detail:item"}}
+            mapping: dict[str, Any] = {"join": {"column": "patient_id"}, "fields": {"x": {"source": "cases", "column": "value"}, "d": {"source": "detail", "column": "item"}}}
             site = {"input": {"case_source": "cases", "sources": {
-                "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                "detail": {"file": "detail.csv", "cardinality": "1:n"},
+                "cases": {"path": "cases.csv", "cardinality": "1:1"},
+                "detail": {"path": "detail.csv", "cardinality": "1:n"},
             }}}
             with self.assertRaisesRegex(ValueError, "absent from case source"):
-                data.ingest(raw, model, mapping, {"fields": {}}, site)
+                data.ingest(raw, model, csv_site(site, mapping["fields"], mapping["join"]["column"]))
 
     def test_uncoded_code_option_stays_target_neutral_until_transformed(self) -> None:
         field = {"type": "code", "accepted_values": {"Label": {"display_name": "Label"}, "Coded": {"code": "A", "code_system": "9", "display_name": "Coded"}}}
@@ -323,10 +320,7 @@ class DataPipelineTests(unittest.TestCase):
 
     def test_quantity_validation_checks_each_range_bound(self) -> None:
         problems = validate.validate_record(
-            {"values": {"dose": {
-                "low": {"value": 0, "unit": "mg"},
-                "high": {"value": 12, "unit": "mg"},
-            }}},
+            {'data': {'dose': {'low': {'value': 0, 'unit': 'mg'}, 'high': {'value': 12, 'unit': 'mg'}}}},
             {"fields": {"dose": {
                 "type": "quantity", "min_value": 1, "max_value": 10,
                 "repeat_chain": [],
@@ -354,31 +348,31 @@ class DataPipelineTests(unittest.TestCase):
                     "med.route": {"type": "text", "repeat": "med", "required": False},
                 }
             }
-            csv_mapping = {
+            csv_mapping: dict[str, Any] = {
                 "join": {"column": "patient_id"},
                 "fields": {
-                    "med.drug": "medications:drug",
-                    "med.route": "medications:route",
+                    "med.drug": {"source": "medications", "column": "drug"},
+                    "med.route": {"source": "medications", "column": "route"},
                 },
             }
             site = {
                 "input": {
                     "case_source": "cases",
                     "sources": {
-                        "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                        "medications": {"file": "medications.csv", "cardinality": "1:n"},
+                        "cases": {"path": "cases.csv", "cardinality": "1:1"},
+                        "medications": {"path": "medications.csv", "cardinality": "1:n", "occurrences": {"med": "drug"}},
                     },
                     "empty_is_null": True,
                 },
                 "null_flavor": {"missing_required": "NI"},
             }
-            records = data.ingest(raw, model, csv_mapping, {"fields": {}}, site)
-            rows = records[0]["instances"]["med"]
-            self.assertEqual(rows[0]["values"]["med.drug"], "A")
-            self.assertIsNone(rows[0]["values"]["med.route"])
-            self.assertEqual(rows[1]["values"]["med.drug"], "B")
-            self.assertEqual(rows[1]["values"]["med.route"], "oral")
-            self.assertNotIn("med.drug", records[0]["values"])
+            records = data.ingest(raw, model, csv_site(site, csv_mapping["fields"], csv_mapping["join"]["column"]))
+            rows = records[0]["data"]["med"]
+            self.assertEqual(rows[0]["data"]["drug"], "A")
+            self.assertIsNone(rows[0]["data"].get("route"))
+            self.assertEqual(rows[1]["data"]["drug"], "B")
+            self.assertEqual(rows[1]["data"]["route"], "oral")
+            self.assertNotIn("med.drug", records[0]["data"])
 
 
     def test_nested_occurrence_keys_preserve_independent_repetition(self) -> None:
@@ -394,14 +388,14 @@ class DataPipelineTests(unittest.TestCase):
                 "med.drug": {"type": "text", "repeat": "med", "repeat_chain": ["med"]},
                 "med.dose.amount": {"type": "integer", "repeat": "med.dose", "repeat_chain": ["med", "med.dose"]},
             }}
-            csv_map = {"join": {"column": "patient_id"}, "fields": {
-                "med.drug": "details:drug", "med.dose.amount": "details:dose",
+            csv_map: dict[str, Any] = {"join": {"column": "patient_id"}, "fields": {
+                "med.drug": {"source": "details", "column": "drug"}, "med.dose.amount": {"source": "details", "column": "dose"},
             }}
             site = {"input": {"case_source": "cases", "sources": {
-                "cases": {"file": "cases.csv", "cardinality": "1:1"},
-                "details": {"file": "details.csv", "cardinality": "1:n", "occurrence_keys": {"med": "med_id", "med.dose": "dose_id"}},
+                "cases": {"path": "cases.csv", "cardinality": "1:1"},
+                "details": {"path": "details.csv", "cardinality": "1:n", "occurrences": {"med": "med_id", "med.dose": "dose_id"}},
             }}}
-            records = data.ingest(raw, model, csv_map, {"fields": {}}, site)
+            records = data.ingest(raw, model, csv_site(site, csv_map["fields"], csv_map["join"]["column"]))
             self.assertEqual(field_value(records[0], "med.drug", model["fields"]["med.drug"]), ["A", "B"])
             self.assertEqual(field_value(records[0], "med.dose.amount", model["fields"]["med.dose.amount"]), [[1, 2], [3]])
 

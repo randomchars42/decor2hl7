@@ -81,8 +81,10 @@ WORKSPACE/
 ├── spec/<release>/                  fetched cache and transaction closures
 ├── model/<release>/<transaction>/   generated models, audit data, and proposal
 ├── mapping/<release>/<transaction>/ reviewed portable target mapping
-├── site/<release>/                  deployment and transaction input configuration
+├── site/<release>/<transaction>/    authored site.json and optional SQL
+├── portable/                        specification execution files
 ├── deployment/                      checked runtime products
+├── connections.json                 private runtime connections (optional)
 ├── test/<release>/<transaction>/    isolated mapping verification
 ├── out/<release>/<transaction>/     generated runtime documents
 └── state/                           SQLite lineage, snapshots, runs, quarantine
@@ -142,7 +144,7 @@ decor2hl7-spec compile-template --output portable
 # Stage 2: site configuration, once per site
 #
 
-# Author site.json, csv-mapping.json and codes-mapping.json yourself.
+# Author site.json and any required SQL yourself.
 # No source data or mapping guesses are needed.
 decor2hl7-site check-site
 
@@ -176,7 +178,7 @@ the specification, along with the full compiled models. Stage 2 reads only
 `input-definition.json` for site configuration and passes the template through unchanged.
 Stage 2 accepts `--portable PATH` on all site commands
 (default `ROOT/portable`). Its `compile-deployment` command copies these files
-unchanged and adds checked site policy, input/code mappings and active SQL in
+unchanged and adds checked site.json and active SQL in
 a new deployment directory. No deployment manifest or checksum verification
 is needed. Runtime restores the prepared products without
 compilation. Mapping-fixture verification uses authored normalized records with the runtime construction diagnostic in a disposable directory, then validates actual output through the specification CLI. No site compilation, ingestion or state is involved. Formal dataset and CDA validation
@@ -185,8 +187,8 @@ are separate from execution. Use `decor2hl7-spec validate-dataset REPORT` or
 and `decor2hl7-spec validate-cda XML...` with the selected specification workspace
 for XSD and Schematron. The runtime deployment contains no conformance validators. The default is `ROOT/deployment`; pass
 `--deployment PATH` on any runtime command to use another directory. Local
-connection settings stay in `site/<release>/site.json` or the explicit
-`--site-config PATH`. Recompile to a new directory when SQL, mappings or
+connection settings belong in `ROOT/connections.json` or the explicit
+`--connections PATH`. Previous site and flat record formats are not supported. Recompile to a new directory when SQL, mappings or
 transformation policy change. See
 [Compile a deployment](docs/topics/input-runtime-and-delivery.md#compile-a-deployment).
 

@@ -8,7 +8,8 @@ from ..lib.template import ValueRepresentationKind
 from ..lib.tree import Location
 from .tree import parse_location
 from ..lib.domain import admitted_logical_values
-from ..lib.handoff import check_input_definition, check_template, dataset_index, occurrence_alignments
+from ..lib.handoff import check_input_definition, dataset_index
+from ..lib.execution_template import check_template, occurrence_alignments
 from ..lib.io import json_digest
 from .bindings import compile_bindings, site_requirement_targets, structure_rules
 from .execution_projection import placeholder_constraints, project_template
@@ -82,7 +83,7 @@ def compile_handoff(
     ), requirements)
     dataset, domains = _input_dataset(model)
     binding, tree, narratives = prepared.bindings, prepared.tree, prepared.narratives
-    projected = placeholder_constraints(tree.cda)
+    projected = placeholder_constraints(tree.targets, tree.domains)
     physical_slots = projected["targets"]
     target_domains = projected["terminology_constraints"]
     site_values: dict[str, Any] = {}
@@ -189,9 +190,9 @@ def compile_handoff(
             row["children"] = [particle(child, (*location, index)) for index, child in plan.ordered_children]
         return row
 
-    if len(tree.cda["document"]) != 1:
+    if len(tree.document) != 1:
         raise ValueError("a CDA execution template needs one root")
-    document = particle(tree.cda["document"][0], (0,))
+    document = particle(tree.document[0], (0,))
     def check_placements(node: Mapping[str, Any]) -> set[str]:
         present = {node["id"], *(attribute["id"] for attribute in node.get("attributes", []))}
         for child in node.get("children", []):

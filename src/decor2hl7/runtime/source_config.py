@@ -1,8 +1,7 @@
-"""Shared source settings and query paths, without opening a connection."""
+"""Runtime database connection settings."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Mapping
 
 from ..i18n import Translator
@@ -41,9 +40,3 @@ def odbc_config_error(config: Mapping[str, Any], translator: Translator) -> str 
         ):
             return translator.text("ui.odbc_setting_requires_text", field=field)
     return None
-
-
-def query_path(site_dir: Path, name: str, configured: Any) -> Path:
-    value = str(configured or f"sql/{name}.sql")
-    path = Path(value).expanduser()
-    return path.resolve() if path.is_absolute() else (site_dir / path).resolve()

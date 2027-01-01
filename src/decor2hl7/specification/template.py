@@ -12,10 +12,10 @@ from ..lib.handoff import INPUT_DEFINITION, TEMPLATE
 from .handoff import compile_handoff
 from ..cli_support import workspace_root
 from .cda_contracts import cda_model
-from ..lib.contracts import dataset_model
+from .dataset_contract import dataset_model
 from .contracts import target_mapping
 from ..i18n import message as _msg
-from ..lib.paths import selected_release, selected_transaction
+from .workspace import selected_release, selected_transaction
 from .workspace import transaction_model_dir
 from ..ui import out as _out
 

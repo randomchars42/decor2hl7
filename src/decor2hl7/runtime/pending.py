@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from typing import NoReturn, TypedDict, TypeGuard
 
-from ..lib.contracts import JsonObject, is_json
+from ..lib.json_types import JsonObject, is_json
 from ..i18n import message as _msg
 from ..lib.io import sha256_file
 from ..lib.io import load_json

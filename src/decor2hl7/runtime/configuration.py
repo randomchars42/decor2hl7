@@ -7,12 +7,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ..lib.io import explicit_path
-from ..lib.paths import site_paths
-from ..lib.contracts import SiteConfig, site_config
 from .deployment import Deployment, load_deployment
 from ..i18n import message as _msg
-from ..lib.source_config import ODBC_LOGIN_FIELDS
-from ..lib.transport_config import configuration_error
+from .source_config import ODBC_LOGIN_FIELDS
+from .transport_config import configuration_error
 from ..lib.io import load_json
 from .state import state_dir
 from ..lib.paths import transaction_out_dir
@@ -35,8 +33,9 @@ def outside_deployment(path: Path, directory: Path) -> None:
 class RuntimeDeployment:
     directory: Path
     compiled: Deployment
-    site: SiteConfig
+    site: dict[str, Any]
     connection_dir: Path
+    input_directory: str | None
 
     @property
     def release(self) -> Mapping[str, Any]:
@@ -47,58 +46,43 @@ class RuntimeDeployment:
         return self.compiled.transaction
 
 
-def _connection_policy(
-    compiled: SiteConfig, local: Mapping[str, Any],
-) -> SiteConfig:
-    """Only connection fields remain live; all transformation policy is frozen."""
-    site: dict[str, Any] = dict(compiled)
-    source = dict(compiled.get("source") or {})
-    adapter = source.get("adapter")
-    local_source = local.get("source", {})
-    if local_source is None:
-        local_source = {}
-    if not isinstance(local_source, Mapping):
-        raise ValueError(_msg("ui.deployment_local_object", field="source"))
-    if "adapter" in local_source and local_source["adapter"] != adapter:
-        raise ValueError(_msg("ui.deployment_adapter_mismatch", field="source"))
-    if adapter in ("sqlite", "odbc"):
-        fields = ("database",) if adapter == "sqlite" else ("database", "dsn_env", *ODBC_LOGIN_FIELDS)
-        source.update({key: local_source[key] for key in fields if key in local_source})
-        site["source"] = source
-
-    pinned_transport = dict(compiled.get("transport", {}))
-    local_transport = local.get("transport", {})
-    if not isinstance(local_transport, Mapping):
-        raise ValueError(_msg("ui.deployment_local_object", field="transport"))
-    if "adapter" in local_transport and local_transport["adapter"] != pinned_transport.get("adapter", "http-post"):
-        raise ValueError(_msg("ui.deployment_adapter_mismatch", field="transport"))
-    # Retain unknown local transport keys for the existing closed contract to
-    # reject, but do not let local data change the compiled adapter or timeout.
-    site["transport"] = {
-        **{key: value for key, value in local_transport.items() if key not in ("adapter", "timeout")},
-        **pinned_transport,
-    }
-    result = site_config(site)
-    error = configuration_error(result, require_destination=False)
-    if error:
-        raise ValueError(error)
-    return result
+def _connection_policy(compiled: Mapping[str, Any], local: Mapping[str, Any]) -> dict[str, Any]:
+    """Attach only local connections, never static mappings or policy overrides."""
+    from ..lib.handoff import shape, object_at
+    shape(local, "connections.json", "", "source transport input_directory")
+    site = dict(compiled)
+    adapter = compiled["input"]["adapter"]
+    local_source = object_at(local.get("source", {}), "connections.source")
+    fields = "database" if adapter == "sqlite" else "database dsn_env " + " ".join(ODBC_LOGIN_FIELDS) if adapter == "odbc" else ""
+    shape(local_source, "connections.source", "", fields)
+    site["source"] = local_source
+    pinned = compiled.get("transport", {})
+    local_transport = object_at(local.get("transport", {}), "connections.transport")
+    shape(local_transport, "connections.transport", "", "url headers directory")
+    if local_transport and not pinned:
+        raise ValueError("a local transport requires a declared deployment adapter")
+    if pinned:
+        site["transport"] = {**local_transport, **pinned}
+        if error := configuration_error(site, require_destination=False):
+            raise ValueError(error)
+    return site
 
 
 def admit_deployment(
     root: Path, deployment_override: str | Path | None = None,
-    site_config_override: str | Path | None = None,
+    connection_override: str | Path | None = None,
 ) -> RuntimeDeployment:
     directory = deployment_directory(root, deployment_override)
     compiled = load_deployment(directory)
-    _, _, _, local_path = site_paths(
-        root, compiled.release, compiled.transaction, site_config_override,
-    )
-    local = load_json(local_path) if local_path.exists() or site_config_override is not None else {}
+    local_path = explicit_path(connection_override) if connection_override is not None else root / "connections.json"
+    local = load_json(local_path) if local_path.exists() or connection_override is not None else {}
     site = _connection_policy(compiled.site, local)
     outside_deployment(state_dir(root), directory)
     outside_deployment(transaction_out_dir(root, compiled.release, compiled.transaction), directory)
     transport = site.get("transport", {})
     if transport.get("adapter") == "spool" and transport.get("directory"):
         outside_deployment(root / Path(str(transport["directory"])).expanduser(), directory)
-    return RuntimeDeployment(directory, compiled, site, local_path.parent)
+    input_directory = local.get("input_directory")
+    if input_directory is not None and not isinstance(input_directory, str):
+        raise ValueError("connections.input_directory must be text")
+    return RuntimeDeployment(directory, compiled, site, local_path.parent, input_directory)

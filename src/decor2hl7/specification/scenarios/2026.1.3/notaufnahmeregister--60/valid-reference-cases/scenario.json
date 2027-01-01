@@ -88,22 +88,18 @@
     }
   },
   "site": {
-    "cda": {
-      "values": {
-        "CDAconfidentialityCode.confidentialityCode": {
-          "code": "N",
-          "codeSystem": "2.16.840.1.113883.5.25",
-          "displayName": "normal"
-        },
-        "CDAlanguageCode.languageCode": "de-DE"
+    "values": {
+      "CDAconfidentialityCode.confidentialityCode": {
+        "code": "N",
+        "codeSystem": "2.16.840.1.113883.5.25",
+        "displayName": "normal"
       },
-      "fallback_if_active": {
-        "Medikation.moodCode": "EVN",
-        "Medikation.statusCode": "completed",
-        "UVSubordinateadministration.moodCode": "EVN",
-        "UVSubordinateadministration.statusCode": "completed",
-        "CDAauthor.assignedPerson::PersonElements.name": "decor2hl7user"
-      }
+      "CDAlanguageCode.languageCode": "de-DE",
+      "Medikation.moodCode": "EVN",
+      "Medikation.statusCode": "completed",
+      "UVSubordinateadministration.moodCode": "EVN",
+      "UVSubordinateadministration.statusCode": "completed",
+      "CDAauthor.assignedPerson::PersonElements.name": "decor2hl7user"
     }
   },
   "codes": {

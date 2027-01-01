@@ -70,8 +70,8 @@ durable fixes in this repository.
 ## Working rules
 
 - Preserve the three ownership boundaries: portable target mappings belong to
-  the specification workflow, CSV/code/site configuration belongs to the local
-  site workflow, and runtime consumes the compiled deployment with local connections.
+  the specification workflow, one authored site.json and any SQL belongs to the local site workflow, and
+  runtime consumes the compiled deployment with private connections.json.
   Stage 1 publishes only the canonical input definition and execution
   template. Stage 2 reads the input definition and packages both files unchanged;
   it needs no full dataset/CDA models, reviewed mapping,

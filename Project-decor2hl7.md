@@ -69,7 +69,7 @@ owns extraction SQL,
 filenames, joins, CSV columns, parsing, local code and unit aliases, occurrence
 keys, identifiers, timezone, and other deployment policy.
 
-Its explicitly authored inputs live under `site/`. No CSV or SQL mapping proposals are generated. `check-site` checks the configuration and SQL files without opening a connection or reading source data. They may not modify the reviewed portable
+Its explicitly authored inputs live in one `site/<release>/<transaction>/site.json` and optional SQL files. No CSV or SQL mapping proposals are generated. `check-site` checks the configuration and SQL files without opening a connection or reading source data. They may not modify the reviewed portable
 target mapping. The site-owned `compile-deployment` command copies the portable
 execution files unchanged and adds reviewed input policy and SQL to a new
 deployment directory, without connection credentials, a deployment manifest
@@ -78,7 +78,7 @@ or product checksums.
 ### Runtime and operation
 
 Runtime combines one immutable input snapshot, a compiled deployment,
-and local connection settings. An optional bounded database stage creates that
+and runtime-only `connections.json` settings. An optional bounded database stage creates that
 snapshot without clinical normalization. The common runtime then ingests,
 normalizes, checks value conversion and construction, maps, renders, delivers, and commits SQLite change and
 lineage state. Runtime does not perform specification discovery or compilation. `check-input` checks normalization using the deployment, without construction, delivery or state.
@@ -108,7 +108,8 @@ WORKSPACE/
 ├── model/                         generated compiled models and evidence
 ├── mapping/                       portable reviewed target mapping
 ├── portable/                      specification-compiled execution files
-├── site/                          deployment-specific input configuration
+├── site/                          authored site.json and optional SQL
+├── connections.json               private runtime connections (optional)
 ├── deployment/                    compiled, immutable runtime products
 ├── test/                          disposable mapping verification
 ├── out/                           generated runtime output

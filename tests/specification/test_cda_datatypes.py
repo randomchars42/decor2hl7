@@ -1,14 +1,17 @@
 from __future__ import annotations
+from tests.input_helpers import data_from_paths
 
 import tempfile
 import unittest
+from dataclasses import replace
+from decor2hl7.specification.bindings import compile_bindings
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 import xml.etree.ElementTree as ET
 
 from decor2hl7.specification import validation as validate
 from decor2hl7.specification.validation import non_null_requirement_problems
-from decor2hl7.lib.contracts import JsonObject
+from decor2hl7.lib.json_types import JsonObject
 from tests.render_helpers import emit
 from decor2hl7.specification import tree as cda
 from decor2hl7.specification.compile.datatypes import (
@@ -157,17 +160,14 @@ class CdaDatatypeTests(unittest.TestCase):
 
             evidence: dict[str, Any] = {}
             invalid_xml, _ = emit(
-                {"key": "P1", "instances": {}, "values": {"event": "2026-09-05T12:00:00Z"}},
+                {'key': 'P1', 'data': {'event': '2026-09-05T12:00:00Z'}},
                 model, compiled, {"fields": {"event": parent_name}}, {},
                 validation_evidence=evidence,
             )
             errors, _ = validate.validate_render_evidence(ET.fromstring(invalid_xml), compiled, evidence["cda_evidence"])
             self.assertTrue(any("not(@value and hl7:*)" in error for error in errors))
             payload, problems = emit(
-                {
-                    "key": "P1", "instances": {},
-                    "values": {"event": "2026-09-05T12:00:00Z"},
-                },
+                {'key': 'P1', 'data': {'event': '2026-09-05T12:00:00Z'}},
                 model, compiled, low_mapping, {},
             )
             self.assertEqual(problems, [])
@@ -216,13 +216,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 {"low": low_name, "high": high_name},
             )
             payload, problems = emit(
-                {"key": "P1", "instances": {}, "values": {"dose": [
-                    {"value": 2, "unit": "mg"},
-                    {
-                        "low": {"value": 3, "unit": "mg"},
-                        "high": {"value": 5, "unit": "mg"},
-                    },
-                ]}},
+                {'key': 'P1', 'data': {'dose': [{'value': 2, 'unit': 'mg'}, {'low': {'value': 3, 'unit': 'mg'}, 'high': {'value': 5, 'unit': 'mg'}}]}},
                 model, compiled, {"fields": {"dose": parent_name}}, {},
             )
             self.assertEqual(problems, [])
@@ -316,10 +310,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertTrue(all(choice["max"] == 1 for choice in choices))
 
             payload, problems = emit(
-                {
-                    "key": "P1", "instances": {},
-                    "values": {"timing.start": "2026-09-03T10:15:00Z"},
-                },
+                {'key': 'P1', 'data': {'timing': {'start': '2026-09-03T10:15:00Z'}}},
                 model, compiled, {"fields": {"timing.start": low_name}}, {},
             )
             self.assertEqual(problems, [])
@@ -345,13 +336,7 @@ class CdaDatatypeTests(unittest.TestCase):
             }}
             with self.assertRaisesRegex(ValueError, "conflicting compiled datatype choices"):
                 emit(
-                    {
-                        "key": "P1", "instances": {},
-                        "values": {
-                            "timing.start": "2026-09-03T10:15:00Z",
-                            "timing.period": {"value": "8", "unit": "h"},
-                        },
-                    },
+                    {'key': 'P1', 'data': {'timing': {'start': '2026-09-03T10:15:00Z', 'period': {'value': '8', 'unit': 'h'}}}},
                     conflict_model, compiled, {"fields": {
                         "timing.start": low_name,
                         "timing.period": period_name,
@@ -415,9 +400,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {"key": "P1", "values": {"timing.event": {
-                    "code": "CM", "codeSystem": "2.16.840.1.113883.5.139",
-                }}, "instances": {}},
+                {'key': 'P1', 'data': {'timing': {'event': {'code': 'CM', 'codeSystem': '2.16.840.1.113883.5.139'}}}},
                 {**model, "fields": {
                     **model["fields"],
                     "timing.event": {
@@ -461,7 +444,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
             evidence: dict[str, Any] = {}
             invalid_xml, _ = emit(
-                {"key": "P1", "instances": {}, "values": {"timing.offset": {"value": "30", "unit": "min"}}},
+                {'key': 'P1', 'data': {'timing': {'offset': {'value': '30', 'unit': 'min'}}}},
                 model, compiled, manual, {}, validation_evidence=evidence,
             )
             errors, _ = validate.validate_render_evidence(ET.fromstring(invalid_xml), compiled, evidence["cda_evidence"])
@@ -487,13 +470,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 [],
             )
             payload, problems = emit(
-                {
-                    "key": "P1", "instances": {},
-                    "values": {
-                        "timing.event": {"code": "ACM"},
-                        "timing.offset": {"value": "30", "unit": "min"},
-                    },
-                },
+                {'key': 'P1', 'data': {'timing': {'event': {'code': 'ACM'}, 'offset': {'value': '30', 'unit': 'min'}}}},
                 paired_model, compiled, paired, {},
             )
             self.assertEqual(problems, [])
@@ -577,7 +554,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
             self.assertFalse(target["writable"])
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -639,16 +616,12 @@ class CdaDatatypeTests(unittest.TestCase):
             ))
             with self.assertRaisesRegex(ValueError, "mandatory CDA element"):
                 emit(
-                    {"key": "P1", "values": {}, "instances": {}},
+                    {'key': 'P1', 'data': {}},
                     model, compiled, {"fields": {}}, {},
                 )
 
             payload, problems = emit(
-                {
-                    "key": "P1",
-                    "values": {"status": {"code": "completed", "codeSystem": "1.2.3"}},
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'status': {'code': 'completed', 'codeSystem': '1.2.3'}}},
                 model, compiled, {"fields": {"status": target_name}}, {},
             )
             self.assertEqual(problems, [])
@@ -682,7 +655,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertNotIn("compiled_default", target)
             with self.assertRaisesRegex(ValueError, "mandatory CDA element"):
                 emit(
-                    {"key": "P1", "values": {}, "instances": {}},
+                    {'key': 'P1', 'data': {}},
                     model, compiled, {"fields": {}}, {},
                 )
 
@@ -712,16 +685,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertEqual(text_target["content_role"], "coded_original_text")
             tree = cda.compile_tree(compiled)
 
-            record: dict[str, Any] = {
-                "key": "P1",
-                "values": {
-                    "coded": {
-                        "raw": "Original wording", "canonical": "X",
-                        "code": "X", "codeSystem": "1.2.3",
-                    },
-                },
-                "instances": {},
-            }
+            record: dict[str, Any] = {'key': 'P1', 'data': {'coded': {'raw': 'Original wording', 'canonical': 'X', 'code': 'X', 'codeSystem': '1.2.3'}}}
             payload, problems = emit(
                 record, model, compiled, {"fields": {"coded": value_name}}, {}, tree_plan=tree,
             )
@@ -731,7 +695,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
             self.assertIsNone(original)
 
-            record["values"]["wording"] = "Reviewed wording"
+            record["data"]["wording"] = "Reviewed wording"
             payload, _ = emit(
                 record, model, compiled,
                 {"fields": {"coded": value_name, "wording": text_name}}, {}, tree_plan=tree,
@@ -750,7 +714,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 },
             ):
                 with self.subTest(coded=coded):
-                    record["values"]["coded"] = coded
+                    record["data"]["coded"] = coded
                     payload, problems = emit(
                         record, model, compiled,
                         {"fields": {"coded": value_name}}, {}, tree_plan=tree,
@@ -762,7 +726,7 @@ class CdaDatatypeTests(unittest.TestCase):
 
             # An explicit reviewed text assignment still wins, even when it
             # repeats the display name.
-            record["values"]["wording"] = "Example"
+            record["data"]["wording"] = "Example"
             payload, problems = emit(
                 record, model, compiled,
                 {"fields": {"coded": value_name, "wording": text_name}}, {}, tree_plan=tree,
@@ -852,14 +816,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {
-                    "key": "P1",
-                    "values": {
-                        "product.code": {"raw": "12345678"},
-                        "product.name": "Example medicine",
-                    },
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'product': {'code': {'raw': '12345678'}, 'name': 'Example medicine'}}},
                 model, compiled, mapping_cfg, {},
             )
             self.assertEqual(problems, [])
@@ -872,11 +829,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertIsNone(code.find("{urn:hl7-org:v3}originalText"))
 
             payload, problems = emit(
-                {
-                    "key": "P2",
-                    "values": {"product.name": "Uncoded preparation"},
-                    "instances": {},
-                },
+                {'key': 'P2', 'data': {'product': {'name': 'Uncoded preparation'}}},
                 model, compiled, mapping_cfg, {},
             )
             self.assertEqual(problems, [])
@@ -905,7 +858,7 @@ class CdaDatatypeTests(unittest.TestCase):
             }
             compiled = compile_cda([source], model)
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -943,7 +896,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertNotIn("compiled_default", target)
             with self.assertRaisesRegex(ValueError, "mandatory CDA element"):
                 emit(
-                    {"key": "P1", "values": {}, "instances": {}},
+                    {'key': 'P1', 'data': {}},
                     model, compiled, {"fields": {}}, {},
                 )
 
@@ -966,7 +919,7 @@ class CdaDatatypeTests(unittest.TestCase):
             target_name, target = target_at(compiled, "/hl7:value")
 
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -989,7 +942,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 example_default
             )
             payload, _ = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             value = find_required(ET.fromstring(payload), f"{{{HL7}}}value")
@@ -1001,7 +954,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertNotIn("code", value.attrib)
 
             payload, _ = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled,
                 {
                     "fields": {},
@@ -1043,7 +996,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 [source], model, core_definition_paths=[schema]
             )
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1080,7 +1033,7 @@ class CdaDatatypeTests(unittest.TestCase):
             site = {"identifiers": {"document_root": "1.2.3.4"}}
 
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, mapping, site,
             )
             self.assertEqual(problems, [])
@@ -1089,10 +1042,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {"facts": [
-                    {"key": "1", "values": {"fact": "one"}, "instances": {}},
-                    {"key": "2", "values": {"fact": "two"}, "instances": {}},
-                ]}},
+                {'key': 'P1', 'data': {'facts': [{'key': '1', 'data': {'fact': 'one'}}, {'key': '2', 'data': {'fact': 'two'}}]}},
                 model, compiled, mapping, site,
             )
             self.assertEqual(problems, [])
@@ -1129,7 +1079,7 @@ class CdaDatatypeTests(unittest.TestCase):
             mapping = {"fields": {"unknown": target_name}}
 
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, mapping, {},
             )
             self.assertEqual(problems, [])
@@ -1138,7 +1088,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertNotIn("nullFlavor", observation.attrib)
 
             payload, problems = emit(
-                {"key": "P1", "values": {"unknown": "NI"}, "instances": {}},
+                {'key': 'P1', 'data': {'unknown': 'NI'}},
                 model, compiled, mapping, {},
             )
             self.assertEqual(problems, [])
@@ -1147,7 +1097,7 @@ class CdaDatatypeTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "fixed to 'NI'"):
                 emit(
-                    {"key": "P1", "values": {"unknown": "UNK"}, "instances": {}},
+                    {'key': 'P1', 'data': {'unknown': 'UNK'}},
                     model, compiled, mapping, {},
                 )
 
@@ -1179,7 +1129,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 "hl7:ClinicalDocument/hl7:author/hl7:time": "document_generation_time",
             })
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1211,7 +1161,7 @@ class CdaDatatypeTests(unittest.TestCase):
             }
             compiled = compile_cda([source], model)
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1221,7 +1171,7 @@ class CdaDatatypeTests(unittest.TestCase):
             compiled["document"][0]["children"][0]["attributes"] = []
             with self.assertRaisesRegex(ValueError, "required complex CDA element"):
                 emit(
-                    {"key": "P1", "values": {}, "instances": {}},
+                    {'key': 'P1', 'data': {}},
                     model, compiled, {"fields": {}}, {},
                 )
 
@@ -1246,7 +1196,7 @@ class CdaDatatypeTests(unittest.TestCase):
             }
             compiled = compile_cda([source], model)
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}},
                 {"organization": {"oid": "1.2.3.4", "name": "Example ED"}},
             )
@@ -1298,7 +1248,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertFalse(shared["writable"])
 
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}},
                 {"organization": {"oid": "1.2.3.4", "name": "Example ED"}},
             )
@@ -1363,10 +1313,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {
-                    "key": "P1", "values": {"value": "left only"},
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'value': 'left only'}},
                 model,
                 compiled,
                 {"fields": {"value": left_name}},
@@ -1410,7 +1357,7 @@ class CdaDatatypeTests(unittest.TestCase):
             compiled = compile_cda([source], model)
             value_target, _ = target_at(compiled, "/hl7:observation/hl7:value")
             payload, problems = emit(
-                {"key": "P1", "values": {"fact": "mapped fact"}, "instances": {}},
+                {'key': 'P1', 'data': {'fact': 'mapped fact'}},
                 model, compiled, {"fields": {"fact": value_target}}, {},
             )
             self.assertEqual(problems, [])
@@ -1476,15 +1423,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 ]}},
             }
             payload, problems = emit(
-                {
-                    "key": "P1", "values": {
-                        "mapped": "existing", "mri": {"canonical": "Head"},
-                    },
-                    "instances": {"xray": [
-                        {"values": {"xray.region": {"canonical": "Chest"}}, "instances": {}},
-                        {"values": {"xray.region": {"canonical": "Pelvis"}}, "instances": {}},
-                    ]},
-                },
+                {'key': 'P1', 'data': {'mapped': 'existing', 'mri': {'canonical': 'Head'}, 'xray': [{'key': 'fixture-1', 'data': {'region': {'canonical': 'Chest'}}}, {'key': 'fixture-2', 'data': {'region': {'canonical': 'Pelvis'}}}]}},
                 model, compiled, mapping, {},
             )
             self.assertEqual(problems, [])
@@ -1571,21 +1510,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {
-                    "key": "P1", "values": {},
-                    "instances": {"medications": [
-                        {
-                            "key": "1",
-                            "values": {"dose": "10 mg", "product": "Drug A"},
-                            "instances": {},
-                        },
-                        {
-                            "key": "2",
-                            "values": {"product": "Drug B"},
-                            "instances": {},
-                        },
-                    ]},
-                },
+                {'key': 'P1', 'data': {'medications': [{'key': '1', 'data': {'dose': '10 mg', 'product': 'Drug A'}}, {'key': '2', 'data': {'product': 'Drug B'}}]}},
                 model,
                 compiled,
                 {"fields": {"dose": text_name, "product": code_name}},
@@ -1639,7 +1564,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertEqual(realm["fixed"], {"value": "DE"})
             self.assertFalse(realm["writable"])
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1662,7 +1587,7 @@ class CdaDatatypeTests(unittest.TestCase):
             }
             compiled = compile_cda([source], model)
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1695,7 +1620,7 @@ class CdaDatatypeTests(unittest.TestCase):
             }
             compiled = compile_cda([source], model)
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1787,7 +1712,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 target_name, target = target_at(compiled, "/hl7:observation/hl7:value")
                 self.assertEqual(target["unit"], unit)
                 payload, problems = emit(
-                    {"key": "P1", "values": {field_path: scalar}, "instances": {}},
+                    {'key': 'P1', 'data': data_from_paths({field_path: scalar})},
                     model, compiled, {"fields": {field_path: target_name}}, {},
                 )
                 self.assertEqual(problems, [])
@@ -1823,7 +1748,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
             self.assertFalse(code_target["writable"])
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -1856,7 +1781,7 @@ class CdaDatatypeTests(unittest.TestCase):
             compiled = compile_cda([source], model)
             target_name, _ = target_at(compiled, "/hl7:value")
             payload, problems = emit(
-                {"key": "P1", "values": {"rate": 12}, "instances": {}},
+                {'key': 'P1', 'data': {'rate': 12}},
                 model, compiled, {"fields": {"rate": target_name}}, {},
             )
             self.assertEqual(problems, [])
@@ -1875,11 +1800,7 @@ class CdaDatatypeTests(unittest.TestCase):
             compiled = compile_cda([source], model)
             target_name, _ = target_at(compiled, "/hl7:value")
             payload, _ = emit(
-                {
-                    "key": "P2",
-                    "values": {"rate": {"value": 90, "unit": "mmHg"}},
-                    "instances": {},
-                },
+                {'key': 'P2', 'data': {'rate': {'value': 90, 'unit': 'mmHg'}}},
                 model, compiled, {"fields": {"rate": target_name}}, {},
             )
             value = find_required(ET.fromstring(payload), f".//{{{HL7}}}value")
@@ -2059,11 +1980,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {
-                    "key": "P1",
-                    "values": {"note": "Rendered once"},
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'note': 'Rendered once'}},
                 {
                     "groups": {},
                     "fields": {
@@ -2212,10 +2129,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertTrue(target["permits_null_flavor"])
 
             payload, problems = emit(
-                {
-                    "key": "P1", "values": {"status": "active"},
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'status': 'active'}},
                 model, compiled, {"fields": {"status": target_name}}, {},
             )
             self.assertEqual(problems, [])
@@ -2260,7 +2174,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {"key": "P1", "values": {"result": "free text"}, "instances": {}},
+                {'key': 'P1', 'data': {'result': 'free text'}},
                 model, compiled, {"fields": {"result": name}}, {},
             )
             self.assertEqual(problems, [])
@@ -2364,14 +2278,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
             self.assertEqual(proposal["fields"]["patient.name.vorname"], given_name)
 
-            record = {
-                "key": "P1",
-                "values": {
-                    "patient.anschrift.postleitzahl": "10115",
-                    "patient.name.vorname": "Ada",
-                },
-                "instances": {},
-            }
+            record = {'key': 'P1', 'data': {'patient': {'anschrift': {'postleitzahl': '10115'}, 'name': {'vorname': 'Ada'}}}}
             payload, problems = emit(record, model, compiled, proposal, {})
             self.assertEqual(problems, [])
             root = ET.fromstring(payload)
@@ -2448,7 +2355,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 "hl7:id", "hl7:code", "hl7:templateId",
             ])
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -2504,7 +2411,7 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -2561,11 +2468,7 @@ class CdaDatatypeTests(unittest.TestCase):
                 compiled, "/hl7:value/hl7:originalText"
             )
             payload, problems = emit(
-                {
-                    "key": "P1",
-                    "values": {"complaint": "Akute Atemnot"},
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'complaint': 'Akute Atemnot'}},
                 model,
                 compiled,
                 {"fields": {"complaint": original_text_name}},
@@ -2626,16 +2529,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertTrue(target["permits_null_flavor"])
 
             payload, problems = emit(
-                {
-                    "key": "P1",
-                    "values": {
-                        "status": {
-                            "code": "UNK",
-                            "codeSystem": "2.16.840.1.113883.5.1008",
-                        },
-                    },
-                    "instances": {},
-                },
+                {'key': 'P1', 'data': {'status': {'code': 'UNK', 'codeSystem': '2.16.840.1.113883.5.1008'}}},
                 model, compiled, {"fields": {"status": target_name}}, {},
             )
             self.assertEqual(problems, [])
@@ -2647,7 +2541,7 @@ class CdaDatatypeTests(unittest.TestCase):
             self.assertIsNone(value.find("{urn:hl7-org:v3}originalText"))
 
             fallback, problems = emit(
-                {"key": "P2", "values": {}, "instances": {}},
+                {'key': 'P2', 'data': {}},
                 model, compiled, {"fields": {}}, {},
             )
             self.assertEqual(problems, [])
@@ -2718,11 +2612,7 @@ class CdaDatatypeTests(unittest.TestCase):
 
             mapping = {"fields": {"status": target_name}}
             payload, problems = emit(
-                {
-                    "key": "P0",
-                    "values": {"status": "A"},
-                    "instances": {},
-                },
+                {'key': 'P0', 'data': {'status': 'A'}},
                 model, compiled, mapping, {},
             )
             self.assertEqual(problems, [])
@@ -2732,22 +2622,12 @@ class CdaDatatypeTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "not an explicit exception"):
                 emit(
-                    {
-                        "key": "P1",
-                        "values": {
-                            "status": {"nullFlavor": "OTH", "raw": "Andere"},
-                        },
-                        "instances": {},
-                    },
+                    {'key': 'P1', 'data': {'status': {'nullFlavor': 'OTH', 'raw': 'Andere'}}},
                     model, compiled, mapping, {},
                 )
 
             payload, problems = emit(
-                {
-                    "key": "P-NI",
-                    "values": {"status": {"nullFlavor": "NI"}},
-                    "instances": {},
-                },
+                {'key': 'P-NI', 'data': {'status': {'nullFlavor': 'NI'}}},
                 model, compiled, mapping, {},
             )
             self.assertEqual(problems, [])
@@ -2756,25 +2636,12 @@ class CdaDatatypeTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "outside required"):
                 emit(
-                    {
-                        "key": "P2",
-                        "values": {"status": {
-                            "code": "74964007", "codeSystem": "9.9",
-                        }},
-                        "instances": {},
-                    },
+                    {'key': 'P2', 'data': {'status': {'code': '74964007', 'codeSystem': '9.9'}}},
                     model, compiled, mapping, {},
                 )
 
             payload, problems = emit(
-                {
-                    "key": "P3",
-                    "values": {"status": {
-                        "code": "74964007",
-                        "codeSystem": "2.16.840.1.113883.6.96",
-                    }},
-                    "instances": {},
-                },
+                {'key': 'P3', 'data': {'status': {'code': '74964007', 'codeSystem': '2.16.840.1.113883.6.96'}}},
                 model, compiled, mapping, {},
             )
             self.assertEqual(problems, [])
@@ -2829,15 +2696,13 @@ class CdaDatatypeTests(unittest.TestCase):
             mood_name, _ = target_at(compiled, "/@moodCode")
             time_name, _ = target_at(compiled, "/hl7:effectiveTime")
             site = {
-                "cda": {"fallback_if_active": {
-                    mood_name: "EVN",
-                    time_name: "2026-09-10T12:30:00+02:00",
-                }},
+                "values": {mood_name: 'EVN', time_name: '2026-09-10T12:30:00+02:00'},
             }
 
             empty, problems = emit(
-                {"key": "P1", "values": {}, "instances": {}},
+                {'key': 'P1', 'data': {}},
                 model, compiled, {"fields": {"fact": value_name}}, site,
+                binding_plan=replace(compile_bindings(model, compiled, {"fields": {"fact": value_name}}), site_requirements={mood_name: "fallback_if_active", time_name: "fallback_if_active"}),
             )
             self.assertEqual(problems, [])
             self.assertIsNone(
@@ -2845,11 +2710,9 @@ class CdaDatatypeTests(unittest.TestCase):
             )
 
             payload, problems = emit(
-                {
-                    "key": "P2", "values": {"fact": "present"},
-                    "instances": {},
-                },
+                {'key': 'P2', 'data': {'fact': 'present'}},
                 model, compiled, {"fields": {"fact": value_name}}, site,
+                binding_plan=replace(compile_bindings(model, compiled, {"fields": {"fact": value_name}}), site_requirements={mood_name: "fallback_if_active", time_name: "fallback_if_active"}),
             )
             self.assertEqual(problems, [])
             observation = ET.fromstring(payload).find(
@@ -3210,10 +3073,7 @@ class CdaDatatypeTests(unittest.TestCase):
             target_name, target = target_at(compiled, "/pharmhl7:formCode")
             self.assertEqual(target["namespace_uri"], "urn:hl7-org:pharm")
             payload, problems = emit(
-                {
-                    "key": "P1", "instances": {},
-                    "values": {"form": {"code": "TAB"}},
-                },
+                {'key': 'P1', 'data': {'form': {'code': 'TAB'}}},
                 model, compiled, {"fields": {"form": target_name}}, {},
             )
             self.assertEqual(problems, [])

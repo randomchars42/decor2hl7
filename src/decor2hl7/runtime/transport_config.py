@@ -82,7 +82,7 @@ def transport_configuration(
     value = site.get("transport", {})
     if not isinstance(value, Mapping):
         return None, "transport must be an object"
-    name = value.get("adapter", "http-post")
+    name = value.get("adapter")
     if not isinstance(name, str) or name not in _ADAPTERS:
         available = ", ".join(adapter_names())
         return None, f"unknown transport.adapter {name!r}; available: {available}"
@@ -99,7 +99,7 @@ def transport_configuration(
 
 def configured_name(site: Mapping[str, Any]) -> str:
     value = site.get("transport", {})
-    return str(value.get("adapter") or "http-post") if isinstance(value, Mapping) else ""
+    return str(value.get("adapter") or "") if isinstance(value, Mapping) else ""
 
 
 def configuration_error(site: Mapping[str, Any], *, require_destination: bool = True) -> str:
